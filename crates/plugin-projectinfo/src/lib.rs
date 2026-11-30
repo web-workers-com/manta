@@ -14,10 +14,13 @@
 //! A worker thread detects projects (file IO), sends the chips, saves
 //! `recent.json` and polls the shown project's manifests once a second.
 
+pub mod container;
 pub mod detect;
 pub mod i18n;
+pub mod java;
 mod panel;
 pub mod parsers;
+pub mod routes;
 pub mod value;
 
 use std::collections::BTreeMap;
@@ -46,7 +49,188 @@ pub const PANEL: &str = "project";
 pub const PICKER: &str = "picker";
 /// "Run Script" (destructive scripts ask first).
 pub const CONFIRM: &str = "confirm";
+/// "Address for Routes": the base URL of a project without `APP_URL`.
+pub const URL_SHEET: &str = "url";
+/// "Run Commands In": local, automatic or a container, per project.
+pub const RUN_SHEET: &str = "runin";
+/// The run-in choice "on this Mac" (in `Settings::run_in`).
+pub const LOCAL: &str = "local";
+/// How long a container status (`docker compose ps`) stays fresh.
+const STATUS_TTL: Duration = Duration::from_secs(10);
 pub const RECENT_FILE: &str = "recent.json";
+/// The switched-off sections (Settings → Plugins → Project Info).
+pub const SETTINGS_FILE: &str = "settings.json";
+/// The settings: groups of what Project Info shows, each with its
+/// options (section ids; `routes` stands for every route file,
+/// `containers` for running commands in the project's container). A group
+/// switched off hides all its options.
+pub const GROUPS: &[(&str, &[&str])] = &[
+    ("laravel", &["laravel", "artisan", "routes"]),
+    ("composer", &["composer"]),
+    ("javascript", &["node", "react-native", "devserver"]),
+    ("java", &["maven", "gradle"]),
+    ("python", &["python"]),
+    ("rust", &["cargo"]),
+    ("tasks", &["make", "just", "task"]),
+    ("docker", &["compose", "containers"]),
+];
+
+/// The settings label of a group of [`GROUPS`].
+fn group_label(id: &str) -> &'static str {
+    match id {
+        "laravel" => tr!("settings.group.laravel"),
+        "composer" => tr!("settings.group.composer"),
+        "javascript" => tr!("settings.group.javascript"),
+        "java" => tr!("settings.group.java"),
+        "python" => tr!("settings.group.python"),
+        "rust" => tr!("settings.group.rust"),
+        "tasks" => tr!("settings.group.tasks"),
+        _ => tr!("settings.group.docker"),
+    }
+}
+
+/// The settings label of an option of [`GROUPS`].
+fn option_label(id: &str) -> &'static str {
+    match id {
+        "laravel" => tr!("settings.laravel"),
+        "artisan" => tr!("settings.artisan"),
+        "routes" => tr!("settings.routes"),
+        "composer" => tr!("settings.composer"),
+        "node" => tr!("settings.node"),
+        "react-native" => tr!("settings.react_native"),
+        "devserver" => tr!("settings.devserver"),
+        "maven" => tr!("settings.maven"),
+        "gradle" => tr!("settings.gradle"),
+        "compose" => tr!("settings.compose"),
+        "containers" => tr!("settings.containers"),
+        "cargo" => tr!("settings.cargo"),
+        "python" => tr!("settings.python"),
+        "make" => tr!("settings.make"),
+        "just" => tr!("settings.just"),
+        _ => tr!("settings.task"),
+    }
+}
+
+/// What `settings.json` holds.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Settings {
+    /// Section ids not shown (see [`detect::is_hidden`]).
+    #[serde(default)]
+    pub hidden: Vec<String>,
+    /// Groups of [`GROUPS`] switched off (their options keep their own
+    /// choice for when the group is on again).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups_off: Vec<String>,
+    /// Project root → the address its routes open below, for projects
+    /// whose `.env` has no `APP_URL` (which wins when present).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub urls: BTreeMap<String, String>,
+    /// Project root → where its commands run: "local" or a service name
+    /// (no entry: automatic, see [`container::Containers::auto`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub run_in: BTreeMap<String, String>,
+    /// Project root → where npm & Co. run: "local" or a service name (no
+    /// entry: a Node container if there is one).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub node_in: BTreeMap<String, String>,
+}
+
+/// Where the commands of `p` run (its containers and the saved choice).
+pub fn target_of(st: &Inner, p: &Project) -> container::Target {
+    p.containers
+        .as_ref()
+        .map(|c| {
+            c.target(
+                st.settings.run_in.get(&p.root).map(String::as_str),
+                st.settings.node_in.get(&p.root).map(String::as_str),
+            )
+        })
+        .unwrap_or(container::Target::Local)
+}
+
+/// "container app", "Sail", "this Mac" — for the panel and the sheet.
+pub fn target_label(t: &container::Target) -> String {
+    match t {
+        container::Target::Local => tr!("runin.local").into(),
+        container::Target::Sail => "Laravel Sail".into(),
+        container::Target::Compose {
+            php: Some(p),
+            node: Some(n),
+        } if p.name != n.name => tr!("target.compose_node", service = p.name, node = n.name),
+        container::Target::Compose { php, node } => tr!(
+            "target.compose",
+            service = php
+                .as_ref()
+                .or(node.as_ref())
+                .map_or("", |s| s.name.as_str())
+        ),
+    }
+}
+
+/// The "Assign Main Container" sheet being edited.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RunEdit {
+    pub root: String,
+    pub name: String,
+    /// "", "local" or a service (see [`Settings::run_in`]).
+    pub main: String,
+    /// "", "local" or a service (see [`Settings::node_in`]).
+    pub node: String,
+}
+
+/// What a container check found for a project.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Status {
+    /// The running services.
+    Running(Vec<String>),
+    /// `docker` isn't installed or answered with an error (Docker Desktop
+    /// not started …).
+    NoDocker,
+}
+
+/// A route address as typed: `http(s)://host…` without a trailing slash,
+/// `None` if it isn't one.
+pub fn clean_url(text: &str) -> Option<String> {
+    let t = text.trim().trim_end_matches('/');
+    let rest = t
+        .strip_prefix("http://")
+        .or_else(|| t.strip_prefix("https://"))?;
+    (!rest.is_empty() && !rest.contains(char::is_whitespace)).then(|| t.to_string())
+}
+
+impl Settings {
+    /// Every option not shown: the ones switched off and those of groups
+    /// switched off.
+    pub fn effective_hidden(&self) -> Vec<String> {
+        let mut out = self.hidden.clone();
+        for (g, opts) in GROUPS {
+            if self.groups_off.iter().any(|o| o == g) {
+                out.extend(opts.iter().map(|o| o.to_string()));
+            }
+        }
+        out
+    }
+
+    pub fn load(dir: &std::path::Path) -> Settings {
+        std::fs::read_to_string(dir.join(SETTINGS_FILE))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    fn save(&self, dir: &std::path::Path) {
+        let Ok(json) = serde_json::to_string_pretty(self) else {
+            return;
+        };
+        let tmp = dir.join("settings.json.tmp");
+        let r = std::fs::create_dir_all(dir)
+            .and_then(|_| std::fs::write(&tmp, json))
+            .and_then(|_| std::fs::rename(&tmp, dir.join(SETTINGS_FILE)));
+        if let Err(e) = r {
+            log::warn!("can't save settings.json: {e}");
+        }
+    }
+}
 /// Recent runs kept per project.
 pub const RECENT_MAX: usize = 5;
 const POLL: Duration = Duration::from_secs(1);
@@ -95,6 +279,15 @@ pub struct Inner {
     pub pending: Option<(Run, PaneId)>,
     /// Exactly one manifest is selected in the active pane.
     pub show_scripts: bool,
+    pub settings: Settings,
+    /// The address sheet: (project root, project name, text being typed).
+    pub url_edit: Option<(String, String, String)>,
+    /// The run-in sheet: (project root, project name, choice).
+    pub run_edit: Option<RunEdit>,
+    /// Project root → (checked at, container status).
+    pub status: BTreeMap<String, (std::time::Instant, Status)>,
+    /// Project roots whose container check is running.
+    checking: std::collections::BTreeSet<String>,
     chip_sig: BTreeMap<PaneId, String>,
 }
 
@@ -189,6 +382,8 @@ enum Msg {
     Selection,
     /// The language changed: detection holds translated texts.
     Locale,
+    /// Sections were switched on or off: detect every pane again.
+    Settings,
     SaveRecent,
 }
 
@@ -293,11 +488,222 @@ impl ProjectInfoPlugin {
         self.shared.repaint();
     }
 
+    /// The "Assign Main Container" sheet: the main (PHP) and the Node
+    /// container, each automatic, on this Mac or a service.
+    fn run_sheet(&mut self, ui: &mut egui::Ui) {
+        let Some(mut e) = self.shared.lock().run_edit.clone() else {
+            self.open(RUN_SHEET, false);
+            return;
+        };
+        let containers = self
+            .shared
+            .lock()
+            .find_project(&e.root)
+            .and_then(|p| p.containers.clone())
+            .unwrap_or_default();
+        let services: Vec<container::Service> = containers.runnable().cloned().collect();
+        let auto_main = containers
+            .php_service()
+            .map(|s| s.name.clone())
+            .filter(|_| !containers.sail)
+            .unwrap_or_else(|| {
+                if containers.sail {
+                    "Laravel Sail".into()
+                } else {
+                    tr!("runin.local").into()
+                }
+            });
+        let auto_node = containers
+            .node_service()
+            .map(|s| s.name.clone())
+            .unwrap_or_else(|| tr!("runin.local").into());
+        let mut done: Option<bool> = None;
+        egui::Frame::new()
+            .inner_margin(egui::Margin::symmetric(16, 12))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                // Buttons pinned to the bottom; the lists scroll above them.
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                    ui.horizontal(|ui| {
+                        if ui.button(tr!("btn.save")).clicked()
+                            || ui.input(|i| i.key_pressed(egui::Key::Enter))
+                        {
+                            done = Some(true);
+                        }
+                        if ui.button(tr!("btn.cancel")).clicked()
+                            || ui.input(|i| i.key_pressed(egui::Key::Escape))
+                        {
+                            done = Some(false);
+                        }
+                    });
+                    ui.add_space(8.0);
+                    ui.separator();
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.label(tr!("runin.intro", name = e.name));
+                                ui.add_space(10.0);
+                                let choices =
+                                    |ui: &mut egui::Ui, value: &mut String, auto: &str| {
+                                        ui.radio_value(
+                                            value,
+                                            String::new(),
+                                            tr!("runin.auto", target = auto),
+                                        );
+                                        ui.radio_value(
+                                            value,
+                                            LOCAL.to_string(),
+                                            tr!("runin.local"),
+                                        );
+                                        for svc in &services {
+                                            ui.radio_value(
+                                                value,
+                                                svc.name.clone(),
+                                                tr!(
+                                                    "runin.service",
+                                                    service = svc.name,
+                                                    dir = svc.dir
+                                                ),
+                                            );
+                                        }
+                                    };
+                                // Main and Node container side by side.
+                                ui.columns(2, |cols| {
+                                    cols[0].strong(tr!("runin.main"));
+                                    cols[0]
+                                        .label(egui::RichText::new(tr!("runin.main_note")).weak());
+                                    cols[0].add_space(4.0);
+                                    choices(&mut cols[0], &mut e.main, &auto_main);
+                                    cols[1].strong(tr!("runin.node"));
+                                    cols[1]
+                                        .label(egui::RichText::new(tr!("runin.node_note")).weak());
+                                    cols[1].add_space(4.0);
+                                    choices(&mut cols[1], &mut e.node, &auto_node);
+                                });
+                                ui.add_space(12.0);
+                                ui.label(egui::RichText::new(tr!("runin.note")).weak());
+                            });
+                    });
+                });
+            });
+        match done {
+            None => self.shared.lock().run_edit = Some(e),
+            Some(save) => {
+                let saved = {
+                    let mut st = self.shared.lock();
+                    st.run_edit = None;
+                    if save {
+                        let settings = &mut st.settings;
+                        for (map, value) in [
+                            (&mut settings.run_in, &e.main),
+                            (&mut settings.node_in, &e.node),
+                        ] {
+                            if value.is_empty() {
+                                map.remove(&e.root);
+                            } else {
+                                map.insert(e.root.clone(), value.clone());
+                            }
+                        }
+                        st.status.remove(&e.root);
+                        Some((st.data_dir.clone(), st.settings.clone()))
+                    } else {
+                        None
+                    }
+                };
+                if let Some((dir, s)) = saved {
+                    if !dir.as_os_str().is_empty() {
+                        s.save(&dir);
+                    }
+                }
+                self.open(RUN_SHEET, false);
+                self.shared.repaint();
+            }
+        }
+    }
+
+    /// The "Address for Routes" sheet.
+    fn url_sheet(&mut self, ui: &mut egui::Ui) {
+        let Some((root, name, mut text)) = self.shared.lock().url_edit.clone() else {
+            self.open(URL_SHEET, false);
+            return;
+        };
+        ui.label(tr!("url.intro", name = name));
+        ui.add_space(6.0);
+        let edit = ui.add(
+            egui::TextEdit::singleline(&mut text)
+                .hint_text(tr!("url.hint"))
+                .desired_width(f32::INFINITY),
+        );
+        if !edit.has_focus() && text.is_empty() {
+            edit.request_focus();
+        }
+        let url = clean_url(&text);
+        if !text.trim().is_empty() && url.is_none() {
+            ui.colored_label(ui.visuals().warn_fg_color, tr!("url.invalid"));
+        } else {
+            ui.label(egui::RichText::new(tr!("url.note")).weak());
+        }
+        let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let saved = self.shared.lock().settings.urls.contains_key(&root);
+        ui.add_space(8.0);
+        let mut done: Option<Option<Option<String>>> = None;
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(url.is_some(), egui::Button::new(tr!("btn.save")))
+                .clicked()
+                || (enter && url.is_some())
+            {
+                done = Some(Some(url.clone()));
+            }
+            if saved && ui.button(tr!("btn.remove")).clicked() {
+                done = Some(Some(None));
+            }
+            if ui.button(tr!("btn.cancel")).clicked()
+                || ui.input(|i| i.key_pressed(egui::Key::Escape))
+            {
+                done = Some(None);
+            }
+        });
+        match done {
+            None => {
+                if let Some(e) = self.shared.lock().url_edit.as_mut() {
+                    e.2 = text;
+                }
+            }
+            Some(change) => {
+                let dir = {
+                    let mut st = self.shared.lock();
+                    st.url_edit = None;
+                    match &change {
+                        Some(Some(u)) => {
+                            st.settings.urls.insert(root.clone(), u.clone());
+                        }
+                        Some(None) => {
+                            st.settings.urls.remove(&root);
+                        }
+                        None => {}
+                    }
+                    (change.is_some()).then(|| (st.data_dir.clone(), st.settings.clone()))
+                };
+                if let Some((dir, s)) = dir {
+                    if !dir.as_os_str().is_empty() {
+                        s.save(&dir);
+                    }
+                }
+                self.open(URL_SHEET, false);
+                self.shared.repaint();
+            }
+        }
+    }
+
     fn run_key(&self, root: &str, key: &str, pane: PaneId) {
         let run = {
             let st = self.shared.lock();
-            st.find_project(root)
-                .and_then(|p| p.find_script(key).map(|sc| run_for(p, sc)))
+            st.find_project(root).and_then(|p| {
+                let target = target_of(&st, p);
+                p.find_script(key).map(|sc| run_for(p, sc, &target))
+            })
         };
         match run {
             Some(r) => self.request_run(r, pane),
@@ -354,7 +760,7 @@ impl ProjectInfoPlugin {
     }
 }
 
-fn run_for(p: &Project, sc: &detect::Script) -> Run {
+fn run_for(p: &Project, sc: &detect::Script, target: &container::Target) -> Run {
     Run {
         title: sc.name.clone(),
         section: p
@@ -363,7 +769,7 @@ fn run_for(p: &Project, sc: &detect::Script) -> Run {
             .find(|s| s.id == sc.section)
             .map(|s| s.title.clone())
             .unwrap_or_else(|| sc.section.clone()),
-        command: sc.command.clone(),
+        command: container::wrap(&sc.command, target),
         cwd: p.root.clone(),
         danger: sc.danger.clone(),
         ts: None,
@@ -418,6 +824,7 @@ impl Plugin for ProjectInfoPlugin {
         {
             let mut st = self.shared.lock();
             st.data_dir = handle.data_dir().clone();
+            st.settings = Settings::load(&st.data_dir);
             st.home = home;
             st.chip_sig.clear();
         }
@@ -537,6 +944,18 @@ impl Plugin for ProjectInfoPlugin {
                 placement: PanelPlacement::Modal,
                 default_open: false,
             },
+            PanelSpec {
+                id: RUN_SHEET.into(),
+                title: tr!("panel.runin").into(),
+                placement: PanelPlacement::Modal,
+                default_open: false,
+            },
+            PanelSpec {
+                id: URL_SHEET.into(),
+                title: tr!("panel.url").into(),
+                placement: PanelPlacement::Modal,
+                default_open: false,
+            },
         ]
     }
 
@@ -544,6 +963,10 @@ impl Plugin for ProjectInfoPlugin {
         match panel {
             PICKER => Some([540.0, 620.0]),
             CONFIRM => Some([440.0, 200.0]),
+            URL_SHEET => Some([460.0, 230.0]),
+            // Two lists of every service: tall (the host fits it to the
+            // window; the sheet scrolls when it still doesn't fit).
+            RUN_SHEET => Some([600.0, 460.0]),
             _ => None,
         }
     }
@@ -584,12 +1007,158 @@ impl Plugin for ProjectInfoPlugin {
                 }
             }
             ["open", kind, root] => open_thing(&self.shared, kind, root),
+            ["url", url] => {
+                let opener = if cfg!(target_os = "macos") {
+                    "open"
+                } else {
+                    "xdg-open"
+                };
+                spawn(
+                    &self.shared,
+                    vec![opener.into(), url.to_string()],
+                    url.to_string(),
+                );
+            }
+            ["edit", file, line] => edit_at(&self.shared, file, line),
+            ["up", root] => {
+                let run = {
+                    let st = self.shared.lock();
+                    st.find_project(root).and_then(|p| {
+                        container::up_command(&target_of(&st, p)).map(|cmd| Run {
+                            title: cmd.to_string(),
+                            section: tr!("section.containers").into(),
+                            command: cmd.into(),
+                            cwd: p.root.clone(),
+                            danger: None,
+                            ts: None,
+                        })
+                    })
+                };
+                if let Some(r) = run {
+                    self.shared.lock().status.remove(*root);
+                    self.start(r, pane);
+                }
+            }
+            ["runin", root] => {
+                {
+                    let mut st = self.shared.lock();
+                    let name = st
+                        .find_project(root)
+                        .map(|p| p.name.clone())
+                        .unwrap_or_else(|| detect::basename(root).to_string());
+                    st.run_edit = Some(RunEdit {
+                        root: root.to_string(),
+                        name,
+                        main: st.settings.run_in.get(*root).cloned().unwrap_or_default(),
+                        node: st.settings.node_in.get(*root).cloned().unwrap_or_default(),
+                    });
+                }
+                self.open(RUN_SHEET, true);
+            }
+            ["seturl", root] => {
+                {
+                    let mut st = self.shared.lock();
+                    let name = st
+                        .find_project(root)
+                        .map(|p| p.name.clone())
+                        .unwrap_or_else(|| detect::basename(root).to_string());
+                    let text = st.settings.urls.get(*root).cloned().unwrap_or_default();
+                    st.url_edit = Some((root.to_string(), name, text));
+                }
+                self.open(URL_SHEET, true);
+            }
             ["goto", path] => self.shared.send(HostRequest::Navigate {
                 pane,
                 path: VfsPath::new(path),
             }),
             _ => {}
         }
+    }
+
+    fn panel_ui(&mut self, panel: &str, _pane: &PaneState, ui: &mut egui::Ui) {
+        match panel {
+            // The host clips a native sheet to its size: scroll instead.
+            // The sheet scrolls its lists itself (its buttons stay put).
+            RUN_SHEET => self.run_sheet(ui),
+            URL_SHEET => {
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        egui::Frame::new()
+                            .inner_margin(egui::Margin::symmetric(16, 12))
+                            .show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                self.url_sheet(ui);
+                            });
+                    });
+            }
+            _ => {}
+        }
+    }
+
+    fn settings_ui(&mut self, ui: &mut egui::Ui) -> bool {
+        let before = self.shared.lock().settings.clone();
+        let mut s = before.clone();
+        ui.label(tr!("settings.intro"));
+        ui.add_space(4.0);
+        for (group, options) in GROUPS {
+            let mut on = !s.groups_off.iter().any(|g| g == group);
+            if ui
+                .checkbox(&mut on, egui::RichText::new(group_label(group)).strong())
+                .changed()
+            {
+                s.groups_off.retain(|g| g != group);
+                if !on {
+                    s.groups_off.push(group.to_string());
+                }
+            }
+            // A group with one option is that option.
+            if options.len() < 2 {
+                continue;
+            }
+            ui.indent(*group, |ui| {
+                ui.add_enabled_ui(on, |ui| {
+                    for id in *options {
+                        let mut shown = !s.hidden.iter().any(|h| h == id);
+                        if ui.checkbox(&mut shown, option_label(id)).changed() {
+                            s.hidden.retain(|h| h != id);
+                            if !shown {
+                                s.hidden.push(id.to_string());
+                            }
+                        }
+                    }
+                });
+            });
+        }
+        if !s.urls.is_empty() {
+            ui.add_space(4.0);
+            ui.strong(tr!("settings.urls"));
+            let home = self.shared.lock().home.clone();
+            let mut gone = None;
+            for (root, url) in &s.urls {
+                ui.horizontal(|ui| {
+                    ui.label(format!("{}  →  {url}", detect::short_path(root, &home, 50)));
+                    if ui.small_button(tr!("btn.remove")).clicked() {
+                        gone = Some(root.clone());
+                    }
+                });
+            }
+            if let Some(g) = gone {
+                s.urls.remove(&g);
+            }
+        }
+        if s != before {
+            let dir = {
+                let mut st = self.shared.lock();
+                st.settings = s.clone();
+                st.data_dir.clone()
+            };
+            if !dir.as_os_str().is_empty() {
+                s.save(&dir);
+            }
+            self.post(Msg::Settings);
+        }
+        true
     }
 }
 
@@ -606,6 +1175,7 @@ fn worker(shared: &Arc<SharedState>, rx: &Receiver<Msg>) {
         let mut msgs: Vec<Msg> = msg.into_iter().collect();
         msgs.extend(rx.try_iter());
         if msgs.is_empty() {
+            check_containers(shared);
             watch(shared);
             continue;
         }
@@ -620,7 +1190,7 @@ fn worker(shared: &Arc<SharedState>, rx: &Receiver<Msg>) {
                     detect_panes.insert(p, true);
                 }
                 Msg::Selection => selection = true,
-                Msg::Locale => {
+                Msg::Locale | Msg::Settings => {
                     let mut st = shared.lock();
                     st.chip_sig.clear();
                     detect_panes = st.panes.keys().map(|p| (*p, true)).collect();
@@ -681,9 +1251,13 @@ fn save_recent(shared: &SharedState) {
 
 /// (Re)detect the projects of a pane's folder, then its chips.
 fn detect(shared: &SharedState, pane: PaneId) {
-    let (state, home) = {
+    let (state, home, hidden) = {
         let st = shared.lock();
-        (st.panes.get(&pane).cloned(), st.home.clone())
+        (
+            st.panes.get(&pane).cloned(),
+            st.home.clone(),
+            st.settings.effective_hidden(),
+        )
     };
     let folder = state
         .as_ref()
@@ -695,7 +1269,7 @@ fn detect(shared: &SharedState, pane: PaneId) {
             ..Det::default()
         },
         Some(f) => {
-            let projects = detect::find_projects(f, None, &home);
+            let projects = detect::find_projects_with(f, None, &home, &hidden);
             let watch = detect::watch_list(f, &projects, None, &home);
             let sig = detect::signature(&watch);
             Det {
@@ -712,6 +1286,123 @@ fn detect(shared: &SharedState, pane: PaneId) {
 }
 
 /// Detect again when a manifest of the shown project changed.
+/// `docker`: from PATH or the usual places (Docker Desktop, OrbStack,
+/// Homebrew; a GUI app has a short PATH).
+fn find_docker() -> Option<String> {
+    let path = std::env::var("PATH").unwrap_or_default();
+    let home = std::env::var("HOME").unwrap_or_default();
+    let extra = [
+        "/usr/local/bin".to_string(),
+        "/opt/homebrew/bin".to_string(),
+        format!("{home}/.docker/bin"),
+        format!("{home}/.orbstack/bin"),
+        "/Applications/Docker.app/Contents/Resources/bin".to_string(),
+    ];
+    path.split(':')
+        .map(str::to_string)
+        .chain(extra)
+        .filter(|d| !d.is_empty())
+        .map(|d| std::path::Path::new(&d).join("docker"))
+        .find(|c| c.is_file() && is_executable(c))
+        .map(|c| c.to_string_lossy().into_owned())
+}
+
+/// Check the containers of the shown project (at most every
+/// [`STATUS_TTL`]): `docker compose ps`, which reads the compose file and
+/// asks Docker; nothing of the project runs.
+fn check_containers(shared: &Arc<SharedState>) {
+    let root = {
+        let mut st = shared.lock();
+        let Some(p) = st
+            .det
+            .get(&st.active_pane())
+            .and_then(|d| d.projects.first())
+        else {
+            return;
+        };
+        if target_of(&st, p) == container::Target::Local {
+            return;
+        }
+        if st.checking.contains(&p.root)
+            || st
+                .status
+                .get(&p.root)
+                .is_some_and(|(at, _)| at.elapsed() < STATUS_TTL)
+        {
+            return;
+        }
+        let root = p.root.clone();
+        st.checking.insert(root.clone());
+        root
+    };
+    // Docker can take seconds to answer (or hang while it starts): on its
+    // own thread, so watching the project's files never waits for it.
+    let shared = shared.clone();
+    let _ = std::thread::Builder::new()
+        .name("pi-docker".into())
+        .spawn(move || {
+            let status = docker_status(&root);
+            let changed = {
+                let mut st = shared.lock();
+                st.checking.remove(&root);
+                let old = st
+                    .status
+                    .insert(root, (std::time::Instant::now(), status.clone()));
+                old.map(|(_, s)| s) != Some(status)
+            };
+            if changed {
+                shared.repaint();
+            }
+        });
+}
+
+/// What `docker compose ps` says about the project in `root`.
+fn docker_status(root: &str) -> Status {
+    match find_docker() {
+        None => Status::NoDocker,
+        Some(docker) => {
+            let out = run_with_timeout(
+                std::process::Command::new(docker)
+                    .args(["compose", "ps", "--format", "json"])
+                    .current_dir(root),
+                Duration::from_secs(5),
+            );
+            match out {
+                Some(o) if o.status.success() => Status::Running(container::running_services(
+                    &String::from_utf8_lossy(&o.stdout),
+                )),
+                _ => Status::NoDocker,
+            }
+        }
+    }
+}
+
+/// Run `cmd` and collect its output; `None` if it can't start or takes
+/// longer than `limit` (then it is killed).
+fn run_with_timeout(
+    cmd: &mut std::process::Command,
+    limit: Duration,
+) -> Option<std::process::Output> {
+    let mut child = cmd
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return child.wait_with_output().ok(),
+            Ok(None) if start.elapsed() < limit => std::thread::sleep(Duration::from_millis(50)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+}
+
 fn watch(shared: &SharedState) {
     let (pane, watch, sig) = {
         let st = shared.lock();
@@ -864,6 +1555,32 @@ fn spawn(shared: &Arc<SharedState>, argv: Vec<String>, what: String) {
                     shared.toast(ToastLevel::Error, text);
                 }
                 Ok(_) => {}
+            }
+        });
+}
+
+/// Open `file` at `line`: VS Code if installed, else the file's app.
+fn edit_at(shared: &Arc<SharedState>, file: &str, line: &str) {
+    let (shared2, file, line) = (shared.clone(), file.to_string(), line.to_string());
+    let _ = std::thread::Builder::new()
+        .name("pi-open".into())
+        .spawn(move || {
+            let _lang = shared2.ui_lang();
+            let name = detect::basename(&file).to_string();
+            match find_code() {
+                Some(code) => spawn(
+                    &shared2,
+                    vec![code, "-g".into(), format!("{file}:{line}")],
+                    name,
+                ),
+                None => {
+                    let opener = if cfg!(target_os = "macos") {
+                        "open"
+                    } else {
+                        "xdg-open"
+                    };
+                    spawn(&shared2, vec![opener.into(), file], name);
+                }
             }
         });
 }

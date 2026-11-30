@@ -26,6 +26,8 @@ The size is the sum of the file sizes (as for files). Manta doesn't follow symbo
 
 **Only on demand**: if you switch **Settings** → **Plugins** → **Folder Sizes** to **Only on demand**, folders show "—" until you right-click them and choose **Calculate Size**.
 
+**Network shares** (SMB, NFS, AFP, WebDAV) are always measured on demand only: folders there show "—" until you choose **Calculate Size** or open the folder sizes in the panel. Walking every sub-folder over the network automatically would slow the share down for everyone.
+
 ### Disk Usage {#speicherbelegung}
 
 **⌥⌘U** (**Show Disk Usage**) shows what uses space in the active folder:
@@ -145,7 +147,19 @@ Quick Actions work in local folders only.
 
 **Project Info** detects the project you're in and makes its scripts runnable with one click.
 
-It detects: Laravel (`artisan`), Composer, Node (npm, pnpm, yarn, bun), Docker Compose, Rust (Cargo), Python, Make, just and Task.
+It detects: Laravel (`artisan`), Composer, Node (npm, pnpm, yarn, bun), React, React Native/Expo, Docker Compose, Rust (Cargo), Java (Maven, Gradle), Python, Make, just and Task.
+
+In Laravel projects, **App Commands** also lists the app's own Artisan commands from `app/Console/Commands` and `routes/console.php`, with their descriptions. Manta only reads the source for this and never runs the project's code. A new command shows up as soon as its file is saved.
+
+**Java:** Maven projects (`pom.xml`) get `install` (`mvn clean install`), `test`, `package`, `verify`, `dependency:tree` and `clean`, plus `spring-boot:run` for Spring Boot and `package -P <profile>` for each profile. Gradle projects (`build.gradle`, `build.gradle.kts`) get `build`, `test`, `bootRun` or `run`, and `assembleDebug` and `installDebug` for Android. With a wrapper, Manta uses `./mvnw` or `./gradlew`. Modules show up as links.
+
+**React and React Native:** React projects get a tag with the version and framework (e.g. “React 19 · Vite”, “Next.js”), and **Open Dev Server** opens the local dev server in the browser (the port from the script or `vite.config`). React Native and Expo projects get their own section: Metro or `expo start`, running the app in the iOS simulator or on Android, `expo prebuild`, `doctor`, `pod install` when needed, EAS builds (with `eas.json`), and opening the native project in Xcode or Android Studio.
+
+**Containers:** if a compose file mounts the project folder into a service (e.g. `./:/var/www`), PHP, Composer and Artisan commands run there automatically (`docker compose exec app …`), npm & Co. in a Node container if there is one. With Laravel Sail they run through `./vendor/bin/sail`. The panel shows where commands run and whether the container is running; **Start Containers** starts it, and **Assign Main Container…** sets per project which container runs PHP, Composer and Artisan and which runs npm & Co. – or “on this Mac”. Make, just and Docker Compose itself always run on the Mac.
+
+Each route file gets its own section (**Routes · web**, **Routes · api** …) with the method, URI and name of every route. Group prefixes, `resource`/`apiResource`, singletons and the API prefix from `bootstrap/app.php` are applied. Clicking a GET route without parameters opens it in the browser below `APP_URL`. If the project has no `.env` with `APP_URL`, **Set Address…** in the panel stores an address for the project; any other route opens its file at the right line (in VS Code if installed). Routes that packages such as Filament or Livewire add themselves aren't in any route file, so they are missing.
+
+Choose what the panel shows in **Settings** → **Plugins** → **Project Info**. Each tool has a group there (Laravel, Composer, JavaScript, Java, Python, Rust, Make/just/Task, Docker) that you switch off as a whole. Below it are its options, such as standard commands, the app's own commands and routes for Laravel, or Compose commands and running commands in the container for Docker.
 
 - **Path-bar chip**: for example "Laravel · 28 scripts". Click to show or hide the Project panel.
 - **Project panel**: name, root, Git branch and versions ("PHP ^8.2", for example), the buttons **Open in VS Code**, **Finder**, **.env** and **Go to Root**, your recent scripts and every script grouped by tool.

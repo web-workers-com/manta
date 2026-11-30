@@ -26,6 +26,8 @@ El tamaño es la suma de los tamaños de los archivos (igual que en los archivos
 
 **Solo cuando se solicite**: si cambias **Ajustes** → **Plugins** → **Tamaños de carpeta** a **Solo cuando se solicite**, las carpetas muestran “—” hasta que haces clic derecho en ellas y eliges **Calcular tamaño**.
 
+**Las unidades de red** (SMB, NFS, AFP, WebDAV) se miden siempre solo cuando se solicita: las carpetas muestran «—» hasta que eliges **Calcular tamaño** o abres los tamaños de carpeta en el panel. Recorrer automáticamente todas las subcarpetas por la red ralentizaría el recurso compartido para todos.
+
 ### Uso del disco {#speicherbelegung}
 
 **⌥⌘U** (**Mostrar uso del disco**) muestra qué ocupa espacio en la carpeta activa:
@@ -145,7 +147,19 @@ Las acciones rápidas solo funcionan en carpetas locales.
 
 **Info del proyecto** detecta el proyecto en el que estás y permite ejecutar sus scripts con un clic.
 
-Detecta: Laravel (`artisan`), Composer, Node (npm, pnpm, yarn, bun), Docker Compose, Rust (Cargo), Python, Make, just y Task.
+Detecta: Laravel (`artisan`), Composer, Node (npm, pnpm, yarn, bun), React, React Native/Expo, Docker Compose, Rust (Cargo), Java (Maven, Gradle), Python, Make, just y Task.
+
+En los proyectos Laravel, **Comandos de la app** muestra además los comandos Artisan propios de la app, de `app/Console/Commands` y `routes/console.php`, con su descripción. Manta solo lee el código fuente y nunca ejecuta código del proyecto. Un comando nuevo aparece en cuanto se guarda su archivo.
+
+**Java:** los proyectos Maven (`pom.xml`) tienen `install` (`mvn clean install`), `test`, `package`, `verify`, `dependency:tree` y `clean`, además de `spring-boot:run` con Spring Boot y `package -P <perfil>` para cada perfil. Los proyectos Gradle (`build.gradle`, `build.gradle.kts`) tienen `build`, `test`, `bootRun` o `run`, y `assembleDebug` e `installDebug` con Android. Si hay un wrapper, Manta usa `./mvnw` o `./gradlew`. Los módulos aparecen como enlaces.
+
+**React y React Native:** los proyectos React muestran una etiqueta con la versión y el framework (p. ej. «React 19 · Vite», «Next.js»), y **Abrir servidor de desarrollo** abre el servidor local en el navegador (el puerto del script o de `vite.config`). Los proyectos React Native y Expo tienen su propia sección: Metro o `expo start`, ejecutar la app en el simulador de iOS o en Android, `expo prebuild`, `doctor`, `pod install` si hace falta, compilaciones EAS (con `eas.json`) y abrir el proyecto nativo en Xcode o Android Studio.
+
+**Contenedores:** si un archivo Compose monta la carpeta del proyecto en un servicio (p. ej. `./:/var/www`), los comandos de PHP, Composer y Artisan se ejecutan allí automáticamente (`docker compose exec app …`), y npm y similares en un contenedor de Node si lo hay. Con Laravel Sail se ejecutan mediante `./vendor/bin/sail`. El panel muestra dónde se ejecutan los comandos y si el contenedor está en marcha; **Iniciar contenedores** lo inicia y **Asignar contenedor principal…** define para cada proyecto qué contenedor ejecuta PHP, Composer y Artisan y cuál npm y similares, o «en este Mac». Make, just y el propio Docker Compose se ejecutan siempre en el Mac.
+
+Cada archivo de rutas tiene su propia sección (**Rutas · web**, **Rutas · api**…) con el método, la URI y el nombre de cada ruta. Se aplican los prefijos de grupo, `resource`/`apiResource`, los singletons y el prefijo de API de `bootstrap/app.php`. Al hacer clic en una ruta GET sin parámetros, se abre en el navegador bajo `APP_URL`. Si el proyecto no tiene un `.env` con `APP_URL`, **Definir dirección…** en el panel guarda una dirección para el proyecto; cualquier otra ruta abre su archivo en la línea correcta (en VS Code si está instalado). Las rutas que añaden paquetes como Filament o Livewire no están en ningún archivo de rutas, por eso faltan.
+
+Elige qué muestra el panel en **Ajustes** → **Plugins** → **Info del proyecto**. Allí cada herramienta tiene un grupo (Laravel, Composer, JavaScript, Java, Python, Rust, Make/just/Task, Docker) que puedes desactivar entero. Debajo están sus opciones, como los comandos estándar, los comandos propios de la app y las rutas en Laravel, o los comandos de Compose y la ejecución en el contenedor en Docker.
 
 - **Etiqueta en la barra de ruta**: por ejemplo “Laravel · 28 scripts”. Haz clic para mostrar u ocultar el panel del proyecto.
 - **Panel del proyecto**: nombre, raíz, rama de Git y versiones (“PHP ^8.2”, por ejemplo), los botones **Abrir en VS Code**, **Finder**, **.env** e **Ir a la raíz**, tus scripts recientes y todos los scripts agrupados por herramienta.

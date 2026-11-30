@@ -200,7 +200,8 @@ fn chips_panel_runs_and_recent() {
         typed,
         vec![(
             PaneId::Left,
-            "php artisan migrate".to_string(),
+            // acme-shop uses Sail: commands run in its container.
+            "./vendor/bin/sail artisan migrate".to_string(),
             Some(shop.to_string_lossy().into_owned())
         )]
     );
@@ -216,7 +217,7 @@ fn chips_panel_runs_and_recent() {
     let recent = s.paths.data_root.join(ID).join("recent.json");
     let host = &mut s.host;
     until(host, "recent.json", |_, _| {
-        std::fs::read_to_string(&recent).is_ok_and(|t| t.contains("php artisan migrate"))
+        std::fs::read_to_string(&recent).is_ok_and(|t| t.contains("sail artisan migrate"))
     });
 
     // A destructive one asks first; Cancel runs nothing.
@@ -240,7 +241,7 @@ fn chips_panel_runs_and_recent() {
     host.poll();
     assert_eq!(
         s.typed.lock().unwrap().last().unwrap().1,
-        "php artisan migrate:fresh --seed"
+        "./vendor/bin/sail artisan migrate:fresh --seed"
     );
 
     // ⌥⌘R re-runs the newest (destructive: asks again).
@@ -279,7 +280,7 @@ fn chips_panel_runs_and_recent() {
     assert!(!host.is_panel_open(ID, "picker", None));
     assert_eq!(
         s.typed.lock().unwrap().last().unwrap().1,
-        "php artisan migrate"
+        "./vendor/bin/sail artisan migrate"
     );
 
     // The other pane (Node project) when it becomes active; a gone script.
@@ -353,10 +354,10 @@ fn subfolders_manifest_polling_and_show_scripts() {
     until(host, "new script", |h, _| {
         panel(h, "project").contains("phpstan analyse")
     });
-    assert_eq!(
-        chip(host, PaneId::Left).unwrap().text,
-        "Laravel · 29 scripts"
-    );
+    // The chip is updated on its own, maybe a moment after the panel.
+    until(host, "chip counts the new script", |h, _| {
+        chip(h, PaneId::Left).is_some_and(|c| c.text == "Laravel · 29 scripts")
+    });
     host.set_pane(local(PaneId::Left, &shop, true, &["README.md"]), 3);
     until(host, "no show scripts", |h, _| {
         !h.context_menu_commands()
@@ -445,4 +446,199 @@ fn migrated_recent_and_german() {
     );
     manta_plugin::i18n::set_thread_lang(None);
     host.shutdown(Duration::from_secs(1));
+}
+
+/// Routes are listed in the panel (GET routes open below APP_URL, others
+/// in the editor); sections switched off in settings.json are left out.
+#[test]
+fn routes_in_the_panel_and_switched_off_sections() {
+    let mut s = setup(|_, shop| {
+        std::fs::write(
+            shop.join("routes/web.php"),
+            "<?php\nRoute::get('/', fn () => view('welcome'))->name('home');\nRoute::delete('/orders/{order}', [OrderController::class, 'destroy']);\n",
+        )
+        .unwrap();
+    });
+    let shop = s.shop.clone();
+    let host = &mut s.host;
+    until(host, "routes in the panel", |h, _| {
+        panel(h, "project").contains("Routes · web")
+    });
+    let p = panel(host, "project");
+    assert!(p.contains("\"text\":\"GET /\""), "{p}");
+    assert!(p.contains("url\\thttp://localhost"), "{p}");
+    assert!(p.contains("\"text\":\"DELETE /orders/{order}\""), "{p}");
+    let edit = format!("edit\\t{}\\t3", shop.join("routes/web.php").display());
+    assert!(p.contains(&edit), "{p}");
+    assert!(p.contains("2 routes"), "{p}");
+    host.shutdown(Duration::from_secs(1));
+
+    let mut s = setup(|paths, _| {
+        let dir = paths.data_root.join(ID);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"hidden": ["routes", "node"]}"#,
+        )
+        .unwrap();
+    });
+    let host = &mut s.host;
+    until(host, "panel without routes and npm", |h, _| {
+        let p = panel(h, "project");
+        p.contains("php artisan serve") && p.contains("Composer")
+    });
+    let p = panel(host, "project");
+    assert!(!p.contains("Routes ·"), "{p}");
+    assert!(!p.contains("pnpm run"), "{p}");
+    host.shutdown(Duration::from_secs(1));
+}
+
+/// Without APP_URL the panel says so and offers to set an address; a set
+/// address (settings.json) opens GET routes below it.
+#[test]
+fn route_address_without_app_url() {
+    use manta_plugin_projectinfo::clean_url;
+    assert_eq!(
+        clean_url(" https://shop.test/ ").as_deref(),
+        Some("https://shop.test")
+    );
+    assert_eq!(clean_url("shop.test"), None);
+    assert_eq!(clean_url("https://"), None);
+
+    let mut s = setup(|_, shop| {
+        std::fs::remove_file(shop.join(".env")).unwrap();
+    });
+    let shop = s.shop.clone();
+    let host = &mut s.host;
+    until(host, "no address", |h, _| {
+        panel(h, "project").contains("There is no APP_URL")
+    });
+    let p = panel(host, "project");
+    assert!(p.contains(&format!("seturl\\t{}", shop.display())), "{p}");
+    assert!(!p.contains("url\\thttp"), "{p}");
+    host.panel_action(
+        ID,
+        "project",
+        &format!("seturl\t{}", shop.display()),
+        &local(PaneId::Left, &shop, true, &[]),
+    );
+    until(host, "address sheet opens", |h, _| {
+        h.is_panel_open(ID, "url", None)
+    });
+    host.shutdown(Duration::from_secs(1));
+
+    let mut s = setup(|paths, shop| {
+        std::fs::remove_file(shop.join(".env")).unwrap();
+        let dir = paths.data_root.join(ID);
+        std::fs::create_dir_all(&dir).unwrap();
+        let settings =
+            serde_json::json!({ "urls": { shop.to_string_lossy(): "https://reisebuero.test" } });
+        std::fs::write(dir.join("settings.json"), settings.to_string()).unwrap();
+    });
+    let host = &mut s.host;
+    until(host, "address from settings", |h, _| {
+        panel(h, "project").contains("url\\thttps://reisebuero.test")
+    });
+    assert!(panel(host, "project").contains("Routes open below https://reisebuero.test"));
+    host.shutdown(Duration::from_secs(1));
+}
+
+/// Sail projects run their commands through Sail; "on this Mac" in the
+/// settings runs them as written.
+#[test]
+fn commands_run_in_the_container_or_on_this_mac() {
+    let mut s = setup(|_, _| {});
+    let shop = s.shop.clone();
+    let active = local(PaneId::Left, &shop, true, &[]);
+    let host = &mut s.host;
+    until(host, "containers", |h, _| {
+        let p = panel(h, "project");
+        p.contains("\"Containers\"") && p.contains("Laravel Sail")
+    });
+    assert!(panel(host, "project").contains(&format!("runin\\t{}", shop.display())));
+    host.panel_action(
+        ID,
+        "project",
+        &format!("runin\t{}", shop.display()),
+        &active,
+    );
+    until(host, "run-in sheet", |h, _| {
+        h.is_panel_open(ID, "runin", None)
+    });
+    host.shutdown(Duration::from_secs(1));
+
+    let mut s = setup(|paths, shop| {
+        let dir = paths.data_root.join(ID);
+        std::fs::create_dir_all(&dir).unwrap();
+        let settings = serde_json::json!({ "run_in": { shop.to_string_lossy(): "local" } });
+        std::fs::write(dir.join("settings.json"), settings.to_string()).unwrap();
+    });
+    let shop = s.shop.clone();
+    let active = local(PaneId::Left, &shop, true, &[]);
+    let host = &mut s.host;
+    until(host, "runs on this Mac", |h, _| {
+        panel(h, "project").contains("Commands run on this Mac.")
+    });
+    host.panel_action(
+        ID,
+        "project",
+        &format!("run\t{}\tlaravel/migrate", shop.display()),
+        &active,
+    );
+    host.poll();
+    assert_eq!(
+        s.typed.lock().unwrap().last().unwrap().1,
+        "php artisan migrate"
+    );
+    s.host.shutdown(Duration::from_secs(1));
+}
+
+/// A group switched off hides all its options; the others stay.
+#[test]
+fn switched_off_groups() {
+    use manta_plugin_projectinfo::Settings;
+    let s = Settings {
+        hidden: vec!["node".into()],
+        groups_off: vec!["laravel".into()],
+        ..Settings::default()
+    };
+    let h = s.effective_hidden();
+    for id in ["node", "laravel", "artisan", "routes"] {
+        assert!(h.iter().any(|x| x == id), "{id} in {h:?}");
+    }
+    assert!(!h.iter().any(|x| x == "composer"));
+
+    let mut s = setup(|paths, _| {
+        let dir = paths.data_root.join(ID);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"groups_off": ["laravel", "docker"]}"#,
+        )
+        .unwrap();
+    });
+    let shop = s.shop.clone();
+    let active = local(PaneId::Left, &shop, true, &[]);
+    let host = &mut s.host;
+    until(host, "panel without Laravel and Docker", |h, _| {
+        panel(h, "project").contains("composer run-script lint")
+    });
+    let p = panel(host, "project");
+    assert!(!p.contains("laravel/serve"), "{p}");
+    assert!(!p.contains("Routes ·"), "{p}");
+    assert!(!p.contains("\"Containers\""), "{p}");
+    assert!(!p.contains("Docker Compose"), "{p}");
+    // Without the Docker group, commands run on this Mac.
+    host.panel_action(
+        ID,
+        "project",
+        &format!("run\t{}\tcomposer/lint", shop.display()),
+        &active,
+    );
+    host.poll();
+    assert_eq!(
+        s.typed.lock().unwrap().last().unwrap().1,
+        "composer run-script lint"
+    );
+    s.host.shutdown(Duration::from_secs(1));
 }

@@ -26,6 +26,8 @@ La taille est la somme des tailles des fichiers (comme pour les fichiers). Manta
 
 **Uniquement sur demande** : si vous réglez **Réglages** → **Plug-ins** → **Tailles des dossiers** sur **Uniquement sur demande**, les dossiers affichent « — » jusqu’à ce que vous fassiez un clic droit dessus et choisissiez **Calculer la taille**.
 
+**Les partages réseau** (SMB, NFS, AFP, WebDAV) ne sont toujours mesurés que sur demande : les dossiers y affichent « — » jusqu’à ce que vous choisissiez **Calculer la taille** ou ouvriez les tailles des dossiers dans le panneau. Parcourir automatiquement tous les sous-dossiers par le réseau ralentirait le partage pour tout le monde.
+
 ### Utilisation du disque {#speicherbelegung}
 
 **⌥⌘U** (**Afficher l’utilisation du disque**) montre ce qui occupe de l’espace dans le dossier actif :
@@ -145,7 +147,19 @@ Les actions rapides ne fonctionnent que dans les dossiers locaux.
 
 **Infos projet** détecte le projet dans lequel vous vous trouvez et rend ses scripts exécutables en un clic.
 
-Il détecte : Laravel (`artisan`), Composer, Node (npm, pnpm, yarn, bun), Docker Compose, Rust (Cargo), Python, Make, just et Task.
+Il détecte : Laravel (`artisan`), Composer, Node (npm, pnpm, yarn, bun), React, React Native/Expo, Docker Compose, Rust (Cargo), Java (Maven, Gradle), Python, Make, just et Task.
+
+Dans les projets Laravel, **Commandes de l’app** affiche en plus les commandes Artisan propres à l’app, issues de `app/Console/Commands` et `routes/console.php`, avec leur description. Manta lit seulement le code source et n’exécute jamais le code du projet. Une nouvelle commande apparaît dès que son fichier est enregistré.
+
+**Java :** les projets Maven (`pom.xml`) proposent `install` (`mvn clean install`), `test`, `package`, `verify`, `dependency:tree` et `clean`, plus `spring-boot:run` avec Spring Boot et `package -P <profil>` pour chaque profil. Les projets Gradle (`build.gradle`, `build.gradle.kts`) proposent `build`, `test`, `bootRun` ou `run`, et `assembleDebug` et `installDebug` pour Android. Avec un wrapper, Manta utilise `./mvnw` ou `./gradlew`. Les modules apparaissent sous forme de liens.
+
+**React et React Native :** les projets React affichent une étiquette avec la version et le framework (p. ex. « React 19 · Vite », « Next.js »), et **Ouvrir le serveur de dev** ouvre le serveur local dans le navigateur (le port du script ou de `vite.config`). Les projets React Native et Expo ont leur propre section : Metro ou `expo start`, lancer l’app dans le simulateur iOS ou sur Android, `expo prebuild`, `doctor`, `pod install` si besoin, builds EAS (avec `eas.json`) et ouverture du projet natif dans Xcode ou Android Studio.
+
+**Conteneurs :** si un fichier Compose monte le dossier du projet dans un service (p. ex. `./:/var/www`), les commandes PHP, Composer et Artisan s’y exécutent automatiquement (`docker compose exec app …`), npm et Cie dans un conteneur Node s’il y en a un. Avec Laravel Sail, elles passent par `./vendor/bin/sail`. Le panneau indique où s’exécutent les commandes et si le conteneur est démarré ; **Démarrer les conteneurs** le démarre, et **Attribuer le conteneur principal…** définit pour chaque projet quel conteneur exécute PHP, Composer et Artisan et lequel exécute npm et Cie, ou « sur ce Mac ». Make, just et Docker Compose lui-même s’exécutent toujours sur le Mac.
+
+Chaque fichier de routes a sa propre section (**Routes (web)**, **Routes (api)**…) avec la méthode, l’URI et le nom de chaque route. Les préfixes de groupe, `resource`/`apiResource`, les singletons et le préfixe d’API de `bootstrap/app.php` sont pris en compte. Un clic sur une route GET sans paramètre l’ouvre dans le navigateur sous `APP_URL`. Si le projet n’a pas de `.env` avec `APP_URL`, **Définir l’adresse…** dans le panneau enregistre une adresse pour le projet ; toute autre route ouvre son fichier à la bonne ligne (dans VS Code s’il est installé). Les routes ajoutées par des paquets comme Filament ou Livewire ne figurent dans aucun fichier de routes et manquent donc.
+
+Choisissez ce qu’affiche le panneau dans **Réglages** → **Plug-ins** → **Infos projet**. Chaque outil y a un groupe (Laravel, Composer, JavaScript, Java, Python, Rust, Make/just/Task, Docker) que vous désactivez d’un coup. En dessous figurent ses options, comme les commandes standard, les commandes propres à l’app et les routes pour Laravel, ou les commandes Compose et l’exécution dans le conteneur pour Docker.
 
 - **Pastille dans la barre du chemin d’accès** : par exemple « Laravel · 28 scripts ». Cliquez pour afficher ou masquer le panneau Projet.
 - **Panneau Projet** : nom, racine, branche Git et versions (« PHP ^8.2 », par exemple), les boutons **Ouvrir dans VS Code**, **Finder**, **.env** et **Aller à la racine**, vos scripts récents et tous les scripts regroupés par outil.

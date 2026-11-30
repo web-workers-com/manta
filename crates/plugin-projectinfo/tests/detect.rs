@@ -80,7 +80,7 @@ fn laravel_kinds_and_chip() {
     assert_eq!(p.kinds, ["laravel", "composer", "node", "compose"]);
     assert_eq!(
         p.sections.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
-        ["laravel", "composer", "node", "compose"]
+        ["laravel", "routes-web", "composer", "node", "compose"]
     );
     with_lang(Lang::En, || {
         assert_eq!(
@@ -192,6 +192,529 @@ fn without_sail_and_lock() {
     })[0];
     assert!(!by_name(p, "laravel").contains_key("sail up -d"));
     assert_eq!(p.tags[0].1, "Laravel");
+}
+
+// ------------------------------------------------------------------ Artisan
+
+/// A Laravel app with its own commands (classes and closures).
+fn artisan_app(root: &Path) {
+    write(&root.join("artisan"), "#!/usr/bin/env php\n<?php\n");
+    let cmds = root.join("app/Console/Commands");
+    write(
+        &cmds.join("SyncPrices.php"),
+        r#"<?php
+namespace App\Console\Commands;
+use Illuminate\Console\Command;
+class SyncPrices extends Command
+{
+    /**
+     * The name and signature of the console command.
+     */
+    protected $signature = 'prices:sync
+                            {--dry-run : Only show what would change}';
+    protected $description = 'Sync the prices
+        from the supplier';
+}
+"#,
+    );
+    write(
+        &cmds.join("Admin/RestoreOrder.php"),
+        r#"<?php
+class RestoreOrder extends Command
+{
+    protected $signature = 'orders:restore {order : The order id} {--force}';
+    protected $description = "Restore a deleted order";
+}
+"#,
+    );
+    write(
+        &cmds.join("ImportFeed.php"),
+        r#"<?php
+use Symfony\Component\Console\Attribute\AsCommand;
+#[AsCommand(name: 'feed:import', description: 'Import the feed')]
+class ImportFeed extends Command {}
+"#,
+    );
+    write(
+        &cmds.join("BaseCommand.php"),
+        "<?php\nabstract class BaseCommand extends Command\n{\n    protected $signature = 'base:x';\n}\n",
+    );
+    write(
+        &cmds.join("Internal.php"),
+        "<?php\nclass Internal extends Command\n{\n    protected $signature = 'internal:x';\n    protected $hidden = true;\n}\n",
+    );
+    write(&cmds.join("Helpers.php"), "<?php\nfunction helper() {}\n");
+    write(
+        &root.join("routes/console.php"),
+        r#"<?php
+use Illuminate\Support\Facades\Artisan;
+Artisan::command('inspire', function () {
+    $this->comment(Inspiring::quote());
+})->purpose('Display an inspiring quote');
+Artisan::command('mail:send {user}', function (string $user) {
+    // …
+});
+Artisan::command('serve', fn () => null);
+Schedule::command('prices:sync')->hourly();
+"#,
+    );
+}
+
+#[test]
+fn artisan_lists_the_apps_own_commands() {
+    let tmp = tempfile::tempdir().unwrap();
+    artisan_app(tmp.path());
+    let p = &find_in(tmp.path())[0];
+    assert_eq!(
+        names(p, "artisan"),
+        [
+            "feed:import",
+            "inspire",
+            "mail:send",
+            "orders:restore",
+            "prices:sync"
+        ]
+    );
+    let s = by_name(p, "artisan");
+    assert_eq!(s["prices:sync"].command, "php artisan prices:sync");
+    assert_eq!(
+        s["prices:sync"].desc.as_deref(),
+        Some("Sync the prices from the supplier")
+    );
+    assert_eq!(s["prices:sync"].detail, "Sync the prices from the supplier");
+    assert!(!s["prices:sync"].needs_args);
+    assert!(s["orders:restore"].needs_args);
+    assert_eq!(
+        s["orders:restore"].detail,
+        "Restore a deleted order (needs arguments)"
+    );
+    assert_eq!(s["feed:import"].desc.as_deref(), Some("Import the feed"));
+    assert_eq!(
+        s["inspire"].desc.as_deref(),
+        Some("Display an inspiring quote")
+    );
+    assert!(s["mail:send"].needs_args);
+    assert_eq!(
+        s["mail:send"].detail,
+        "php artisan mail:send (needs arguments)"
+    );
+    // `serve` is in the Laravel section already.
+    assert!(!s.contains_key("serve"));
+    assert_eq!(p.count, names(p, "laravel").len() + 5);
+}
+
+#[test]
+fn a_new_command_class_is_noticed() {
+    let tmp = tempfile::tempdir().unwrap();
+    artisan_app(tmp.path());
+    let projects = find_in(tmp.path());
+    let d = tmp.path().to_string_lossy();
+    let watch = detect::watch_list(&d, &projects, Some(&d), "/x");
+    let sig = detect::signature(&watch);
+    std::thread::sleep(Duration::from_millis(10));
+    write(
+        &tmp.path().join("app/Console/Commands/Admin/Purge.php"),
+        "<?php\nclass Purge extends Command\n{\n    protected $signature = 'orders:purge';\n}\n",
+    );
+    assert_ne!(detect::signature(&watch), sig);
+    let p = &find_in(tmp.path())[0];
+    assert!(names(p, "artisan").contains(&"orders:purge".to_string()));
+}
+
+#[test]
+fn a_laravel_app_without_own_commands_has_no_artisan_section() {
+    assert!(laravel().section("artisan").is_none());
+}
+
+#[test]
+fn artisan_parser_edge_cases() {
+    assert_eq!(
+        P::parse_artisan_signature("users:invite {email*} {--role=}"),
+        Some(("users:invite".into(), true))
+    );
+    assert_eq!(
+        P::parse_artisan_signature("users:list {page?} {limit=10} {--all}"),
+        Some(("users:list".into(), false))
+    );
+    assert_eq!(P::parse_artisan_signature("  "), None);
+    assert_eq!(
+        P::parse_artisan_class(
+            "<?php\n#[AsCommand('app:clean', 'Clean up')]\nfinal class C extends Command {}\n"
+        ),
+        Some(("app:clean".into(), Some("Clean up".into()), false))
+    );
+    assert_eq!(
+        P::parse_artisan_class(
+            "<?php\nclass Old extends Command {\n protected $name = 'old:run';\n protected $description = 'It\\'s old';\n}\n"
+        ),
+        Some(("old:run".into(), Some("It's old".into()), false))
+    );
+    assert_eq!(
+        P::parse_artisan_class(
+            "<?php\nclass T extends Command {\n protected ?string $signature = \"t:run\";\n}\n"
+        ),
+        Some(("t:run".into(), None, false))
+    );
+    assert_eq!(P::parse_artisan_class("<?php\nclass Plain {}\n"), None);
+    assert!(P::parse_console_routes("<?php\nArtisan::command($name, fn () => 1);\n").is_empty());
+}
+
+// ------------------------------------------------------------------ Routes
+
+/// A Laravel app with web, api and an extra route file loaded by
+/// `withRouting(then:)`.
+fn routes_app(root: &Path) {
+    write(&root.join("artisan"), "#!/usr/bin/env php\n<?php\n");
+    write(
+        &root.join(".env"),
+        "APP_NAME=Shop\nAPP_URL=https://shop.test/\n",
+    );
+    write(
+        &root.join("bootstrap/app.php"),
+        r#"<?php
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+        then: function () {
+            Route::prefix('webhooks')->name('webhooks.')->group(base_path('routes/webhooks.php'));
+        },
+    )->create();
+"#,
+    );
+    write(
+        &root.join("routes/web.php"),
+        "<?php\nRoute::get('/', fn () => view('welcome'))->name('home');\nRoute::resource('orders', OrderController::class)->only(['index', 'show']);\n",
+    );
+    write(
+        &root.join("routes/api.php"),
+        "<?php\nRoute::apiResource('products', ProductController::class)->only('index');\n",
+    );
+    write(
+        &root.join("routes/webhooks.php"),
+        "<?php\nRoute::post('stripe', StripeHook::class)->name('stripe');\n",
+    );
+    write(
+        &root.join("routes/console.php"),
+        "<?php\nArtisan::command('inspire', fn () => 1);\n",
+    );
+    write(
+        &root.join("routes/channels.php"),
+        "<?php\nBroadcast::channel('x', fn () => true);\n",
+    );
+}
+
+fn route_lines(p: &Project, section: &str) -> Vec<String> {
+    p.section(section)
+        .unwrap_or_else(|| panic!("no section {section}"))
+        .routes
+        .iter()
+        .map(|r| {
+            format!(
+                "{} {} {} {}:{}",
+                r.method,
+                r.uri,
+                r.name.as_deref().unwrap_or("-"),
+                r.file,
+                r.line
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn routes_per_file_with_their_prefixes() {
+    let tmp = tempfile::tempdir().unwrap();
+    routes_app(tmp.path());
+    let p = &find_in(tmp.path())[0];
+    let ids: Vec<&str> = p.sections.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "laravel",
+            "artisan",
+            "routes-web",
+            "routes-api",
+            "routes-webhooks"
+        ]
+    );
+    assert_eq!(p.section("routes-web").unwrap().title, "Routes · web");
+    assert_eq!(
+        route_lines(p, "routes-web"),
+        [
+            "GET / home routes/web.php:2",
+            "GET /orders orders.index routes/web.php:3",
+            "GET /orders/{order} orders.show routes/web.php:3",
+            "GET /up - bootstrap/app.php:1",
+        ]
+    );
+    assert_eq!(
+        route_lines(p, "routes-api"),
+        ["GET /api/products products.index routes/api.php:2"]
+    );
+    assert_eq!(
+        route_lines(p, "routes-webhooks"),
+        ["POST /webhooks/stripe webhooks.stripe routes/webhooks.php:2"]
+    );
+    assert_eq!(p.app_url.as_deref(), Some("https://shop.test"));
+    // Routes aren't scripts: the chip counts only what runs.
+    let scripts: usize = p.sections.iter().map(|s| s.scripts.len()).sum();
+    assert_eq!(p.count, scripts);
+}
+
+#[test]
+fn a_new_route_is_noticed() {
+    let tmp = tempfile::tempdir().unwrap();
+    routes_app(tmp.path());
+    let projects = find_in(tmp.path());
+    let d = tmp.path().to_string_lossy();
+    let watch = detect::watch_list(&d, &projects, Some(&d), "/x");
+    let sig = detect::signature(&watch);
+    std::thread::sleep(Duration::from_millis(10));
+    write(
+        &tmp.path().join("routes/admin.php"),
+        "<?php\nRoute::get('/admin', AdminHome::class);\n",
+    );
+    assert_ne!(detect::signature(&watch), sig);
+    let p = &find_in(tmp.path())[0];
+    assert_eq!(
+        route_lines(p, "routes-admin"),
+        ["GET /admin - routes/admin.php:2"]
+    );
+}
+
+#[test]
+fn switched_off_sections_are_left_out() {
+    let tmp = tempfile::tempdir().unwrap();
+    routes_app(tmp.path());
+    let d = tmp.path().to_string_lossy();
+    let hidden = vec!["routes".to_string(), "laravel".to_string()];
+    let p = &with_lang(Lang::En, || {
+        detect::find_projects_with(&d, Some(&d), "/x", &hidden)
+    })[0];
+    let ids: Vec<&str> = p.sections.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["artisan"]);
+    assert_eq!(p.count, 1);
+    assert!(detect::is_hidden("routes-api", &hidden));
+    assert!(!detect::is_hidden("routesx", &hidden));
+    assert!(!detect::is_hidden("artisan", &hidden));
+}
+
+// ------------------------------------------------------------------ Java
+
+#[test]
+fn maven_with_spring_boot_profiles_and_modules() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(
+        &root.join("pom.xml"),
+        r#"<project>
+  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>3.4.1</version></parent>
+  <groupId>de.slr</groupId><artifactId>shop-api</artifactId><version>1.0.0</version>
+  <properties><java.version>21</java.version></properties>
+  <modules><module>core</module><module>missing</module></modules>
+  <profiles><profile><id>prod</id></profile></profiles>
+</project>"#,
+    );
+    write(
+        &root.join("core/pom.xml"),
+        "<project><artifactId>core</artifactId></project>",
+    );
+    write(&root.join("mvnw"), "#!/bin/sh\n");
+    let p = &find_in(root)[0];
+    assert_eq!(p.primary.as_deref(), Some("maven"));
+    assert_eq!(
+        names(p, "maven"),
+        [
+            "spring-boot:run",
+            "install",
+            "test",
+            "package",
+            "verify",
+            "dependency:tree",
+            "clean",
+            "package -P prod"
+        ]
+    );
+    let s = by_name(p, "maven");
+    assert_eq!(s["install"].command, "./mvnw clean install");
+    assert!(s["install"].danger.is_none(), "the usual build doesn't ask");
+    assert!(s["clean"].danger.is_some());
+    assert_eq!(s["package -P prod"].command, "./mvnw package -P prod");
+    assert!(tags(p).contains(&"Spring Boot 3".to_string()));
+    assert!(p.info.contains(&("Java".into(), "21".into())));
+    assert!(p
+        .info
+        .contains(&("Maven".into(), "de.slr:shop-api:1.0.0".into())));
+    let links: Vec<&str> = p
+        .section("maven")
+        .unwrap()
+        .links
+        .iter()
+        .map(|l| l.name.as_str())
+        .collect();
+    assert_eq!(links, ["core"], "only modules that exist");
+}
+
+#[test]
+fn broken_pom_is_reported() {
+    let tmp = tempfile::tempdir().unwrap();
+    write(
+        &tmp.path().join("pom.xml"),
+        "<project><artifactId>x</project>",
+    );
+    let p = &find_in(tmp.path())[0];
+    assert!(p.section("maven").is_none());
+    assert!(
+        p.problems.iter().any(|x| x.starts_with("pom.xml:")),
+        "{:?}",
+        p.problems
+    );
+}
+
+#[test]
+fn gradle_android_and_spring() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(&root.join("settings.gradle.kts"), "include(\":app\")\n");
+    write(
+        &root.join("build.gradle.kts"),
+        "plugins { kotlin(\"android\") version \"2.0\" apply false }\n",
+    );
+    write(
+        &root.join("app/build.gradle.kts"),
+        "plugins {\n    id(\"com.android.application\")\n}\n",
+    );
+    write(&root.join("gradlew"), "#!/bin/sh\n");
+    let p = &find_in(root)[0];
+    assert_eq!(
+        names(p, "gradle"),
+        [
+            "assembleDebug",
+            "installDebug",
+            "build",
+            "test",
+            "dependencies",
+            "tasks",
+            "clean"
+        ]
+    );
+    assert_eq!(by_name(p, "gradle")["build"].command, "./gradlew build");
+    assert!(tags(p).contains(&"Android".to_string()));
+
+    let tmp = tempfile::tempdir().unwrap();
+    write(
+        &tmp.path().join("build.gradle"),
+        "plugins {\n  id 'org.springframework.boot' version '3.4.1'\n  id 'java'\n}\n",
+    );
+    let p = &find_in(tmp.path())[0];
+    assert_eq!(names(p, "gradle")[0], "bootRun");
+    assert_eq!(by_name(p, "gradle")["bootRun"].command, "gradle bootRun");
+}
+
+// ------------------------------------------------------------------ React
+
+#[test]
+fn react_with_vite_next_and_their_dev_servers() {
+    let tmp = tempfile::tempdir().unwrap();
+    write(
+        &tmp.path().join("package.json"),
+        r#"{"scripts": {"dev": "vite"}, "dependencies": {"react": "^19.0.0"}, "devDependencies": {"vite": "^6.0.0"}}"#,
+    );
+    write(
+        &tmp.path().join("vite.config.ts"),
+        "export default { server: { port: 5280 } }\n",
+    );
+    let p = &find_in(tmp.path())[0];
+    assert_eq!(p.primary.as_deref(), Some("react"));
+    assert!(
+        tags(p).contains(&"React 19 · Vite".to_string()),
+        "{:?}",
+        tags(p)
+    );
+    assert_eq!(p.dev_url.as_deref(), Some("http://localhost:5280"));
+    assert!(p.section("react-native").is_none());
+
+    let tmp = tempfile::tempdir().unwrap();
+    write(
+        &tmp.path().join("package.json"),
+        r#"{"scripts": {"dev": "next dev -p 4000"}, "dependencies": {"react": "18.3.1", "next": "15.0.0"}}"#,
+    );
+    let p = &find_in(tmp.path())[0];
+    assert!(tags(p).contains(&"React 18 · Next.js".to_string()));
+    assert_eq!(p.dev_url.as_deref(), Some("http://localhost:4000"));
+
+    // React as a library only: a tag, no dev server.
+    let tmp = tempfile::tempdir().unwrap();
+    write(
+        &tmp.path().join("package.json"),
+        r#"{"peerDependencies": {}, "devDependencies": {"react": "^18"}}"#,
+    );
+    let p = &find_in(tmp.path())[0];
+    assert_eq!(p.dev_url, None);
+}
+
+#[test]
+fn expo_with_eas() {
+    let tmp = tempfile::tempdir().unwrap();
+    write(
+        &tmp.path().join("package.json"),
+        r#"{"dependencies": {"expo": "~52.0.11", "react": "18.3.1", "react-native": "0.76.3"}}"#,
+    );
+    write(&tmp.path().join("eas.json"), "{}");
+    let p = &find_in(tmp.path())[0];
+    assert_eq!(p.primary.as_deref(), Some("react-native"));
+    assert_eq!(p.section("react-native").unwrap().title, "Expo");
+    assert_eq!(
+        names(p, "react-native"),
+        [
+            "start",
+            "run:ios",
+            "run:android",
+            "prebuild",
+            "install --fix",
+            "doctor",
+            "eas build ios",
+            "eas build android"
+        ]
+    );
+    let s = by_name(p, "react-native");
+    assert_eq!(s["start"].command, "npx expo start");
+    assert_eq!(
+        s["eas build ios"].command,
+        "npx eas-cli build --platform ios"
+    );
+    assert!(tags(p).contains(&"Expo SDK 52".to_string()));
+    assert_eq!(p.dev_url, None, "no web dev server for apps");
+}
+
+#[test]
+fn bare_react_native_with_xcode_and_android() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(
+        &root.join("package.json"),
+        r#"{"scripts": {"ios": "react-native run-ios"}, "dependencies": {"react-native": "0.75.4"}}"#,
+    );
+    write(&root.join("ios/Podfile"), "platform :ios\n");
+    std::fs::create_dir_all(root.join("ios/Shop.xcodeproj")).unwrap();
+    std::fs::create_dir_all(root.join("ios/Shop.xcworkspace")).unwrap();
+    write(&root.join("android/build.gradle"), "\n");
+    let p = &find_in(root)[0];
+    assert_eq!(p.section("react-native").unwrap().title, "React Native");
+    let s = by_name(p, "react-native");
+    assert_eq!(s["start"].command, "npx react-native start");
+    assert_eq!(s["pod install"].command, "cd ios && pod install");
+    assert_eq!(s["Xcode"].command, "open ios/Shop.xcworkspace");
+    assert_eq!(
+        s["Android Studio"].command,
+        "open -a 'Android Studio' android"
+    );
+    assert!(tags(p).contains(&"React Native 0.75".to_string()));
+    // The package.json scripts stay too.
+    assert!(names(p, "node").contains(&"ios".to_string()));
 }
 
 // ------------------------------------------------------------------ Node
@@ -939,4 +1462,20 @@ fn path_helpers_match_python() {
         "~/Sites/a"
     );
     assert_eq!(detect::short_path("/Users/me", "/Users/me", 48), "~");
+}
+
+/// A cloned repo with a manifest that is a symlink to an endless device
+/// file: skipped, detection finishes.
+#[cfg(unix)]
+#[test]
+fn special_files_are_not_read() {
+    let tmp = tempfile::tempdir().unwrap();
+    write(&tmp.path().join("artisan"), "#!/usr/bin/env php\n");
+    std::fs::create_dir_all(tmp.path().join("routes")).unwrap();
+    std::os::unix::fs::symlink("/dev/zero", tmp.path().join("routes/web.php")).unwrap();
+    std::os::unix::fs::symlink("/dev/zero", tmp.path().join("composer.json")).unwrap();
+    let t = Instant::now();
+    let p = &find_in(tmp.path())[0];
+    assert!(t.elapsed() < Duration::from_secs(5));
+    assert!(p.section("routes-web").is_none());
 }

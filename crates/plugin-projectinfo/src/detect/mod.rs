@@ -18,8 +18,10 @@ use std::time::UNIX_EPOCH;
 use manta_plugin::Tone;
 use regex::Regex;
 
+use crate::container;
 use crate::i18n::tr;
 use crate::parsers;
+use crate::routes::{self, Scope};
 use crate::value::{self, V};
 
 pub const NODE_LOCKS: &[(&str, &str)] = &[
@@ -50,6 +52,9 @@ const OTHER_MANIFESTS: &[&str] = &[
     "artisan",
     "Cargo.toml",
     "pyproject.toml",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
     "requirements.txt",
 ];
 const SKIP_DIRS: &[&str] = &[
@@ -113,6 +118,10 @@ pub fn kind_style(kind: &str) -> (&'static str, &'static str, Tone) {
         "node" => ("npm", "cube", Tone::Success),
         "compose" => ("Compose", "stack", Tone::Accent),
         "cargo" => ("Cargo", "wrench", Tone::Warning),
+        "react" => ("React", "cube", Tone::Info),
+        "react-native" => ("React Native", "cube", Tone::Info),
+        "maven" => ("Maven", "package", Tone::Danger),
+        "gradle" => ("Gradle", "hammer", Tone::Success),
         "python" => ("Python", "flask", Tone::Info),
         "make" => ("Make", "hammer", Tone::Neutral),
         "just" => ("just", "hammer", Tone::Neutral),
@@ -123,7 +132,19 @@ pub fn kind_style(kind: &str) -> (&'static str, &'static str, Tone) {
 
 /// Which kind names the project in the chip (first match wins).
 const PRIMARY_ORDER: &[&str] = &[
-    "laravel", "node", "composer", "cargo", "python", "compose", "make", "just", "task",
+    "laravel",
+    "react-native",
+    "react",
+    "node",
+    "composer",
+    "maven",
+    "gradle",
+    "cargo",
+    "python",
+    "compose",
+    "make",
+    "just",
+    "task",
 ];
 
 // ---------------------------------------------------------------- model
@@ -160,6 +181,8 @@ pub struct Section {
     pub detail: Option<String>,
     pub scripts: Vec<Script>,
     pub links: Vec<Link>,
+    /// Laravel routes (a `routes-…` section).
+    pub routes: Vec<routes::Route>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -178,6 +201,12 @@ pub struct Project {
     pub watch: Vec<String>,
     pub problems: Vec<String>,
     pub env_file: Option<String>,
+    /// Containers that mount the project (commands run there).
+    pub containers: Option<container::Containers>,
+    /// The web dev server (React with Vite, Next.js …): `http://localhost:5173`.
+    pub dev_url: Option<String>,
+    /// Laravel's `APP_URL` (routes open below it).
+    pub app_url: Option<String>,
     /// The root has a `.env` (the panel offers to open it).
     pub has_env: bool,
     pub pm: Option<String>,
@@ -203,6 +232,9 @@ impl Project {
             watch: Vec::new(),
             problems: Vec::new(),
             env_file: None,
+            app_url: None,
+            dev_url: None,
+            containers: None,
             has_env: false,
             pm: None,
             count: 0,
@@ -238,6 +270,7 @@ fn new_section(id: &str, title: &str, kind: &str, detail: Option<String>) -> Sec
         detail,
         scripts: Vec::new(),
         links: Vec::new(),
+        routes: Vec::new(),
     }
 }
 
@@ -365,6 +398,15 @@ fn exists(p: &str) -> bool {
 
 /// Python's `shlex.quote`.
 pub fn q(s: &str) -> String {
+    // Control characters (Ctrl-U, CR, ESC …) would act on the terminal's
+    // line editor: never type them.
+    if s.chars().any(char::is_control) {
+        let clean: String = s
+            .chars()
+            .map(|c| if c.is_control() { '?' } else { c })
+            .collect();
+        return q(&clean);
+    }
     if s.is_empty() {
         return "''".into();
     }
@@ -520,10 +562,13 @@ fn read_cached<T: Send + Sync + 'static>(
             }
         }
     }
-    let value: Result<Arc<T>, ReadErr> = if sig.1 > limit {
+    // Only regular files (a symlink to /dev/zero or a FIFO in a cloned repo
+    // would never end or block), and never more than `limit` bytes.
+    let regular = std::fs::metadata(path).is_ok_and(|m| m.is_file());
+    let value: Result<Arc<T>, ReadErr> = if sig.1 > limit || !regular {
         Err(ReadErr::Missing)
     } else {
-        match std::fs::read(path) {
+        match read_at_most(path, limit) {
             Ok(bytes) => parse(&String::from_utf8_lossy(&bytes))
                 .map(Arc::new)
                 .map_err(ReadErr::Bad),
@@ -539,6 +584,16 @@ fn read_cached<T: Send + Sync + 'static>(
 }
 
 const MB: u64 = 1024 * 1024;
+
+/// The first `limit` bytes of a file (a file growing meanwhile is cut).
+fn read_at_most(path: &str, limit: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(limit)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
 
 fn read_json(path: &str) -> Result<Arc<V>, ReadErr> {
     // A JSON file that isn't an object counts as `{}`.
@@ -661,929 +716,30 @@ pub fn destructive(name: &str, command: &str) -> Option<String> {
 
 // ---------------------------------------------------------------- detectors
 
-fn node_package_manager(pkg: &V, chain: &[String]) -> String {
-    if let Some(pm) = pkg.get_str("packageManager").filter(|s| !s.is_empty()) {
-        let name = pm.split('@').next().unwrap_or("");
-        if ["npm", "pnpm", "yarn", "bun"].contains(&name) {
-            return name.to_string();
-        }
-    }
-    for d in chain {
-        for (f, name) in NODE_LOCKS {
-            if is_file(&pj(d, f)) {
-                return name.to_string();
-            }
-        }
-    }
-    "npm".into()
-}
+mod cargo;
+mod compose;
+mod java;
+mod node;
+mod php;
+mod python;
+mod react;
+mod tasks;
 
-fn node_version(pkg: &V, chain: &[String]) -> Option<String> {
-    for d in chain {
-        for f in [".nvmrc", ".node-version"] {
-            if let Some(v) = read_text(&pj(d, f)) {
-                if !v.trim().is_empty() {
-                    return v.trim().lines().next().map(|l| l.trim().to_string());
-                }
-            }
-        }
-    }
-    pkg.get_map("engines")
-        .and_then(|e| e.get_str("node"))
-        .map(str::to_string)
-}
-
-/// Folders below `root` matching workspace globs (one `*` level per
-/// segment, no `**` descent) that contain `marker`. Never enters
-/// node_modules/vendor.
-pub fn expand_globs(root: &str, patterns: &[V], marker: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for pat in patterns {
-        let Some(pat) = pat.str() else { continue };
-        if pat.starts_with('!') {
-            continue;
-        }
-        let pat = pat.trim_matches('/').replace("/**", "/*");
-        let segs: Vec<&str> = pat
-            .split('/')
-            .filter(|s| !s.is_empty() && *s != ".")
-            .collect();
-        let mut cur = vec![root.to_string()];
-        for seg in segs {
-            let mut next = Vec::new();
-            for d in &cur {
-                if seg.contains(['*', '?', '[']) {
-                    let Ok(rd) = std::fs::read_dir(d) else {
-                        continue;
-                    };
-                    let mut names: Vec<String> = rd
-                        .flatten()
-                        .map(|e| e.file_name().to_string_lossy().into_owned())
-                        .collect();
-                    names.sort();
-                    for n in names {
-                        if SKIP_DIRS.contains(&n.as_str()) || n.starts_with('.') {
-                            continue;
-                        }
-                        let p = pj(d, &n);
-                        if fnmatch(&n, seg) && is_dir(&p) {
-                            next.push(p);
-                        }
-                    }
-                } else {
-                    let p = pj(d, seg);
-                    if is_dir(&p) {
-                        next.push(p);
-                    }
-                }
-            }
-            next.truncate(500);
-            cur = next;
-        }
-        for d in cur {
-            if !out.contains(&d) && is_file(&pj(&d, marker)) {
-                out.push(d);
-            }
-        }
-    }
-    out.truncate(200);
-    out
-}
-
-fn detect_node(p: &mut Project, chain: &[String]) {
-    let path = pj(&p.root, "package.json");
-    let pkg = match read_json(&path) {
-        Ok(v) => v,
-        Err(e) => {
-            if is_file(&path) {
-                p.problems.push(format!("package.json: {}", e.problem()));
-            }
-            return;
-        }
-    };
-    p.watch.push(path);
-    let pm = node_package_manager(&pkg, chain);
-    for d in chain {
-        for (f, _) in NODE_LOCKS {
-            p.watch.push(pj(d, f));
-        }
-    }
-    p.names.push(pkg.get_str("name").map(str::to_string));
-    p.pm = Some(pm.clone());
-    let mut sec = new_section("node", &pm, "node", Some("package.json".into()));
-    for (name, body) in pkg.get_map("scripts").and_then(V::map).unwrap_or(&[]) {
-        let Some(body) = body.str() else { continue };
-        sec.scripts.push(script(
-            "node",
-            name,
-            format!("{pm} run {}", q(name)),
-            Some(body.to_string()),
-            Some(format!("{pm} run {name}\n{body}")),
-            "play",
-        ));
-    }
-    sec.scripts.push(script(
-        "node",
-        "install",
-        format!("{pm} install"),
-        None,
-        Some(tr!("desc.install_deps").into()),
-        "download",
-    ));
-    let mut tag = pm.clone();
-    if let Some(ver) = node_version(&pkg, chain) {
-        tag = format!("{pm} · Node {}", ver.trim_start_matches('v'));
-        p.info.push(("Node".into(), ver));
-    }
-    p.tags.push(("node".into(), tag));
-    for d in chain {
-        for f in [".nvmrc", ".node-version"] {
-            p.watch.push(pj(d, f));
-        }
-    }
-    // Workspaces: package.json "workspaces" or pnpm-workspace.yaml.
-    let ws = match pkg.get("workspaces") {
-        Some(m @ V::Map(_)) => m.get("packages"),
-        other => other,
-    };
-    let mut patterns: Vec<V> = ws.and_then(V::list).map(<[V]>::to_vec).unwrap_or_default();
-    let pnpm_ws = pj(&p.root, "pnpm-workspace.yaml");
-    p.watch.push(pnpm_ws.clone());
-    if let Ok(doc) = read_yaml(&pnpm_ws) {
-        patterns.extend(parsers::yaml_list(&doc, "packages").into_iter().map(V::Str));
-    }
-    if !patterns.is_empty() {
-        for m in expand_globs(&p.root, &patterns, "package.json") {
-            let name = read_json(&pj(&m, "package.json"))
-                .ok()
-                .and_then(|mp| mp.get_str("name").map(str::to_string))
-                .unwrap_or_else(|| basename(&m).to_string());
-            let detail = relpath(&m, &p.root);
-            sec.links.push(Link {
-                name,
-                path: m,
-                detail,
-            });
-        }
-    }
-    p.sections.push(sec);
-    p.kinds.push("node".into());
-}
-
-/// (name, command, description, icon)
-fn laravel_commands() -> Vec<(&'static str, &'static str, &'static str, &'static str)> {
-    vec![
-        ("serve", "php artisan serve", tr!("desc.serve"), "globe"),
-        (
-            "migrate",
-            "php artisan migrate",
-            tr!("desc.migrate"),
-            "database",
-        ),
-        (
-            "migrate:fresh --seed",
-            "php artisan migrate:fresh --seed",
-            tr!("desc.migrate_fresh"),
-            "database",
-        ),
-        ("test", "php artisan test", tr!("desc.tests"), "check"),
-        (
-            "tinker",
-            "php artisan tinker",
-            tr!("desc.tinker"),
-            "terminal",
-        ),
-        (
-            "route:list",
-            "php artisan route:list",
-            tr!("desc.routes"),
-            "list",
-        ),
-        (
-            "optimize:clear",
-            "php artisan optimize:clear",
-            tr!("desc.optimize_clear"),
-            "refresh",
-        ),
-        (
-            "queue:work",
-            "php artisan queue:work",
-            tr!("desc.queue"),
-            "lightning",
-        ),
-    ]
-}
-
-fn detect_php(p: &mut Project, _chain: &[String]) {
-    let root = p.root.clone();
-    let path = pj(&root, "composer.json");
-    let comp = match read_json(&path) {
-        Ok(v) => Some(v),
-        Err(e) => {
-            if is_file(&path) {
-                p.problems.push(format!("composer.json: {}", e.problem()));
-            }
-            None
-        }
-    };
-    p.watch.push(path.clone());
-    p.watch.push(pj(&root, "artisan"));
-    let is_laravel = has_any(&root, &["artisan"]).is_some();
-    if comp.is_none() && !is_laravel {
-        return;
-    }
-    let comp: Arc<V> = comp.unwrap_or_else(|| Arc::new(V::Map(Vec::new())));
-    if let Some(n) = comp.get_str("name") {
-        p.names
-            .push(Some(n.rsplit('/').next().unwrap_or(n).to_string()));
-    }
-    let lock_path = pj(&root, "composer.lock");
-    p.watch.push(lock_path.clone());
-    let versions = read_cached(&lock_path, "composer-lock", 16 * MB, composer_lock_versions).ok();
-    let version = |name: &str| {
-        versions
-            .as_ref()
-            .and_then(|v| v.iter().find(|(n, _)| n == name).map(|(_, v)| v.clone()))
-    };
-    let php = comp
-        .get_map("require")
-        .and_then(|r| r.get_str("php"))
-        .map(str::to_string);
-    if is_laravel {
-        let mut sec = new_section("laravel", "Laravel", "laravel", Some("artisan".into()));
-        for (name, cmd, desc, icon) in laravel_commands() {
-            sec.scripts.push(script(
-                "laravel",
-                name,
-                cmd.into(),
-                None,
-                Some(desc.into()),
-                icon,
-            ));
-        }
-        let sail = pj(&root, "vendor/bin/sail");
-        p.watch.push(sail.clone());
-        if is_file(&sail) {
-            sec.scripts.push(script(
-                "laravel",
-                "sail up -d",
-                "./vendor/bin/sail up -d".into(),
-                None,
-                Some(tr!("desc.sail_up").into()),
-                "stack",
-            ));
-            sec.scripts.push(script(
-                "laravel",
-                "sail down",
-                "./vendor/bin/sail down".into(),
-                None,
-                Some(tr!("desc.sail_down").into()),
-                "stop",
-            ));
-        }
-        let ver = version("laravel/framework").filter(|v| !v.is_empty());
-        let tag = match &ver {
-            Some(v) => format!("Laravel {}", v.split('.').next().unwrap_or("")),
-            None => "Laravel".into(),
-        };
-        if let Some(v) = ver {
-            p.info.push(("Laravel".into(), v));
-        }
-        p.tags.push(("laravel".into(), tag));
-        p.sections.push(sec);
-        p.kinds.push("laravel".into());
-        let env = pj(&root, ".env");
-        if is_file(&env) {
-            p.env_file = Some(env);
-        }
-    }
-    if comp.map().is_some_and(|m| !m.is_empty()) || is_file(&path) {
-        let mut sec = new_section(
-            "composer",
-            "Composer",
-            "composer",
-            Some("composer.json".into()),
-        );
-        let descs = comp.get_map("scripts-descriptions");
-        for (name, body) in comp.get_map("scripts").and_then(V::map).unwrap_or(&[]) {
-            if COMPOSER_EVENTS.contains(&name.as_str()) {
-                continue;
-            }
-            let body = match body {
-                V::List(l) => l.iter().map(V::text).collect::<Vec<_>>().join(" && "),
-                other => other.text(),
-            };
-            let desc = descs
-                .and_then(|d| d.get_str(name))
-                .filter(|d| !d.is_empty())
-                .map(str::to_string)
-                .unwrap_or_else(|| body.clone());
-            sec.scripts.push(script(
-                "composer",
-                name,
-                format!("composer run-script {}", q(name)),
-                Some(body),
-                Some(desc),
-                "play",
-            ));
-        }
-        sec.scripts.push(script(
-            "composer",
-            "install",
-            "composer install".into(),
-            None,
-            Some(tr!("desc.install_deps").into()),
-            "download",
-        ));
-        let tag = match &php {
-            Some(v) => format!("PHP {v}"),
-            None => "Composer".into(),
-        };
-        if let Some(v) = php {
-            p.info.push(("PHP".into(), v));
-        }
-        p.tags.push(("composer".into(), tag));
-        p.sections.push(sec);
-        p.kinds.push("composer".into());
-    }
-}
-
-fn detect_compose(p: &mut Project, _chain: &[String]) {
-    let root = p.root.clone();
-    for f in COMPOSE_FILES {
-        p.watch.push(pj(&root, f));
-    }
-    let Some(path) = has_any(&root, COMPOSE_FILES) else {
-        return;
-    };
-    let services: Vec<String> = match read_yaml(&path) {
-        Ok(doc) => parsers::yaml_children(&doc, "services")
-            .into_iter()
-            .map(|(n, _)| n)
-            .collect(),
-        Err(ReadErr::Bad(e)) => {
-            p.problems.push(format!("{}: {e}", basename(&path)));
-            Vec::new()
-        }
-        Err(ReadErr::Missing) => Vec::new(),
-    };
-    let mut sec = new_section(
-        "compose",
-        "Docker Compose",
-        "compose",
-        Some(basename(&path).to_string()),
-    );
-    for (name, args, desc, icon) in [
-        ("up -d", "up -d", tr!("desc.compose_up"), "play"),
-        ("down", "down", tr!("desc.compose_down"), "stop"),
-        ("ps", "ps", tr!("desc.compose_ps"), "list"),
-        ("logs -f", "logs -f", tr!("desc.compose_logs"), "text"),
-        ("down -v", "down -v", tr!("desc.compose_down_v"), "trash"),
-    ] {
-        sec.scripts.push(script(
-            "compose",
-            name,
-            format!("docker compose {args}"),
-            None,
-            Some(desc.into()),
-            icon,
-        ));
-    }
-    for s in &services {
-        sec.scripts.push(script(
-            "compose",
-            &format!("logs -f {s}"),
-            format!("docker compose logs -f {}", q(s)),
-            None,
-            Some(tr!("desc.compose_logs_one", service = s)),
-            "text",
-        ));
-    }
-    let tag = if services.is_empty() {
-        "Compose".to_string()
-    } else {
-        tr!("tag.compose_services", count = services.len())
-    };
-    if !services.is_empty() {
-        p.info.push(("Services".into(), services.join(", ")));
-    }
-    p.tags.push(("compose".into(), tag));
-    p.sections.push(sec);
-    p.kinds.push("compose".into());
-}
-
-fn cargo_bins(folder: &str, manifest: &V) -> Vec<String> {
-    let Some(pkg) = manifest.get_map("package") else {
-        return Vec::new();
-    };
-    let pname = pkg.get_str("name");
-    let mut bins: Vec<String> = Vec::new();
-    // Explicit targets replace the auto-discovered ones.
-    let mut paths: HashSet<String> = HashSet::new();
-    for b in manifest.get("bin").and_then(V::list).unwrap_or(&[]) {
-        if let Some(name) = b.get_str("name") {
-            bins.push(name.to_string());
-            let default = if Some(name) == pname {
-                "src/main.rs".to_string()
-            } else {
-                format!("src/bin/{name}.rs")
-            };
-            let path = match b.get("path") {
-                Some(V::Str(s)) if !s.is_empty() => s.clone(),
-                Some(v @ (V::Int(_) | V::Float(_) | V::Bool(true))) => v.text(),
-                _ => default,
-            };
-            paths.insert(normpath(&path));
-        }
-    }
-    if pkg.get("autobins") != Some(&V::Bool(false)) {
-        if let Some(pname) = pname {
-            if is_file(&pj(folder, "src/main.rs"))
-                && !paths.contains("src/main.rs")
-                && !bins.iter().any(|b| b == pname)
-            {
-                bins.insert(0, pname.to_string());
-            }
-        }
-        let bindir = pj(folder, "src/bin");
-        if let Ok(rd) = std::fs::read_dir(&bindir) {
-            let mut names: Vec<String> = rd
-                .flatten()
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .collect();
-            names.sort();
-            for n in names {
-                let (name, rel) = if let Some(stem) = n.strip_suffix(".rs") {
-                    (stem.to_string(), format!("src/bin/{n}"))
-                } else if is_file(&pj(&pj(&bindir, &n), "main.rs")) {
-                    (n.clone(), format!("src/bin/{n}/main.rs"))
-                } else {
-                    continue;
-                };
-                if !bins.contains(&name) && !paths.contains(&rel) {
-                    bins.push(name);
-                }
-            }
-        }
-    }
-    bins
-}
-
-fn detect_cargo(p: &mut Project, _chain: &[String]) {
-    let root = p.root.clone();
-    let path = pj(&root, "Cargo.toml");
-    p.watch.push(path.clone());
-    if !is_file(&path) {
-        return;
-    }
-    let man = match read_toml(&path) {
-        Ok(m) => m,
-        Err(e) => {
-            p.problems.push(format!("Cargo.toml: {}", e.problem()));
-            return;
-        }
-    };
-    let pkg = man.get_map("package");
-    if let Some(n) = pkg.and_then(|p| p.get_str("name")) {
-        p.names.push(Some(n.to_string()));
-    }
-    let mut sec = new_section("cargo", "Cargo", "cargo", Some("Cargo.toml".into()));
-    let mut bins: Vec<(String, Option<String>)> = cargo_bins(&root, &man)
-        .into_iter()
-        .map(|b| (b, None))
-        .collect();
-    let ws = man.get_map("workspace");
-    if let Some(ws) = ws {
-        let members: Vec<V> = ws
-            .get("members")
-            .and_then(V::list)
-            .unwrap_or(&[])
-            .iter()
-            .filter(|m| m.str().is_some())
-            .cloned()
-            .collect();
-        let excluded: HashSet<String> = ws
-            .get("exclude")
-            .and_then(V::list)
-            .unwrap_or(&[])
-            .iter()
-            .filter_map(V::str)
-            .map(|e| normpath(&pj(&root, e)))
-            .collect();
-        for m in expand_globs(&root, &members, "Cargo.toml") {
-            if excluded.contains(&m) {
-                continue;
-            }
-            let mpath = pj(&m, "Cargo.toml");
-            p.watch.push(mpath.clone());
-            let mm = read_toml(&mpath)
-                .ok()
-                .unwrap_or_else(|| Arc::new(V::Map(Vec::new())));
-            let name = mm
-                .get_map("package")
-                .and_then(|p| p.get_str("name"))
-                .map(str::to_string)
-                .unwrap_or_else(|| basename(&m).to_string());
-            for b in cargo_bins(&m, &mm) {
-                bins.push((b, Some(name.clone())));
-            }
-            let detail = relpath(&m, &root);
-            sec.links.push(Link {
-                name,
-                path: m,
-                detail,
-            });
-        }
-    }
-    sec.scripts.push(script(
-        "cargo",
-        "build",
-        "cargo build".into(),
-        None,
-        Some(tr!("desc.compile").into()),
-        "hammer",
-    ));
-    sec.scripts.push(script(
-        "cargo",
-        "test",
-        "cargo test".into(),
-        None,
-        Some(tr!("desc.tests").into()),
-        "check",
-    ));
-    if bins.len() == 1 {
-        sec.scripts.push(script(
-            "cargo",
-            "run",
-            "cargo run".into(),
-            None,
-            Some(tr!("desc.run_bin", name = bins[0].0)),
-            "play",
-        ));
-    }
-    sec.scripts.push(script(
-        "cargo",
-        "clippy",
-        "cargo clippy".into(),
-        None,
-        Some(tr!("desc.lint").into()),
-        "search",
-    ));
-    if bins.len() > 1 {
-        for (b, _member) in &bins {
-            sec.scripts.push(script(
-                "cargo",
-                &format!("run --bin {b}"),
-                format!("cargo run --bin {}", q(b)),
-                None,
-                Some(tr!("desc.run_bin", name = b)),
-                "play",
-            ));
-        }
-    }
-    if ws.is_some() {
-        p.info.push((
-            "Workspace".into(),
-            tr!("info.members", count = sec.links.len()),
-        ));
-    }
-    let pkg_empty = pkg.and_then(V::map).is_none_or(<[_]>::is_empty);
-    let tag = if ws.is_some() && pkg_empty {
-        tr!("tag.cargo_workspace").to_string()
-    } else {
-        match pkg.and_then(|p| p.get_str("edition")) {
-            Some(e) => format!("Rust {e}"),
-            None => "Rust".into(),
-        }
-    };
-    p.tags.push(("cargo".into(), tag));
-    p.sections.push(sec);
-    p.kinds.push("cargo".into());
-}
-
-fn find_venv(root: &str) -> (Option<&'static str>, Option<String>) {
-    static R: OnceLock<Regex> = OnceLock::new();
-    let rx = R.get_or_init(|| {
-        Regex::new(r"(?m)^\s*(?:version|version_info)\s*=\s*([\d.]+)").expect("valid regex")
-    });
-    for d in VENV_DIRS {
-        let cfg = pj(&pj(root, d), "pyvenv.cfg");
-        if is_file(&cfg) {
-            let text = read_text(&cfg).map(|t| (*t).clone()).unwrap_or_default();
-            let ver = rx.captures(&text).map(|c| c[1].to_string());
-            return (Some(d), ver);
-        }
-    }
-    (None, None)
-}
-
-fn detect_python(p: &mut Project, _chain: &[String]) {
-    let root = p.root.clone();
-    let path = pj(&root, "pyproject.toml");
-    let req = pj(&root, "requirements.txt");
-    p.watch.push(path.clone());
-    p.watch.push(req.clone());
-    let has_py = is_file(&path);
-    let has_req = is_file(&req);
-    if !(has_py || has_req) {
-        return;
-    }
-    let empty = Arc::new(V::Map(Vec::new()));
-    let data = if has_py {
-        match read_toml(&path) {
-            Ok(d) => d,
-            Err(e) => {
-                p.problems.push(format!("pyproject.toml: {}", e.problem()));
-                empty.clone()
-            }
-        }
-    } else {
-        empty.clone()
-    };
-    let none = V::Map(Vec::new());
-    let project = data.get_map("project").unwrap_or(&none);
-    let tool = data.get_map("tool").unwrap_or(&none);
-    let poetry = tool.get_map("poetry");
-    if let Some(n) = project.get_str("name") {
-        p.names.push(Some(n.to_string()));
-    } else if let Some(n) = poetry.and_then(|po| po.get_str("name")) {
-        p.names.push(Some(n.to_string()));
-    }
-    let (venv, venv_ver) = find_venv(&root);
-    for d in VENV_DIRS {
-        p.watch.push(pj(&pj(&root, d), "pyvenv.cfg"));
-    }
-    let (runner, label) = if is_file(&pj(&root, "uv.lock")) {
-        (Some("uv run"), "uv")
-    } else if poetry.is_some() || is_file(&pj(&root, "poetry.lock")) {
-        (Some("poetry run"), "Poetry")
-    } else if is_file(&pj(&root, "pdm.lock")) || tool.get("pdm").is_some() {
-        (Some("pdm run"), "PDM")
-    } else if tool.get("hatch").is_some() {
-        (Some("hatch run"), "Hatch")
-    } else {
-        (None, "Python")
-    };
-    let detail = if label != "Python" {
-        label
-    } else if has_py {
-        "pyproject.toml"
-    } else {
-        "requirements.txt"
-    };
-    let mut sec = new_section("python", "Python", "python", Some(detail.into()));
-    let entry = project.get_map("scripts").and_then(V::map).unwrap_or(&[]);
-    for (name, target) in entry {
-        let cmd = match (runner, venv) {
-            (Some(r), _) => format!("{r} {}", q(name)),
-            (None, Some(v)) => format!("{v}/bin/{}", q(name)),
-            (None, None) => q(name),
-        };
-        sec.scripts.push(script(
-            "python",
-            name,
-            cmd,
-            None,
-            Some(format!("{name} ({})", target.text())),
-            "play",
-        ));
-    }
-    if let Some(ps) = poetry.and_then(|po| po.get_map("scripts")).and_then(V::map) {
-        for (name, target) in ps {
-            if entry.iter().any(|(n, _)| n == name) {
-                continue;
-            }
-            let t = target.str().unwrap_or("script");
-            sec.scripts.push(script(
-                "python",
-                name,
-                format!("poetry run {}", q(name)),
-                None,
-                Some(format!("{name} ({t})")),
-                "play",
-            ));
-        }
-    }
-    let envs = tool
-        .get_map("hatch")
-        .and_then(|h| h.get_map("envs"))
-        .and_then(V::map)
-        .unwrap_or(&[]);
-    for (env, conf) in envs {
-        let Some(scripts) = conf.get_map("scripts").and_then(V::map) else {
-            continue;
-        };
-        for (name, body) in scripts {
-            let label_name = if env == "default" {
-                name.clone()
-            } else {
-                format!("{env}:{name}")
-            };
-            let body = match body {
-                V::List(l) => l.iter().map(V::text).collect::<Vec<_>>().join(" && "),
-                other => other.text(),
-            };
-            sec.scripts.push(script(
-                "python",
-                &label_name,
-                format!("hatch run {}", q(&label_name)),
-                Some(body.clone()),
-                Some(body),
-                "play",
-            ));
-        }
-    }
-    if let Some(pdm) = tool
-        .get_map("pdm")
-        .and_then(|t| t.get_map("scripts"))
-        .and_then(V::map)
-    {
-        for (name, body) in pdm {
-            if name.starts_with('_') {
-                continue;
-            }
-            let body = match body {
-                V::Map(_) => ["cmd", "shell", "call"]
-                    .iter()
-                    .filter_map(|k| body.get(k))
-                    .find(|v| {
-                        !matches!(v, V::Str(s) if s.is_empty())
-                            && !matches!(v, V::List(l) if l.is_empty())
-                    })
-                    .cloned()
-                    .unwrap_or(V::Str(String::new())),
-                other => other.clone(),
-            };
-            let body = match body {
-                V::List(l) => l.iter().map(V::text).collect::<Vec<_>>().join(" "),
-                other => other.text(),
-            };
-            sec.scripts.push(script(
-                "python",
-                name,
-                format!("pdm run {}", q(name)),
-                Some(body.clone()),
-                Some(body),
-                "play",
-            ));
-        }
-    }
-    if has_req {
-        let pip = venv
-            .map(|v| format!("{v}/bin/pip"))
-            .unwrap_or_else(|| "python3 -m pip".into());
-        let desc = match venv {
-            Some(v) => tr!("desc.pip_install_into", venv = v),
-            None => tr!("desc.pip_install").to_string(),
-        };
-        sec.scripts.push(script(
-            "python",
-            "pip install -r requirements.txt",
-            format!("{pip} install -r requirements.txt"),
-            None,
-            Some(desc),
-            "download",
-        ));
-    }
-    if let Some(v) = venv {
-        sec.scripts.push(script(
-            "python",
-            &format!("activate {v}"),
-            format!("source {v}/bin/activate"),
-            None,
-            Some(tr!("desc.activate").into()),
-            "terminal",
-        ));
-        let val = match &venv_ver {
-            Some(ver) => format!("{v} (Python {ver})"),
-            None => v.to_string(),
-        };
-        p.info.push(("venv".into(), val));
-    }
-    let rp = project.get_str("requires-python");
-    if let Some(rp) = rp {
-        p.info.push(("Python".into(), rp.to_string()));
-    }
-    let tag = match rp {
-        Some(rp) => format!("Python {rp}"),
-        None => "Python".into(),
-    };
-    p.tags.push((
-        "python".into(),
-        if label == "Python" {
-            tag
-        } else {
-            format!("{label} · {tag}")
-        },
-    ));
-    p.sections.push(sec);
-    p.kinds.push("python".into());
-}
-
-fn detect_make(p: &mut Project, _chain: &[String]) {
-    for f in MAKEFILES {
-        p.watch.push(pj(&p.root, f));
-    }
-    let Some(path) = has_any(&p.root, MAKEFILES) else {
-        return;
-    };
-    let targets = read_cached(&path, "make", 4 * MB, |t| Ok(parsers::parse_makefile(t))).ok();
-    let mut sec = new_section("make", "Make", "make", Some(basename(&path).to_string()));
-    for (t, desc) in targets.as_deref().map(Vec::as_slice).unwrap_or(&[]) {
-        let detail = desc.clone().unwrap_or_else(|| format!("make {t}"));
-        sec.scripts.push(script(
-            "make",
-            t,
-            format!("make {}", q(t)),
-            Some(detail),
-            desc.clone(),
-            "hammer",
-        ));
-    }
-    p.tags.push(("make".into(), "Make".into()));
-    p.sections.push(sec);
-    p.kinds.push("make".into());
-}
-
-fn detect_just(p: &mut Project, _chain: &[String]) {
-    for f in JUSTFILES {
-        p.watch.push(pj(&p.root, f));
-    }
-    let Some(path) = has_any(&p.root, JUSTFILES) else {
-        return;
-    };
-    let recipes = read_cached(&path, "just", 4 * MB, |t| Ok(parsers::parse_justfile(t))).ok();
-    let mut sec = new_section("just", "just", "just", Some(basename(&path).to_string()));
-    for (name, desc, needs) in recipes.as_deref().map(Vec::as_slice).unwrap_or(&[]) {
-        let detail = desc.clone().unwrap_or_else(|| format!("just {name}"));
-        let detail = if *needs {
-            tr!("detail.needs_args", detail = detail)
-        } else {
-            detail
-        };
-        sec.scripts.push(script_args(
-            "just",
-            name,
-            format!("just {}", q(name)),
-            Some(detail),
-            desc.clone(),
-            "hammer",
-            *needs,
-        ));
-    }
-    p.tags.push(("just".into(), "just".into()));
-    p.sections.push(sec);
-    p.kinds.push("just".into());
-}
-
-fn detect_task(p: &mut Project, _chain: &[String]) {
-    for f in TASKFILES {
-        p.watch.push(pj(&p.root, f));
-    }
-    let Some(path) = has_any(&p.root, TASKFILES) else {
-        return;
-    };
-    let tasks = match read_yaml(&path) {
-        Ok(doc) => parsers::yaml_children(&doc, "tasks"),
-        Err(ReadErr::Bad(e)) => {
-            p.problems.push(format!("{}: {e}", basename(&path)));
-            Vec::new()
-        }
-        Err(ReadErr::Missing) => Vec::new(),
-    };
-    let mut sec = new_section("task", "Task", "task", Some(basename(&path).to_string()));
-    for (name, fields) in tasks {
-        let field = |k: &str| {
-            fields
-                .iter()
-                .find(|(f, _)| f == k)
-                .map(|(_, v)| v.clone())
-                .filter(|v| !v.is_empty())
-        };
-        if field("internal").as_deref() == Some("true") {
-            continue;
-        }
-        let desc = field("desc").or_else(|| field("summary"));
-        let detail = desc.clone().unwrap_or_else(|| format!("task {name}"));
-        sec.scripts.push(script(
-            "task",
-            &name,
-            format!("task {}", q(&name)),
-            Some(detail),
-            desc,
-            "hammer",
-        ));
-    }
-    p.tags.push(("task".into(), "Task".into()));
-    p.sections.push(sec);
-    p.kinds.push("task".into());
-}
+use cargo::detect_cargo;
+use compose::detect_compose;
+use java::detect_java;
+use node::detect_node;
+pub use node::expand_globs;
+use php::detect_php;
+use python::detect_python;
+use tasks::{detect_just, detect_make, detect_task};
 
 type Detector = fn(&mut Project, &[String]);
 const DETECTORS: &[Detector] = &[
     detect_php,
     detect_node,
     detect_compose,
+    detect_java,
     detect_cargo,
     detect_python,
     detect_make,
@@ -1634,9 +790,29 @@ pub fn git_info(folder: &str, stop: &str) -> Option<(String, Option<String>, Str
 /// Everything about one project folder (`chain`: the folders from root up
 /// to where the walk stops, for lockfiles and .nvmrc further up).
 pub fn detect_project(root: &str, chain: &[String]) -> Project {
+    detect_project_with(root, chain, &[])
+}
+
+/// Whether a section is switched off in the settings: `hidden` holds
+/// section ids, and `routes` stands for every `routes-…` section.
+pub fn is_hidden(section: &str, hidden: &[String]) -> bool {
+    hidden.iter().any(|h| {
+        section == h
+            || section
+                .strip_prefix(h.as_str())
+                .is_some_and(|rest| rest.starts_with('-'))
+    })
+}
+
+/// [`detect_project`] without the sections in `hidden` (see [`is_hidden`]).
+pub fn detect_project_with(root: &str, chain: &[String], hidden: &[String]) -> Project {
     let mut p = Project::new(root);
     for det in DETECTORS {
         det(&mut p, chain);
+    }
+    p.sections.retain(|s| !is_hidden(&s.id, hidden));
+    if is_hidden("containers", hidden) {
+        p.containers = None;
     }
     let trimmed = root.trim_end_matches('/');
     p.name = match basename(trimmed) {
@@ -1677,6 +853,16 @@ pub fn is_project_dir(d: &str) -> bool {
 /// (not including) `home` or `/`, stops after the Git repository root and
 /// at `stop`, and skips folders inside node_modules or vendor.
 pub fn find_projects(folder: &str, stop: Option<&str>, home: &str) -> Vec<Project> {
+    find_projects_with(folder, stop, home, &[])
+}
+
+/// [`find_projects`] without the sections in `hidden` (see [`is_hidden`]).
+pub fn find_projects_with(
+    folder: &str,
+    stop: Option<&str>,
+    home: &str,
+    hidden: &[String],
+) -> Vec<Project> {
     let home = normpath(home);
     let folder = normpath(folder);
     let stop = stop.map(normpath);
@@ -1697,7 +883,7 @@ pub fn find_projects(folder: &str, stop: Option<&str>, home: &str) -> Vec<Projec
         if is_skipped(d) || !is_project_dir(d) {
             continue;
         }
-        projects.push(detect_project(d, &dirs[i..]));
+        projects.push(detect_project_with(d, &dirs[i..], hidden));
         if projects.len() >= 4 {
             break;
         }

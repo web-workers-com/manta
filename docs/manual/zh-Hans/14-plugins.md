@@ -26,6 +26,8 @@ Manta 的许多功能都由内建插件提供。它们默认处于打开状态�
 
 **仅在需要时**：如果你将**设置** → **插件** → **文件夹大小**切换为**仅在需要时**，文件夹会显示“—”，直到你右键点按它并选择**计算大小**。
 
+**网络共享**（SMB、NFS、AFP、WebDAV）始终仅在需要时计算：其中的文件夹会显示“—”，直到你选择**计算大小**或在面板中打开文件夹大小。通过网络自动遍历所有子文件夹会拖慢所有人使用的共享。
+
 ### 磁盘使用情况 {#speicherbelegung}
 
 **⌥⌘U**（**显示磁盘使用情况**）会显示当前文件夹中哪些内容占用了空间：
@@ -145,7 +147,19 @@ Manta 的许多功能都由内建插件提供。它们默认处于打开状态�
 
 **项目信息**会识别你所在的项目，让你点按一下即可运行其脚本。
 
-它能识别：Laravel（`artisan`）、Composer、Node（npm、pnpm、yarn、bun）、Docker Compose、Rust（Cargo）、Python、Make、just 和 Task。
+它能识别：Laravel（`artisan`）、Composer、Node（npm、pnpm、yarn、bun）、React、React Native/Expo、Docker Compose、Rust（Cargo）、Java（Maven、Gradle）、Python、Make、just 和 Task。
+
+在 Laravel 项目中，**应用命令**还会列出应用自己的 Artisan 命令（来自 `app/Console/Commands` 和 `routes/console.php`）及其说明。Manta 只读取源代码，从不运行项目的代码。新命令在其文件保存后立即出现。
+
+**Java：**Maven 项目（`pom.xml`）提供 `install`（`mvn clean install`）、`test`、`package`、`verify`、`dependency:tree` 和 `clean`，Spring Boot 项目另有 `spring-boot:run`，每个配置文件另有 `package -P <配置文件>`。Gradle 项目（`build.gradle`、`build.gradle.kts`）提供 `build`、`test`、`bootRun` 或 `run`，Android 项目另有 `assembleDebug` 和 `installDebug`。如有 wrapper，Manta 会使用 `./mvnw` 或 `./gradlew`。模块显示为链接。
+
+**React 和 React Native：**React 项目会显示带版本和框架的标签（例如“React 19 · Vite”“Next.js”），**打开开发服务器**会在浏览器中打开本地开发服务器（端口取自脚本或 `vite.config`）。React Native 和 Expo 项目有自己的分区：Metro 或 `expo start`、在 iOS 模拟器或 Android 上运行应用、`expo prebuild`、`doctor`、需要时 `pod install`、EAS 构建（有 `eas.json` 时），以及在 Xcode 或 Android Studio 中打开原生项目。
+
+**容器：**如果 Compose 文件把项目文件夹挂载到某个服务中（例如 `./:/var/www`），PHP、Composer 和 Artisan 命令会自动在那里运行（`docker compose exec app …`），npm 等则在 Node 容器中运行（如有）。使用 Laravel Sail 时，它们通过 `./vendor/bin/sail` 运行。面板会显示命令在哪里运行以及容器是否在运行；**启动容器**可启动它，**分配主容器…**可为每个项目指定运行 PHP、Composer 和 Artisan 的容器以及运行 npm 等的容器，或选择“在这台 Mac 上”。Make、just 和 Docker Compose 本身始终在 Mac 上运行。
+
+每个路由文件都有自己的分区（**路由 · web**、**路由 · api** 等），列出每个路由的方法、URI 和名称。分组前缀、`resource`/`apiResource`、单例以及 `bootstrap/app.php` 中的 API 前缀都会计入。点按不带参数的 GET 路由会在浏览器中以 `APP_URL` 为前缀打开它（如果项目没有带 `APP_URL` 的 `.env`，可在面板中用**设置地址…**为项目保存一个地址）；其他路由会在正确的行打开所在文件（如已安装则用 VS Code）。Filament 或 Livewire 等软件包自行添加的路由不在任何路由文件中，因此不会显示。
+
+在**设置** → **插件** → **项目信息**中选择面板显示的内容。每个工具都有一个组（Laravel、Composer、JavaScript、Java、Python、Rust、Make/just/Task、Docker），可以整体关闭。组下列出它的选项，例如 Laravel 的标准命令、应用自己的命令和路由，或 Docker 的 Compose 命令和在容器中运行。
 
 - **路径栏标签**：例如“Laravel · 28 个脚本”。点按可显示或隐藏项目面板。
 - **项目面板**：名称、根目录、Git 分支和版本（例如“PHP ^8.2”），**在 VS Code 中打开**、**访达**、**.env** 和**前往根目录**按钮，你最近运行的脚本，以及按工具分组的所有脚本。

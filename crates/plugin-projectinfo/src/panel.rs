@@ -5,6 +5,7 @@
 use manta_plugin::protocol::{Block, ButtonSpec, ListRow, Tag};
 use manta_plugin::Tone;
 
+use crate::container::{self, Target};
 use crate::detect::{self, kind_style, short_path, Project, Section};
 use crate::i18n::tr;
 use crate::{now_ts, Inner, SEP};
@@ -39,7 +40,7 @@ fn act(parts: &[&str]) -> String {
     parts.join(&SEP.to_string())
 }
 
-fn script_rows(project: &Project, sec: &Section) -> Vec<ListRow> {
+fn script_rows(project: &Project, sec: &Section, target: &Target) -> Vec<ListRow> {
     sec.scripts
         .iter()
         .map(|sc| {
@@ -47,7 +48,7 @@ fn script_rows(project: &Project, sec: &Section) -> Vec<ListRow> {
             if let Some(d) = sc.desc.as_ref().filter(|d| **d != sc.detail) {
                 tip.push(d.clone());
             }
-            tip.push(format!("$ {}", sc.command));
+            tip.push(format!("$ {}", container::wrap(&sc.command, target)));
             if let Some(why) = &sc.danger {
                 tip.push(tr!("tip.asks_first", why = why));
             }
@@ -74,13 +75,95 @@ fn script_rows(project: &Project, sec: &Section) -> Vec<ListRow> {
         .collect()
 }
 
+/// A route row: GET routes without parameters open in the browser (below
+/// `APP_URL`), the others open their file at the route's line.
+fn route_rows(project: &Project, sec: &Section, base: Option<&str>) -> Vec<ListRow> {
+    sec.routes
+        .iter()
+        .map(|r| {
+            let url = base
+                .filter(|_| r.openable())
+                .map(|base| format!("{base}{}", if r.uri == "/" { "" } else { &r.uri }));
+            let mut tip = Vec::new();
+            if let Some(n) = &r.name {
+                tip.push(n.clone());
+            }
+            if !r.action.is_empty() {
+                tip.push(r.action.clone());
+            }
+            tip.push(format!("{}:{}", r.file, r.line));
+            tip.push(match &url {
+                Some(u) => tr!("tip.route_open", url = u),
+                None => tr!("tip.route_edit").to_string(),
+            });
+            let file = detect::pj(&project.root, &r.file);
+            ListRow {
+                icon: Some(if url.is_some() { "globe" } else { "code" }.into()),
+                text: format!("{} {}", r.method, r.uri),
+                detail: Some(r.name.clone().unwrap_or_else(|| r.action.clone())),
+                tone: Tone::Neutral,
+                action: Some(match &url {
+                    Some(u) => act(&["url", u]),
+                    None => act(&["edit", &file, &r.line.to_string()]),
+                }),
+                tooltip: Some(tip.join("\n")),
+            }
+        })
+        .collect()
+}
+
+/// Where routes open: `APP_URL` from `.env`, else the address set in
+/// Manta for this project (`true`).
+pub fn route_base(st: &Inner, project: &Project) -> Option<(String, bool)> {
+    project.app_url.clone().map(|u| (u, false)).or_else(|| {
+        st.settings
+            .urls
+            .get(&project.root)
+            .map(|u| (u.clone(), true))
+    })
+}
+
+/// Above the routes: where they open, and a button to set the address
+/// when `.env` has no `APP_URL`.
+fn route_base_blocks(st: &Inner, project: &Project) -> Vec<Block> {
+    let set = |label: &str| Block::Buttons {
+        buttons: vec![button(label, act(&["seturl", &project.root]), false)],
+    };
+    match route_base(st, project) {
+        Some((_, false)) => Vec::new(),
+        Some((url, true)) => vec![
+            text(tr!("routes.base_set", url = url), Tone::Muted),
+            set(tr!("btn.change_url")),
+        ],
+        None => vec![
+            text(tr!("routes.no_base"), Tone::Muted),
+            set(tr!("btn.set_url")),
+        ],
+    }
+}
+
 fn section_blocks(st: &Inner, project: &Project) -> Vec<Block> {
     let mut blocks = Vec::new();
+    let base = route_base(st, project).map(|(u, _)| u);
+    let mut routes_seen = false;
     for sec in &project.sections {
+        if !sec.routes.is_empty() {
+            if !routes_seen {
+                routes_seen = true;
+                blocks.extend(route_base_blocks(st, project));
+            }
+            blocks.push(section(
+                sec.title.clone(),
+                Some(tr!("routes.count", count = sec.routes.len())),
+            ));
+            blocks.push(Block::List {
+                rows: route_rows(project, sec, base.as_deref()),
+            });
+        }
         if !sec.scripts.is_empty() {
             blocks.push(section(sec.title.clone(), sec.detail.clone()));
             blocks.push(Block::List {
-                rows: script_rows(project, sec),
+                rows: script_rows(project, sec, &crate::target_of(st, project)),
             });
         }
         if !sec.links.is_empty() {
@@ -191,6 +274,13 @@ fn header_blocks(st: &Inner, project: &Project, folder: &str) -> Vec<Block> {
             false,
         ),
     ];
+    if let Some(url) = project
+        .dev_url
+        .as_ref()
+        .filter(|_| !detect::is_hidden("devserver", &st.settings.effective_hidden()))
+    {
+        buttons.push(button(tr!("btn.dev_server"), act(&["url", url]), false));
+    }
     if project.has_env {
         buttons.push(button(".env", act(&["open", "env", &project.root]), false));
     }
@@ -201,6 +291,57 @@ fn header_blocks(st: &Inner, project: &Project, folder: &str) -> Vec<Block> {
             false,
         ));
     }
+    blocks.push(Block::Buttons { buttons });
+    blocks.extend(container_blocks(st, project));
+    blocks
+}
+
+/// Where commands run, the containers' state and what to do about it.
+fn container_blocks(st: &Inner, project: &Project) -> Vec<Block> {
+    let Some(c) = &project.containers else {
+        return Vec::new();
+    };
+    let target = crate::target_of(st, project);
+    let mut blocks = vec![section(tr!("section.containers"), Some(c.file.clone()))];
+    let mut buttons = Vec::new();
+    match &target {
+        Target::Local => blocks.push(text(tr!("runs.local"), Tone::Muted)),
+        t => {
+            let label = crate::target_label(t);
+            let wanted = container::target_services(t);
+            match st.status.get(&project.root).map(|(_, s)| s) {
+                Some(crate::Status::Running(up)) if wanted.iter().all(|w| up.contains(w)) => {
+                    blocks.push(text(
+                        tr!("runs.in_running", count = wanted.len(), target = label),
+                        Tone::Success,
+                    ));
+                }
+                Some(crate::Status::Running(_)) => {
+                    blocks.push(text(
+                        tr!("runs.in_stopped", count = wanted.len(), target = label),
+                        Tone::Warning,
+                    ));
+                    buttons.push(button(
+                        tr!("btn.start_containers"),
+                        act(&["up", &project.root]),
+                        true,
+                    ));
+                }
+                Some(crate::Status::NoDocker) => {
+                    blocks.push(text(
+                        tr!("runs.in_no_docker", target = label),
+                        Tone::Warning,
+                    ));
+                }
+                None => blocks.push(text(tr!("runs.in", target = label), Tone::Muted)),
+            }
+        }
+    }
+    buttons.push(button(
+        tr!("btn.assign_main"),
+        act(&["runin", &project.root]),
+        false,
+    ));
     blocks.push(Block::Buttons { buttons });
     blocks
 }
@@ -285,7 +426,7 @@ pub fn picker_blocks(st: &Inner) -> Vec<Block> {
         for sec in proj.sections.iter().filter(|s| !s.scripts.is_empty()) {
             blocks.push(section(sec.title.clone(), sec.detail.clone()));
             blocks.push(Block::List {
-                rows: script_rows(proj, sec),
+                rows: script_rows(proj, sec, &crate::target_of(st, proj)),
             });
         }
     }

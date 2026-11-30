@@ -1,5 +1,6 @@
 //! Build-file scanners: Makefile targets and justfile recipes (ported from
-//! the Python plugin's `pi_parsers.py`), and the YAML lookups for compose
+//! the Python plugin's `pi_parsers.py`), a Laravel app's own Artisan
+//! commands (read from the PHP source, never run), and the YAML lookups for compose
 //! `services:`, Taskfile `tasks:` and pnpm-workspace `packages:` (a real
 //! YAML parser instead of the old line scanner).
 
@@ -270,4 +271,168 @@ pub fn yaml_list(doc: &V, key: &str) -> Vec<String> {
 /// Parse YAML text (compose, Taskfile, pnpm-workspace).
 pub fn parse_yaml(text: &str) -> Result<V, String> {
     value::yaml(text)
+}
+
+// ---------------------------------------------------------------- Artisan
+
+/// An Artisan command defined by the app itself: (name, description,
+/// needs_args).
+pub type ArtisanCommand = (String, Option<String>, bool);
+
+/// The PHP string literal at the start of `s` (after blanks), and the rest
+/// of `s` after it. Concatenations and heredocs are not followed.
+fn php_string(s: &str) -> Option<(String, &str)> {
+    let s = s.trim_start();
+    let quote = s.chars().next().filter(|c| *c == '\'' || *c == '"')?;
+    let mut out = String::new();
+    let mut chars = s[1..].char_indices();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '\\' => {
+                let Some((_, n)) = chars.next() else { break };
+                match (quote, n) {
+                    (_, '\\') => out.push('\\'),
+                    (q, n) if n == q => out.push(n),
+                    ('"', 'n') => out.push('\n'),
+                    ('"', 't') => out.push('\t'),
+                    ('"', '$') => out.push('$'),
+                    (_, n) => {
+                        out.push('\\');
+                        out.push(n);
+                    }
+                }
+            }
+            c if c == quote => return Some((out, &s[1 + i + 1..])),
+            c => out.push(c),
+        }
+    }
+    None
+}
+
+/// Line breaks and runs of blanks become one space.
+fn one_line(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The string assigned to a command property (`protected $signature = '…';`).
+fn php_property(text: &str, prop: &str) -> Option<String> {
+    let pat =
+        format!(r"(?:protected|public|private)\s+(?:static\s+)?(?:\??string\s+)?\${prop}\s*=\s*");
+    let m = Regex::new(&pat).ok()?.find(text)?;
+    php_string(&text[m.end()..]).map(|(v, _)| v)
+}
+
+/// The command name in a signature and whether it has a required argument
+/// (`{user}`, `{ids*}`; not `{user?}`, `{user=1}` or `{--force}`).
+pub fn parse_artisan_signature(sig: &str) -> Option<(String, bool)> {
+    let sig = sig.trim();
+    let end = sig
+        .find(|c: char| c.is_whitespace() || c == '{')
+        .unwrap_or(sig.len());
+    let name = &sig[..end];
+    if name.is_empty() {
+        return None;
+    }
+    let mut needs = false;
+    let mut rest = &sig[end..];
+    while let Some(open) = rest.find('{') {
+        let Some(close) = rest[open..].find('}') else {
+            break;
+        };
+        let inner = rest[open + 1..open + close].trim();
+        let head = inner.split(" : ").next().unwrap_or("").trim();
+        if !head.starts_with('-') && !head.contains('?') && !head.contains('=') && !head.is_empty()
+        {
+            needs = true;
+        }
+        rest = &rest[open + close + 1..];
+    }
+    Some((name.to_string(), needs))
+}
+
+/// A command class from `app/Console/Commands`: its `$signature` (or
+/// `$name`, or a Symfony `#[AsCommand]`) and `$description`. `None` for
+/// abstract or hidden classes and files that aren't commands.
+pub fn parse_artisan_class(text: &str) -> Option<ArtisanCommand> {
+    static ABSTRACT: OnceLock<Regex> = OnceLock::new();
+    static HIDDEN: OnceLock<Regex> = OnceLock::new();
+    static AS_COMMAND: OnceLock<Regex> = OnceLock::new();
+    static NAMED: OnceLock<Regex> = OnceLock::new();
+    if re(&ABSTRACT, r"(?m)^\s*abstract\s+(?:readonly\s+)?class\b").is_match(text)
+        || re(&HIDDEN, r"\$hidden\s*=\s*true|hidden\s*:\s*true").is_match(text)
+    {
+        return None;
+    }
+    let desc = |d: Option<String>| d.map(|d| one_line(&d)).filter(|d| !d.is_empty());
+    if let Some(sig) = php_property(text, "signature") {
+        let (name, needs) = parse_artisan_signature(&sig)?;
+        return Some((name, desc(php_property(text, "description")), needs));
+    }
+    if let Some(m) = re(&AS_COMMAND, r"#\[\s*\\?(?:[\w\\]*\\)?AsCommand\s*\(").find(text) {
+        let args = &text[m.end()..];
+        let named = re(&NAMED, r"\b(name|description)\s*:\s*");
+        let mut name = None;
+        let mut description = None;
+        for c in named.captures_iter(&args[..args.find(")]").unwrap_or(args.len())]) {
+            let at = c.get(0).map_or(0, |m| m.end());
+            let v = php_string(&args[at..]).map(|(v, _)| v);
+            match &c[1] {
+                "name" => name = v,
+                _ => description = v,
+            }
+        }
+        if name.is_none() {
+            // Positional: #[AsCommand('app:sync', 'Sync things')]
+            if let Some((n, rest)) = php_string(args) {
+                name = Some(n);
+                description = rest
+                    .trim_start()
+                    .strip_prefix(',')
+                    .and_then(php_string)
+                    .map(|(d, _)| d);
+            }
+        }
+        let name = name?.split('|').next()?.trim().to_string();
+        let description = description.or_else(|| php_property(text, "description"));
+        return (!name.is_empty()).then(|| (name, desc(description), false));
+    }
+    if text.contains("extends Command") {
+        let name = php_property(text, "name")?;
+        let name = name.trim();
+        return (!name.is_empty()).then(|| {
+            (
+                name.to_string(),
+                desc(php_property(text, "description")),
+                false,
+            )
+        });
+    }
+    None
+}
+
+/// Closure commands in `routes/console.php`:
+/// `Artisan::command('sig', fn …)->purpose('…')` (or `->describedAs`).
+pub fn parse_console_routes(text: &str) -> Vec<ArtisanCommand> {
+    static COMMAND: OnceLock<Regex> = OnceLock::new();
+    static PURPOSE: OnceLock<Regex> = OnceLock::new();
+    let command = re(&COMMAND, r"\bArtisan::command\s*\(");
+    let purpose = re(&PURPOSE, r"->\s*(?:purpose|describedAs)\s*\(");
+    let starts: Vec<usize> = command.find_iter(text).map(|m| m.end()).collect();
+    let mut out = Vec::new();
+    for (i, at) in starts.iter().enumerate() {
+        let Some((sig, _)) = php_string(&text[*at..]) else {
+            continue;
+        };
+        let Some((name, needs)) = parse_artisan_signature(&sig) else {
+            continue;
+        };
+        let end = starts.get(i + 1).copied().unwrap_or(text.len());
+        let desc = purpose
+            .find(&text[*at..end])
+            .and_then(|m| php_string(&text[*at + m.end()..end]))
+            .map(|(d, _)| one_line(&d))
+            .filter(|d| !d.is_empty());
+        out.push((name, desc, needs));
+    }
+    out
 }

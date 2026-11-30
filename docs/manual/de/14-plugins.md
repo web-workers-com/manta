@@ -26,6 +26,8 @@ Die Größe ist die Summe der Dateigrößen (wie bei Dateien). Manta folgt keine
 
 **Nur bei Bedarf**: Wenn du unter **Einstellungen** → **Plugins** → **Ordnergrößen** auf **Nur bei Bedarf** umstellst, zeigen Ordner „—“, bis du sie mit der rechten Maustaste anklickst und **Größe berechnen** wählst.
 
+**Netzlaufwerke** (SMB, NFS, AFP, WebDAV) werden immer nur bei Bedarf gemessen: Ordner zeigen dort „—“, bis du **Größe berechnen** wählst oder die Ordnergrößen im Panel öffnest. Automatisch alle Unterordner über das Netz zu durchlaufen, würde die Freigabe für alle verlangsamen.
+
 ### Speicherbelegung {#speicherbelegung}
 
 **⌥⌘U** (**Speicherbelegung einblenden**) zeigt, was im aktiven Ordner Platz belegt:
@@ -145,7 +147,19 @@ Schnellaktionen funktionieren nur in lokalen Ordnern.
 
 **Projektinfo** erkennt das Projekt, in dem du gerade bist, und macht seine Skripte mit einem Klick ausführbar.
 
-Erkannt werden: Laravel (`artisan`), Composer, Node (npm, pnpm, yarn, bun), Docker Compose, Rust (Cargo), Python, Make, just und Task.
+Erkannt werden: Laravel (`artisan`), Composer, Node (npm, pnpm, yarn, bun), React, React Native/Expo, Docker Compose, Rust (Cargo), Java (Maven, Gradle), Python, Make, just und Task.
+
+In Laravel-Projekten zeigt **Befehle der App** zusätzlich die eigenen Artisan-Befehle der App, aus `app/Console/Commands` und `routes/console.php`, mit ihrer Beschreibung. Manta liest dafür nur den Quelltext und führt keinen Code des Projekts aus. Ein neuer Befehl erscheint, sobald seine Datei gespeichert ist.
+
+**Java:** Bei Maven-Projekten (`pom.xml`) gibt es `install` (`mvn clean install`), `test`, `package`, `verify`, `dependency:tree` und `clean`, bei Spring Boot zusätzlich `spring-boot:run`, und für jedes Profil `package -P <profil>`. Gradle-Projekte (`build.gradle`, `build.gradle.kts`) bekommen `build`, `test`, `bootRun` bzw. `run`, bei Android `assembleDebug` und `installDebug`. Ist ein Wrapper da, nimmt Manta `./mvnw` bzw. `./gradlew`. Module erscheinen als Links.
+
+**React und React Native:** Bei React-Projekten zeigt ein Tag Version und Framework (z. B. „React 19 · Vite“, „Next.js“), und **Dev-Server öffnen** öffnet den lokalen Dev-Server im Browser (Port aus dem Skript oder der `vite.config`). React-Native- und Expo-Projekte bekommen einen eigenen Abschnitt: Metro bzw. `expo start`, App im iOS-Simulator oder auf Android starten, `expo prebuild`, `doctor`, bei Bedarf `pod install`, EAS-Builds (mit `eas.json`) sowie das native Projekt in Xcode oder Android Studio öffnen.
+
+**Container:** Bindet eine Compose-Datei den Projektordner in einen Dienst ein (z. B. `./:/var/www`), laufen PHP-, Composer- und Artisan-Befehle automatisch dort (`docker compose exec app …`), npm & Co. in einem Node-Container, falls es einen gibt. Mit Laravel Sail laufen sie über `./vendor/bin/sail`. Im Panel steht, wo die Befehle laufen und ob der Container läuft; **Container starten** startet ihn, mit **Hauptcontainer zuweisen …** legst du pro Projekt fest, welcher Container PHP, Composer und Artisan ausführt und welcher npm & Co. – oder „auf diesem Mac“. Make, just und Docker Compose selbst laufen immer auf dem Mac.
+
+Jede Route-Datei bekommt einen eigenen Abschnitt (**Routen · web**, **Routen · api** …) mit Methode, Adresse und Namen jeder Route. Präfixe aus Gruppen, `resource`/`apiResource`, Singletons und das API-Präfix aus `bootstrap/app.php` sind eingerechnet. Ein Klick auf eine GET-Route ohne Parameter öffnet sie im Browser unter `APP_URL`. Hat das Projekt keine `.env` mit `APP_URL`, legst du mit **Adresse festlegen …** im Panel eine Adresse für das Projekt fest, jede andere Route öffnet ihre Datei an der richtigen Zeile (in VS Code, wenn installiert). Routen, die Pakete wie Filament oder Livewire selbst anlegen, stehen in keiner Route-Datei und fehlen deshalb.
+
+Was das Panel zeigt, stellst du unter **Einstellungen** → **Plugins** → **Projektinfo** ein. Dort gibt es pro Werkzeug eine Gruppe (Laravel, Composer, JavaScript, Java, Python, Rust, Make/just/Task, Docker), die du als Ganzes ausschaltest. Darunter stehen ihre einzelnen Optionen, z. B. bei Laravel Standardbefehle, eigene Befehle der App und Routen, bei Docker die Compose-Befehle und die Ausführung im Container.
 
 - **Chip in der Pfadleiste**: z. B. „Laravel · 28 Skripte“. Klick blendet das Projekt-Panel ein oder aus.
 - **Projekt-Panel**: Name, Stammordner, Git-Branch und Versionen (z. B. „PHP ^8.2“), Tasten **In VS Code öffnen**, **Finder**, **.env** und **Zum Stammordner**, die zuletzt ausgeführten Skripte und alle Skripte nach Werkzeug geordnet.
