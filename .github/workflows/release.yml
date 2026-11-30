@@ -1,0 +1,125 @@
+name: Release
+
+# Builds and signs a release for a new tag v<version> and publishes it as a GitHub release:
+# Manta-<version>.dmg, the signed update ZIP, the signed update feed (update.json + .sig,
+# merged into the live feed) and latest.json. scripts/publish-update.sh --dry-run does the
+# work (build, sign, stage; nothing is uploaded from here). The maintainer's infrastructure
+# then copies the staged files to manta-filemanager.com.
+#
+# Secrets:
+#   MANTA_CODESIGN_P12           base64 of the "Manta Code Signing" identity (.p12)
+#   MANTA_CODESIGN_P12_PASSWORD  its password
+#   MANTA_UPDATE_SIGNING_KEY     the update signing key file (Ed25519 seed, base64)
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag, e.g. v0.4.16"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2.7.8
+        with:
+          key: release
+
+      - name: Tools
+        run: brew install webp
+
+      - name: Signing identity
+        env:
+          P12: ${{ secrets.MANTA_CODESIGN_P12 }}
+          P12_PASSWORD: ${{ secrets.MANTA_CODESIGN_P12_PASSWORD }}
+        run: |
+          set -eu
+          [ -n "$P12" ] || { echo "secret MANTA_CODESIGN_P12 missing"; exit 1; }
+          KC="$RUNNER_TEMP/manta-signing.keychain-db"
+          KCPW=$(openssl rand -hex 24)
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          umask 077
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security import "$RUNNER_TEMP/signing.p12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          # Self-signed: trust it for code signing on this runner so codesign accepts it.
+          security find-certificate -c "Manta Code Signing" -p "$KC" > "$RUNNER_TEMP/signing.pem"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/signing.pem"
+          security find-identity -p codesigning "$KC"
+
+      - name: Build, sign and stage
+        env:
+          UPDATE_KEY: ${{ secrets.MANTA_UPDATE_SIGNING_KEY }}
+        run: |
+          set -eu
+          [ -n "$UPDATE_KEY" ] || { echo "secret MANTA_UPDATE_SIGNING_KEY missing"; exit 1; }
+          VERSION=${TAG#v}
+          umask 077
+          printf '%s\n' "$UPDATE_KEY" > "$RUNNER_TEMP/update-signing-key"
+          chmod 600 "$RUNNER_TEMP/update-signing-key"
+          # Destinations only have to look valid: --dry-run uploads nothing.
+          MANTA_UPDATE_KEY="$RUNNER_TEMP/update-signing-key" \
+          MANTA_UPDATE_DEST=ftp://upload.invalid/updates/ \
+          MANTA_DOWNLOAD_DEST=ftp://upload.invalid/download/ \
+          MANTA_PUBLISH_ENV=/dev/null \
+            scripts/publish-update.sh --dry-run
+          rm -f "$RUNNER_TEMP/update-signing-key"
+          S=dist/update-staging
+          ls -l "$S" "$S/download"
+          grep -q "\"version\": \"$VERSION\"" "$S/update.json" || { echo "update.json has no $VERSION"; exit 1; }
+          mkdir -p release
+          cp "$S/Manta-$VERSION.zip" "$S/update.json" "$S/update.json.sig" "$S/download/Manta-$VERSION.dmg" release/
+          [ ! -f "$S/download/latest.json" ] || cp "$S/download/latest.json" release/
+          ls -l release
+
+      - name: GitHub release
+        run: |
+          set -eu
+          VERSION=${TAG#v}
+          {
+            cat "release-notes/$VERSION.en.md"
+            printf '\n---\n\n<details><summary>Deutsch</summary>\n\n'
+            cat "release-notes/$VERSION.de.md"
+            printf '\n</details>\n\nAuto-updates come from https://manta-filemanager.com (signed with Ed25519). macOS 11+ on Apple silicon.\n'
+          } > notes.md
+          pre=""
+          case "$VERSION" in *-*) pre="--prerelease" ;; esac
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" release/* --title "Manta $VERSION" --notes-file notes.md --verify-tag $pre
+          fi
+
+      - name: Clean up
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/manta-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/update-signing-key" "$RUNNER_TEMP/signing.p12" "$RUNNER_TEMP/signing.pem"

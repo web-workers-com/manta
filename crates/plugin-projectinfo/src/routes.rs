@@ -414,8 +414,8 @@ impl Reader<'_> {
 
     fn closing_at(&self, open: usize, end: usize) -> usize {
         let mut depth = 0i32;
-        for j in open..end {
-            match &self.toks[j].tok {
+        for (j, t) in self.toks.iter().enumerate().take(end).skip(open) {
+            match &t.tok {
                 Tok::Punct("(" | "[" | "{") => depth += 1,
                 Tok::Punct(")" | "]" | "}") => {
                     depth -= 1;
