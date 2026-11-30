@@ -289,7 +289,14 @@ pub fn cd_input(kind: ShellKind, integration: Integration, path: &str) -> Vec<u8
 pub fn run_input(kind: ShellKind, integration: Integration, command: &str) -> Vec<u8> {
     // A leading space would hide it from the history (HIST_IGNORE_SPACE /
     // ignorespace); trailing newlines would submit empty lines.
-    let cmd = format!("{}\r", command.trim_start().trim_end_matches(['\n', '\r']));
+    // Control characters other than tab and newline (Ctrl-U, CR, ESC …)
+    // would edit the shell's line or send keys: a command from a plugin or
+    // a project file never types them.
+    let clean: String = command
+        .chars()
+        .filter(|c| !c.is_control() || matches!(c, '\t' | '\n'))
+        .collect();
+    let cmd = format!("{}\r", clean.trim_start().trim_end_matches(['\n', '\r']));
     let mut out = Vec::new();
     match (kind, integration) {
         (ShellKind::Zsh, Integration::Push) => {
@@ -424,6 +431,16 @@ mod tests {
         assert_eq!(
             run_input(ShellKind::Fish, Integration::None, "ls"),
             b"\x05\x15ls\r".to_vec()
+        );
+        // Control characters from a project file never reach the shell:
+        // Ctrl-U (kill line), CR (run early), ESC (keys).
+        assert_eq!(
+            run_input(
+                ShellKind::Zsh,
+                Integration::Push,
+                "npm run '\u{15}x\r\x1b[9002~y'"
+            ),
+            b"\x1b[9001~npm run 'x[9002~y'\r".to_vec()
         );
     }
 }
