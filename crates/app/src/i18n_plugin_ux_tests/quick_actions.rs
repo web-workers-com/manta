@@ -52,8 +52,7 @@ fn render_quick_actions_german() {
         });
         h.run_steps(3);
         // The submenu (its label is the plugin's German name).
-        h.get_by_label(&format!("{}   Schnellaktionen", crate::icons::PUZZLE_PIECE))
-            .hover();
+        h.get_by_label("Schnellaktionen").hover();
         h.run_steps(4);
         save(&mut h, &format!("quick_actions_menu_de_{tname}"));
         h.key_press(egui::Key::Escape);

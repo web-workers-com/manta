@@ -199,6 +199,68 @@ impl InfoSystem for FakeInfo {
     }
 }
 
+// ------------------------------------------------------------------ Open With
+
+/// The apps of the context menu's "Open With" submenu.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OpenWithApps {
+    /// The app that opens the file by default (first in the menu).
+    pub default: Option<App>,
+    /// The other apps that can open it, sorted by name.
+    pub others: Vec<App>,
+}
+
+/// How long a looked-up list is reused while the menu stays open.
+const OPEN_WITH_TTL: Duration = Duration::from_secs(5);
+
+fn system_id() -> egui::Id {
+    egui::Id::unique("manta-info-system")
+}
+
+fn open_with_id() -> egui::Id {
+    egui::Id::unique("manta-open-with-apps")
+}
+
+/// Hand the lookups to the context menus (the app's own, or a fake in tests).
+pub fn set_system(ctx: &egui::Context, sys: &Arc<dyn InfoSystem>) {
+    let same = ctx.data(|d| {
+        d.get_temp::<Arc<dyn InfoSystem>>(system_id())
+            .is_some_and(|s| Arc::ptr_eq(&s, sys))
+    });
+    if !same {
+        ctx.data_mut(|d| d.insert_temp(system_id(), sys.clone()));
+    }
+}
+
+/// The apps that can open `path`, for the "Open With" submenu. Asked only
+/// while the submenu is open, and cached for a few seconds (the submenu is
+/// drawn every frame).
+pub fn open_with_apps(ctx: &egui::Context, path: &Path) -> Arc<OpenWithApps> {
+    type Cached = (PathBuf, std::time::Instant, Arc<OpenWithApps>);
+    if let Some((p, at, apps)) = ctx.data(|d| d.get_temp::<Cached>(open_with_id())) {
+        if p == path && at.elapsed() < OPEN_WITH_TTL {
+            return apps;
+        }
+    }
+    let sys = ctx
+        .data(|d| d.get_temp::<Arc<dyn InfoSystem>>(system_id()))
+        .unwrap_or_else(|| Arc::new(MacInfo));
+    let default = sys.default_app(path);
+    let others = sys
+        .apps(path)
+        .into_iter()
+        .filter(|a| default.as_ref().is_none_or(|d| d.path != a.path))
+        .collect();
+    let apps = Arc::new(OpenWithApps { default, others });
+    ctx.data_mut(|d| {
+        d.insert_temp::<Cached>(
+            open_with_id(),
+            (path.to_path_buf(), std::time::Instant::now(), apps.clone()),
+        )
+    });
+    apps
+}
+
 // ------------------------------------------------------------------ details
 
 /// What is known about one item on this Mac (read in the background).
@@ -1074,6 +1136,11 @@ impl InfoWindows {
     #[cfg_attr(test, allow(dead_code))]
     pub fn system() -> InfoWindows {
         InfoWindows::new(Arc::new(MacInfo), false)
+    }
+
+    /// The lookups (shared with the context menu's "Open With").
+    pub fn sys(&self) -> &Arc<dyn InfoSystem> {
+        &self.sys
     }
 
     /// The aux windows that are open (focus tracking).

@@ -7,6 +7,7 @@ Ce chapitre explique comment vous déplacer dans les dossiers : avec la barre d
 - Un **double-clic** ou **↩** ouvre un dossier dans la sous-fenêtre, ou un fichier avec son app par défaut.
 - **⌘↓** fait la même chose que ↩.
 - **⌥↩** (**Ouvrir avec l’app par défaut**) ouvre toujours avec l’app par défaut, y compris les archives, que Manta ouvre sinon comme des dossiers (voir [Archives](10-archive.md)).
+- **Ouvrir avec** dans le menu contextuel (clic droit sur un fichier) liste les apps capables de l’ouvrir, l’app par défaut en premier ; **Autre…** permet de choisir n’importe quelle app. Si plusieurs fichiers sont sélectionnés, ils s’ouvrent tous dans l’app choisie.
 - **⌘↑** ou **⌫** (Suppr. arrière) remonte au **dossier parent**.
 
 Pour ouvrir un fichier situé sur un serveur, Manta le télécharge dans un dossier temporaire et ouvre cette copie (« Téléchargement de « nom » pour l’ouvrir… »).
@@ -55,6 +56,7 @@ Chaque onglet a son propre historique.
 - **⌘[** ou **⌘←** : **Précédent**
 - **⌘]** ou **⌘→** : **Suivant**
 - Les **boutons du pouce de la souris** (boutons 4 et 5) : **Précédent** et **Suivant** dans la sous-fenêtre sous le pointeur. Inversez-les ou désactivez-les dans [Réglages → Fichiers](16-einstellungen.md#dateien).
+- **Balayer avec deux doigts** sur le trackpad (un doigt sur la Magic Mouse) : vers la droite **Précédent**, vers la gauche **Suivant** dans la sous-fenêtre sous le pointeur, comme dans Safari. Une flèche au bord indique la direction ; le pas a lieu quand vous levez les doigts. Suit le réglage système **Trackpad → Autres gestes → Balayer entre les pages**. Dans la présentation en colonnes et la pellicule de la galerie, qui défilent elles-mêmes sur le côté, seulement quand le contenu est à son bord.
 
 L’historique entre dans les archives et en ressort.
 

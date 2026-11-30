@@ -170,6 +170,18 @@ Une pastille près du pointeur indique ce qui est présélectionné (« Copier 
 
 Si vous ne voulez pas que la question soit posée à chaque fois, choisissez « Toujours copier » ou « Toujours déplacer » sous **Lorsque vous déposez des fichiers** dans les [Réglages](16-einstellungen.md#kopieren-bewegen). La tâche démarre alors sans zone de dialogue ; **⌘** déplace et **⌥** copie toujours pour ce dépôt précis. Le dépôt sur la **Corbeille** et sur les **Favoris** n’est pas concerné.
 
+### Dans une même sous-fenêtre {#drag-ordner}
+
+Faites glisser des éléments sur un dossier de la même sous-fenêtre : une ligne, une vignette, une colonne ou un dossier de la barre de chemin (un niveau plus haut, par exemple). Le dossier est mis en évidence pendant le survol. Comme dans le Finder, les éléments **sont déplacés aussitôt**, sans dialogue ; avec **⌥**, ils sont copiés. Le déplacement ne peut pas être annulé : faites-les glisser en sens inverse si besoin. Un dossier ne peut pas être glissé dans lui-même. Entre sous-fenêtres aussi, les éléments vont dans le dossier sous le pointeur, sinon dans le dossier affiché.
+
+### Copier, couper et coller {#zwischenablage}
+
+- **⌘C** copie la sélection dans le presse-papiers, **⌘X** la coupe.
+- **⌘V** la colle dans le dossier de la sous-fenêtre active : copiée après ⌘C, déplacée après ⌘X. **⌥⌘V** déplace aussi après ⌘C (comme dans le Finder).
+- Dans le même dossier, ⌘V crée une copie à côté (« nom 2 »).
+- Les fichiers locaux vont dans le presse-papiers de macOS : ce que vous copiez dans Manta peut être collé dans le Finder, et inversement. Les fichiers sur des serveurs se copient aussi ainsi, mais pas vers d’autres apps.
+- Les commandes figurent aussi dans le menu contextuel et le menu **Édition**. Dans les champs de texte et le terminal, ⌘C et ⌘V copient toujours du texte.
+
 ### De Manta vers d’autres apps {#drag-raus}
 
 Vous pouvez faire glisser des fichiers de Manta vers d’autres apps : sur le Bureau, dans une fenêtre du Finder, dans Mail ou dans le formulaire de téléversement d’un navigateur.

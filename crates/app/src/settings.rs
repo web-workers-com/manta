@@ -175,7 +175,7 @@ pub struct SettingsOutcome {
 }
 
 /// Run a future to completion on the current (background) thread.
-fn block_on<F: std::future::Future>(f: F) -> F::Output {
+pub(crate) fn block_on<F: std::future::Future>(f: F) -> F::Output {
     use std::sync::Arc;
     use std::task::{Context, Poll, Wake};
     struct ThreadWaker(std::thread::Thread);
@@ -237,6 +237,13 @@ impl SettingsView {
     #[cfg(test)]
     pub fn expand_log(&mut self, id: &str) {
         self.show_log.insert(id.to_string());
+    }
+
+    /// Test seam: expand a plugin's settings (as a click on its
+    /// "Settings" disclosure does).
+    #[cfg(test)]
+    pub fn expand_settings(&mut self, id: &str) {
+        self.show_settings.insert(id.to_string());
     }
 
     /// A confirmation sheet is up (keyboard shortcuts stay off).
@@ -857,9 +864,8 @@ impl SettingsView {
 
                     // Disclosures and actions.
                     let has_log = row.kind != PluginKind::Builtin;
-                    let probe = !self.show_settings.contains(&id)
-                        && row.enabled
-                        && row.status != PluginStatus::Stopped;
+                    let live = row.enabled && row.status != PluginStatus::Stopped;
+                    let probe = live && !self.show_settings.contains(&id);
                     if probe && !self.has_settings.contains_key(&id) {
                         let mut child = ui.new_child(
                             egui::UiBuilder::new()
@@ -870,7 +876,14 @@ impl SettingsView {
                         let has = host.settings_ui(&id, &mut child);
                         self.has_settings.insert(id.clone(), has);
                     }
-                    let has_settings = self.has_settings.get(&id).copied().unwrap_or(false);
+                    // Expanded settings aren't probed (they are drawn below);
+                    // until drawing them says otherwise, they exist. Reopening
+                    // Settings forgets the probes, not what is expanded.
+                    let has_settings = self
+                        .has_settings
+                        .get(&id)
+                        .copied()
+                        .unwrap_or_else(|| live && self.show_settings.contains(&id));
                     let external = row.kind != PluginKind::Builtin;
                     if has_log || has_settings || external {
                         ui.add_space(space::SM);

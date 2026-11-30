@@ -7,6 +7,7 @@ This chapter shows how to move around folders: with the path bar, with **Go to P
 - **Double-click** or **↩** opens a folder in the pane, or a file with its default app.
 - **⌘↓** does the same as ↩.
 - **⌥↩** (**Open With Default App**) always opens with the default app, archives too, which Manta otherwise opens as folders (see [Archives](10-archive.md)).
+- **Open With** in the context menu (right-click a file) lists the apps that can open it, the default app first; **Other…** lets you choose any app. With several files selected, all of them open in the app you choose.
 - **⌘↑** or **⌫** (Delete/Backspace) goes to the **enclosing folder**.
 
 To open a file on a server, Manta downloads it to a temporary folder and opens that copy ("Downloading “name” to open it…").
@@ -55,6 +56,7 @@ Each tab has its own history.
 - **⌘[** or **⌘←**: **Back**
 - **⌘]** or **⌘→**: **Forward**
 - The **mouse's thumb buttons** (buttons 4 and 5): **Back** and **Forward** in the pane under the pointer. Swap them or turn them off in [Settings → Files](16-einstellungen.md#dateien).
+- **Swipe with two fingers** on the trackpad (one finger on a Magic Mouse): right for **Back**, left for **Forward** in the pane under the pointer, like in Safari. An arrow at the edge shows where it goes; the step happens when you lift your fingers. Follows the system setting **Trackpad → More Gestures → Swipe between pages**. In the Columns view and the Gallery's filmstrip, which scroll sideways themselves, only once the content is at its edge.
 
 The history reaches into archives and out again.
 

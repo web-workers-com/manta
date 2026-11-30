@@ -7,6 +7,9 @@ pub const ENTRIES: Entries = &[
     ("cmd.open", "Open", "Öffnen"),
     ("cmd.quick_look", "Quick Look", "Schnellansicht"),
     ("cmd.get_info", "Get Info", "Informationen"),
+    ("cmd.copy_items", "Copy", "Kopieren"),
+    ("cmd.cut_items", "Cut", "Ausschneiden"),
+    ("cmd.paste_items", "Paste", "Einsetzen"),
     (
         "cmd.enclosing_folder",
         "Enclosing Folder",
@@ -136,6 +139,9 @@ pub const ENTRIES: Entries = &[
     ("cmd.cat.tools", "Tools", "Werkzeuge"),
     // Palette keywords
     ("cmd.kw.open", "enter launch", "enter launch starten"),
+    ("cmd.kw.copy_items", "clipboard copy files", "zwischenablage kopieren dateien"),
+    ("cmd.kw.cut_items", "clipboard cut move", "zwischenablage ausschneiden verschieben"),
+    ("cmd.kw.paste_items", "clipboard paste insert", "zwischenablage einfügen einsetzen"),
     (
         "cmd.kw.get_info",
         "info properties details permissions size tags",

@@ -477,6 +477,7 @@ fn render_dialogs() {
         conflict: manta_ops::ConflictPolicy::Skip,
         folders,
         choose: false,
+        direct: false,
     }));
     save(&mut h, "copy_confirm");
 }
@@ -1315,6 +1316,31 @@ fn plugin_harness(fx: &Fixture, theme: Theme, real_builtins: bool) -> H {
     h
 }
 
+/// A plugin’s settings left expanded are still there when Settings is
+/// opened again (they used to vanish with their disclosure: the check
+/// whether a plugin has settings was skipped for expanded ones).
+#[test]
+fn expanded_plugin_settings_survive_reopening_settings() {
+    use egui_kittest::kittest::Queryable;
+    let fx = fixture();
+    crate::i18n::set_locale(crate::i18n::Locale::En);
+    let mut h = plugin_harness(&fx, Theme::Light, true);
+    let shown = |h: &H| h.query_by_label("Show in the Project panel:").is_some();
+    app(&mut h)
+        .settings
+        .show(Some(crate::settings::SettingsTab::Plugins));
+    app(&mut h).settings.expand_settings("manta.projectinfo");
+    h.run_steps(4);
+    assert!(shown(&h), "the expanded settings show their options");
+    app(&mut h).settings.open = false;
+    h.run_steps(2);
+    app(&mut h)
+        .settings
+        .show(Some(crate::settings::SettingsTab::Plugins));
+    h.run_steps(4);
+    assert!(shown(&h), "still shown after opening Settings again");
+}
+
 #[test]
 fn render_plugin_settings() {
     require_gpu!();
@@ -1672,6 +1698,7 @@ fn file_actions_are_reported_to_plugins() {
             fs,
             paths: vec![src("copy-me.txt"), src("and-me.txt")],
             mv: false,
+            into: None,
         },
     );
     assert!(matches!(app(&mut h).dialog, Some(Dialog::Transfer(_))));
@@ -2518,8 +2545,9 @@ fn batch_rename_renames_and_undoes_on_local_fs() {
         .iter()
         .any(|e| e.label == "Undo Batch Rename"));
     app(&mut h).handle_action(&ctx, super::Action::RunPluginCommand(cmd));
+    // Mid-undo a.txt is briefly gone (renamed through a temporary name).
     wait_until(&mut h, "the undo", |_| {
-        std::fs::read_to_string(root.join("a.txt")).unwrap() == "A"
+        std::fs::read_to_string(root.join("a.txt")).is_ok_and(|t| t == "A")
     });
     assert_eq!(std::fs::read_to_string(root.join("b.txt")).unwrap(), "B");
     assert_eq!(std::fs::read_to_string(root.join("c.txt")).unwrap(), "C");
@@ -2785,8 +2813,7 @@ fn render_quick_actions() {
             modifiers: Default::default(),
         });
         h.run_steps(3);
-        h.get_by_label(&format!("{}   Quick Actions", crate::icons::PUZZLE_PIECE))
-            .hover();
+        h.get_by_label("Quick Actions").hover();
         h.run_steps(4);
         save(&mut h, &format!("quick_actions_menu_{tname}"));
         h.key_press(egui::Key::Escape);
@@ -3573,6 +3600,9 @@ mod reconnect_ux_tests;
 #[path = "leave_connection_ux_tests.rs"]
 mod leave_connection_ux_tests;
 
+#[path = "swipe_ux_tests.rs"]
+mod swipe_ux_tests;
+
 #[path = "views_ux_tests.rs"]
 mod views_ux_tests;
 
@@ -3605,6 +3635,8 @@ mod cloud_ux_tests;
 
 #[path = "finder_ux_tests.rs"]
 mod finder_ux_tests;
+#[path = "open_with_ux_tests.rs"]
+mod open_with_ux_tests;
 
 #[path = "place_ux_tests.rs"]
 mod place_ux_tests;
@@ -3638,3 +3670,102 @@ mod discover_ux_tests;
 
 #[path = "crash_ux_tests.rs"]
 mod crash_ux_tests;
+
+/// A Laravel project for the Project Info renders: routes, own commands,
+/// containers (app, node, nginx, queue) and React with Vite.
+fn laravel_project(dir: &Path) {
+    let w = |rel: &str, text: &str| {
+        let p = dir.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    w("artisan", "#!/usr/bin/env php\n");
+    w(".env", "APP_URL=https://shop.test\n");
+    w(
+        "composer.json",
+        r#"{"name": "acme/shop", "require": {"php": "^8.3", "laravel/framework": "^12.0"}, "scripts": {"test": "@php artisan test", "lint": "pint"}}"#,
+    );
+    w(
+        "package.json",
+        r#"{"scripts": {"dev": "vite", "build": "vite build"}, "dependencies": {"react": "^19.0.0"}, "devDependencies": {"vite": "^6.0.0"}}"#,
+    );
+    w(
+        "docker-compose.yml",
+        "services:\n  app:\n    build: .\n    working_dir: /var/www\n    volumes:\n      - ./:/var/www\n  node:\n    image: node:22-alpine\n    volumes:\n      - ./:/var/www\n  nginx:\n    image: nginx:alpine\n    volumes:\n      - ./:/var/www\n  queue:\n    build: .\n    volumes:\n      - ./:/var/www\n",
+    );
+    w(
+        "routes/web.php",
+        "<?php\nRoute::get('/', fn () => view('welcome'))->name('home');\nRoute::resource('orders', OrderController::class);\nRoute::view('/about', 'about');\n",
+    );
+    w(
+        "routes/api.php",
+        "<?php\nRoute::apiResource('products', ProductController::class)->only(['index', 'show']);\n",
+    );
+    w(
+        "app/Console/Commands/SyncPrices.php",
+        "<?php\nclass SyncPrices extends Command\n{\n    protected $signature = 'prices:sync {--dry-run}';\n    protected $description = 'Sync the prices from the supplier';\n}\n",
+    );
+}
+
+/// The Project panel (Laravel: commands, routes, containers) and the
+/// "Assign Containers" sheet at three window sizes, light and dark.
+#[test]
+fn render_project_info_panel_and_container_sheet() {
+    require_gpu!();
+    let fx = fixture();
+    let shop = fx.root.join("shop");
+    laravel_project(&shop);
+    let root = VfsPath::new(&shop.to_string_lossy());
+    for (size, sname) in [
+        (NARROW, "narrow"),
+        (WIDE, "wide"),
+        ([1600.0, 1000.0], "big"),
+    ] {
+        for (theme, tname) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
+            let mut h = harness_full(
+                &fx,
+                size,
+                theme,
+                true,
+                Box::new(|ctx: &egui::Context| plugin_host(ctx, super::builtin_plugins())),
+            );
+            app(&mut h).navigate_path(Side::Left, root.clone());
+            app(&mut h)
+                .plugins
+                .set_panel_open("manta.projectinfo", "project", None, true);
+            // Detection runs on the plugin's thread.
+            let start = Instant::now();
+            loop {
+                h.run_steps(2);
+                let text =
+                    match app(&mut h)
+                        .plugins
+                        .panel_content("manta.projectinfo", "project", None)
+                    {
+                        manta_plugin::host::PanelContent::Blocks(b) => {
+                            serde_json::to_string(&*b).unwrap()
+                        }
+                        _ => String::new(),
+                    };
+                if text.contains("Routes") && text.contains("Containers") {
+                    break;
+                }
+                assert!(
+                    start.elapsed() < crate::test_support::wait(),
+                    "project panel: {text}"
+                );
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            save(&mut h, &format!("project_info_panel_{sname}_{tname}"));
+            let state = app(&mut h).pane_state(Side::Left);
+            app(&mut h).plugins.panel_action(
+                "manta.projectinfo",
+                "project",
+                &format!("runin\t{}", shop.display()),
+                &state,
+            );
+            h.run_steps(6);
+            save(&mut h, &format!("project_info_containers_{sname}_{tname}"));
+        }
+    }
+}

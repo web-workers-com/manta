@@ -111,6 +111,9 @@ pub struct ViewState {
     pub strip_view_w: f32,
     /// Columns: the folder listings and the column root.
     pub cols: ColumnsState,
+    /// Columns, Gallery: the part that scrolls sideways, as last drawn
+    /// (a trackpad swipe only goes back or forward from its edge).
+    pub hscroll: Option<crate::swipe::HScroll>,
 }
 
 /// A rubber-band selection in the Icons view, in content coordinates.
@@ -1516,6 +1519,7 @@ pub fn gallery_view(
         .inner;
     tab.view_state.strip_offset = out.state.clamped_offset().x;
     tab.view_state.strip_view_w = out.inner_rect.width();
+    tab.view_state.hscroll = Some(crate::swipe::HScroll::of(&out));
     tab.view_state.page = ((out.inner_rect.width() / STRIP_CELL).floor() as usize).max(1);
     ev.apply(ui, side, tab, actions);
 }
@@ -2013,6 +2017,7 @@ pub fn columns_view(
         .inner;
     tab.view_state.strip_offset = out.state.clamped_offset().x;
     tab.view_state.strip_view_w = out.inner_rect.width();
+    tab.view_state.hscroll = Some(crate::swipe::HScroll::of(&out));
     let _ = p;
     if let Some((i, dx)) = resize {
         if widths.len() <= i {

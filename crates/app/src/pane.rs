@@ -1280,6 +1280,7 @@ pub fn pane_ui(
                     .hline(area.x_range(), area.top(), Stroke::new(1.0, p.separator));
             }
         }
+        tab.view_state.hscroll = None;
         match view {
             crate::views::ViewMode::List => {
                 file_list(ui, list_rect, &info, tab, col_widths, actions)
@@ -2123,6 +2124,10 @@ fn breadcrumb(
             egui::vec2(w, size::FIELD),
         );
         let resp = ui.interact(r, egui::Id::unique(("crumb", side, i)), Sense::click());
+        // The folders above the current one take drops (move up a level).
+        if let (false, false, CrumbTarget::Here(path)) = (last, c.archive, &c.target) {
+            note_folder_target(ui, side, r, path);
+        }
         // VoiceOver: the folder's name (the tooltip adds the full path).
         crate::a11y::name(&resp, egui::accesskit::Role::Link, &c.label);
         if resp.hovered() {
@@ -3497,6 +3502,9 @@ pub(crate) struct MenuCtx {
     search: bool,
     /// The one folder right-clicked: "New Folder / New File in" it.
     into: Option<(VfsPath, String)>,
+    /// A file on this Mac is selected: "Open With ▸" lists the apps for it
+    /// (the first selected file; the others open in the same app).
+    open_with: Option<std::path::PathBuf>,
 }
 
 impl MenuCtx {
@@ -3554,6 +3562,13 @@ impl MenuCtx {
                 }
                 _ => None,
             },
+            open_with: sum
+                .view_idx
+                .first()
+                .and_then(|&vi| tab.entry_at(vi))
+                .or_else(|| tab.cursor_entry())
+                .filter(|e| !e.is_dir() && tab.loc.archive.is_none())
+                .and_then(|e| tab.loc.fs.local_path(&e.path)),
         }
     }
 
@@ -3619,6 +3634,54 @@ fn two_pane_item(
     }
 }
 
+/// "Open With ▸": the default app first, then the others, then "Other…"
+/// (like Finder).
+fn open_with_menu(
+    ui: &mut egui::Ui,
+    side: Side,
+    actions: &mut Vec<Action>,
+    file: &std::path::Path,
+) {
+    ui.menu_button(
+        format!(
+            "{}   {}",
+            Cmd::OpenWithApp.icon(),
+            t!("info.open_with_menu")
+        ),
+        |ui| {
+            ui.set_min_width(200.0);
+            let apps = crate::info::open_with_apps(ui.ctx(), file);
+            let mut item = |ui: &mut egui::Ui, label: String, app: &crate::info::App| {
+                if ui
+                    .button(label)
+                    .on_hover_text(app.path.display().to_string())
+                    .clicked()
+                {
+                    actions.push(Action::OpenWith(side, app.path.clone()));
+                    ui.close();
+                }
+            };
+            if let Some(a) = &apps.default {
+                item(ui, t!("info.app_default", app = a.name).to_string(), a);
+                if !apps.others.is_empty() {
+                    ui.separator();
+                }
+            }
+            for a in &apps.others {
+                item(ui, a.name.clone(), a);
+            }
+            if apps.default.is_none() && apps.others.is_empty() {
+                ui.add_enabled(false, egui::Button::new(t!("info.no_app")));
+            }
+            ui.separator();
+            if ui.button(t!("pane.menu.open_with_other")).clicked() {
+                actions.push(Action::OpenWithOther(side));
+                ui.close();
+            }
+        },
+    );
+}
+
 pub(crate) fn context_menu(
     ui: &mut egui::Ui,
     side: Side,
@@ -3646,8 +3709,27 @@ pub(crate) fn context_menu(
             Action::OpenWithApp(side),
         );
     }
+    if let Some(file) = &m.open_with {
+        open_with_menu(ui, side, actions, file);
+    }
     menu_item(ui, Cmd::QuickLook, true, actions, Action::Preview(side));
     menu_item(ui, Cmd::GetInfo, true, actions, Action::GetInfo(side));
+    ui.separator();
+    menu_item(ui, Cmd::CopyItems, true, actions, Action::CopyItems(side));
+    menu_item(
+        ui,
+        Cmd::CutItems,
+        !m.read_only,
+        actions,
+        Action::CutItems(side),
+    );
+    menu_item(
+        ui,
+        Cmd::PasteItems,
+        !m.read_only,
+        actions,
+        Action::PasteItems(side, false),
+    );
     if m.search {
         plain_item(
             ui,
@@ -3960,9 +4042,30 @@ fn drop_target(
     let p = pal(ui);
     let pointer = ctx.input(|i| i.pointer.hover_pos());
     let hovering = pointer.is_some_and(|pos| rect.contains(pos));
-    let target_here = hovering && payload.from != side && !read_only;
+    let in_pane = payload.from == side;
+    // The folder under the pointer (a row, tile, column or path-bar
+    // folder) takes the drop. Not one of the dragged folders or a folder
+    // inside them, and not the folder the items are in already.
+    let same = crate::util::same_fs(&payload.fs, &dst.fs);
+    let folder = pointer
+        .filter(|_| hovering)
+        .and_then(|pos| folder_target_at(&ctx, side, pos))
+        .filter(|(_, f)| {
+            !same
+                || !payload
+                    .paths
+                    .iter()
+                    .any(|p| f.starts_with(p) || p.parent().as_ref() == Some(f))
+        });
+    // In the items' own pane only a folder takes them.
+    let target_here = hovering && !read_only && (!in_pane || folder.is_some());
     let extract = payload.fs.is_read_only();
-    let mv = internal_drop_moves(&ctx, &payload);
+    // Within its pane an item moves (like in Finder); ⌥ copies.
+    let mv = if in_pane && same {
+        !extract && !crate::native_drag::drag_modifiers(&ctx).0
+    } else {
+        internal_drop_moves(&ctx, &payload)
+    };
     let n = payload.paths.len();
     let what = t!("pane.items", count = n);
 
@@ -4018,9 +4121,10 @@ fn drop_target(
         painter.galley(r.min + egui::vec2(8.0, 4.0), galley, fg);
     }
 
-    if payload.from == side || !hovering {
+    if !hovering || (in_pane && (folder.is_none() || read_only)) {
         return;
     }
+    let into = folder.as_ref().map(|(_, f)| f.clone());
     if read_only {
         // An archive pane: nothing can be dropped here.
         read_only_drop_hint(ui, rect);
@@ -4032,6 +4136,7 @@ fn drop_target(
                 fs: payload.fs.clone(),
                 paths: payload.paths.clone(),
                 mv,
+                into: into.clone(),
             });
         }
         return;
@@ -4043,7 +4148,7 @@ fn drop_target(
     } else {
         t!("pane.drop.copy", what = what)
     };
-    drop_highlight(ui, rect, None, &hint);
+    drop_highlight(ui, rect, folder.as_ref().map(|(r, _)| *r), &hint);
     if ctx.input(|i| i.pointer.any_released()) {
         if let Some(payload) = egui::DragAndDrop::take_payload::<DragPayload>(&ctx) {
             actions.push(Action::DropFiles {
@@ -4052,6 +4157,7 @@ fn drop_target(
                 fs: payload.fs.clone(),
                 paths: payload.paths.clone(),
                 mv,
+                into: into.clone(),
             });
         }
     }
@@ -4150,12 +4256,12 @@ pub(crate) fn external_drag_active(ctx: &egui::Context) -> bool {
     ctx.input(|i| !i.raw.hovered_files.is_empty() || !i.raw.dropped_files.is_empty())
 }
 
-/// A view painted the folder `path` at `rect`: files from another app
-/// dropped onto it go into that folder (instead of the pane's folder).
-/// Cheap no-op unless such a drag is in progress.
+/// A view painted the folder `path` at `rect`: files dropped onto it (from
+/// another app, another pane or the same pane) go into that folder
+/// instead of the pane's folder. Cheap no-op unless a drag is in progress.
 pub(crate) fn note_folder_target(ui: &egui::Ui, side: Side, rect: egui::Rect, path: &VfsPath) {
     let ctx = ui.ctx();
-    if !external_drag_active(ctx) {
+    if !external_drag_active(ctx) && !egui::DragAndDrop::has_payload_of_type::<DragPayload>(ctx) {
         return;
     }
     let r = rect.intersect(ui.clip_rect());

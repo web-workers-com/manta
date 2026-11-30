@@ -77,6 +77,8 @@ The shortcuts act on the active pane. See [Views](03-ansichten.md).
 |---|---|
 | Space or ⌘Y | Quick Look / preview (Space or esc closes it) |
 | ⌘I | Get Info |
+| ⌘C · ⌘X · ⌘V | Copy · Cut · Paste (see [Clipboard](05-dateien.md#zwischenablage)) |
+| ⌥⌘V | Paste and move |
 | F5 | Copy to Other Pane… |
 | F6 | Move to Other Pane… |
 | F2 | Rename… (several items: batch rename) |

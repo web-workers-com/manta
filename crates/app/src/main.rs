@@ -17,6 +17,7 @@ mod dialogs;
 mod favorites;
 mod feedback;
 mod file_actions;
+mod file_clipboard;
 mod goto;
 mod help;
 mod host_key;
@@ -42,6 +43,7 @@ mod settings;
 mod sidebar;
 mod space;
 mod status_items;
+mod swipe;
 mod sync_view;
 mod tags;
 #[cfg(test)]

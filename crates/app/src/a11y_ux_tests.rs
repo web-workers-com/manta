@@ -255,6 +255,7 @@ fn screens(fx: &Fixture) -> Vec<(&'static str, Go)> {
                     conflict: manta_ops::ConflictPolicy::Skip,
                     folders: Vec::new(),
                     choose: false,
+                    direct: false,
                 }));
             }),
         ),

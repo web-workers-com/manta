@@ -69,6 +69,9 @@ pub const ENTRIES: Entries = &[
     // Context menu
     ("pane.read_only_tip", "This folder is read-only. Copy items out with F5 or by dragging them.", "Dieser Ordner ist schreibgeschützt. Kopiere Objekte mit F5 oder per Drag & Drop heraus."),
     ("pane.menu.browse_archive", "Browse Archive", "Archiv durchsuchen"),
+    ("pane.menu.open_with_other", "Other…", "Andere …"),
+    ("pane.open_with.choose", "Choose an App", "App auswählen"),
+    ("pane.open_with.filter", "Apps", "Programme"),
     ("pane.menu.extract_to_other_ellipsis", "Extract to Other Pane…", "In anderen Bereich entpacken …"),
     ("pane.menu.extract_to_other", "Extract to Other Pane", "In anderen Bereich entpacken"),
     ("pane.menu.extract_here_tip", "Into the folder that contains the archive", "In den Ordner, der das Archiv enthält"),

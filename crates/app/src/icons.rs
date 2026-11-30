@@ -36,6 +36,7 @@ pub const CARET_UP: &str = "\u{E13C}";
 pub const CHECK: &str = "\u{E182}";
 pub const CHECK_CIRCLE: &str = "\u{E184}";
 pub const CIRCLE: &str = "\u{E18A}";
+pub const CLIPBOARD: &str = "\u{E196}";
 pub const CLOCK: &str = "\u{E19A}";
 pub const CLOUD: &str = "\u{E1AA}";
 pub const CLOUD_ARROW_DOWN: &str = "\u{E1AC}";

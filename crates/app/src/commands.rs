@@ -10,6 +10,10 @@ pub enum Cmd {
     QuickLook,
     /// ⌘I: the Info window of the selection (Finder's "Get Info").
     GetInfo,
+    /// ⌘C / ⌘X / ⌘V: files on the clipboard (Finder too).
+    CopyItems,
+    CutItems,
+    PasteItems,
     EnclosingFolder,
     Back,
     Forward,
@@ -88,6 +92,9 @@ pub const ALL: &[Cmd] = &[
     Cmd::Open,
     Cmd::QuickLook,
     Cmd::GetInfo,
+    Cmd::CopyItems,
+    Cmd::CutItems,
+    Cmd::PasteItems,
     Cmd::EnclosingFolder,
     Cmd::Back,
     Cmd::Forward,
@@ -160,6 +167,9 @@ impl Cmd {
             Cmd::Open => t!("cmd.open"),
             Cmd::QuickLook => t!("cmd.quick_look"),
             Cmd::GetInfo => t!("cmd.get_info"),
+            Cmd::CopyItems => t!("cmd.copy_items"),
+            Cmd::CutItems => t!("cmd.cut_items"),
+            Cmd::PasteItems => t!("cmd.paste_items"),
             Cmd::EnclosingFolder => t!("cmd.enclosing_folder"),
             Cmd::Back => t!("cmd.back"),
             Cmd::Forward => t!("cmd.forward"),
@@ -220,6 +230,9 @@ impl Cmd {
             Cmd::Open => crate::icons::RETURN,
             Cmd::QuickLook => t!("cmd.shortcut.space"),
             Cmd::GetInfo => "⌘I",
+            Cmd::CopyItems => "⌘C",
+            Cmd::CutItems => "⌘X",
+            Cmd::PasteItems => "⌘V",
             Cmd::EnclosingFolder => "⌘↑",
             Cmd::Back => "⌘[",
             Cmd::Forward => "⌘]",
@@ -277,6 +290,9 @@ impl Cmd {
             Cmd::Open => i::FOLDER_OPEN,
             Cmd::QuickLook => i::EYE,
             Cmd::GetInfo => i::INFO,
+            Cmd::CopyItems => i::COPY,
+            Cmd::CutItems => i::SCISSORS,
+            Cmd::PasteItems => i::CLIPBOARD,
             Cmd::EnclosingFolder => i::ARROW_UP,
             Cmd::Back => i::CARET_LEFT,
             Cmd::Forward => i::CARET_RIGHT,
@@ -354,6 +370,9 @@ impl Cmd {
             | Cmd::Redo
             | Cmd::Compress
             | Cmd::GetInfo
+            | Cmd::CopyItems
+            | Cmd::CutItems
+            | Cmd::PasteItems
             | Cmd::ExtractHere => t!("cmd.cat.file"),
             Cmd::SelectAll | Cmd::Filter => t!("cmd.cat.select"),
             Cmd::ToggleHidden
@@ -394,6 +413,9 @@ impl Cmd {
             Cmd::Open => t!("cmd.kw.open"),
             Cmd::QuickLook => t!("cmd.kw.quick_look"),
             Cmd::GetInfo => t!("cmd.kw.get_info"),
+            Cmd::CopyItems => t!("cmd.kw.copy_items"),
+            Cmd::CutItems => t!("cmd.kw.cut_items"),
+            Cmd::PasteItems => t!("cmd.kw.paste_items"),
             Cmd::EnclosingFolder => t!("cmd.kw.enclosing_folder"),
             Cmd::Back => t!("cmd.kw.back"),
             Cmd::Forward => t!("cmd.kw.forward"),

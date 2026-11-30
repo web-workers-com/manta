@@ -170,6 +170,18 @@ Una insignia junto al puntero muestra qué está preseleccionado (“Copiar 3 í
 
 Si no quieres que se te pregunte cada vez, elige “Copiar siempre” o “Mover siempre” en **Al soltar archivos**, dentro de [Ajustes](16-einstellungen.md#kopieren-bewegen). La tarea empieza entonces sin diálogo; **⌘** sigue moviendo y **⌥** sigue copiando para ese arrastre concreto. No afecta a lo que se suelta en la **Papelera** ni en **Favoritos**.
 
+### Dentro de un panel {#drag-ordner}
+
+Arrastra ítems sobre una carpeta del mismo panel: una fila, una miniatura, una columna o una carpeta de la barra de ruta (por ejemplo, un nivel más arriba). La carpeta se resalta mientras arrastras encima. Como en Finder, los ítems **se mueven de inmediato**, sin diálogo; con **⌥** se copian. El movimiento no se puede deshacer: si hace falta, vuelve a arrastrarlos. Una carpeta no se puede arrastrar dentro de sí misma. También entre paneles los ítems van a la carpeta que está bajo el puntero; si no, a la carpeta del panel.
+
+### Copiar, cortar y pegar {#zwischenablage}
+
+- **⌘C** copia la selección en el portapapeles y **⌘X** la corta.
+- **⌘V** la pega en la carpeta del panel activo: como copia tras ⌘C y movida tras ⌘X. **⌥⌘V** también mueve tras ⌘C (como en Finder).
+- En la misma carpeta, ⌘V crea una copia al lado («nombre 2»).
+- Los archivos locales van al portapapeles de macOS: lo que copias en Manta se puede pegar en Finder y al revés. Los archivos en servidores también se copian así, aunque no a otras apps.
+- Los comandos también están en el menú contextual y en el menú **Edición**. En campos de texto y en el terminal, ⌘C y ⌘V siguen copiando texto.
+
 ### De Manta a otras apps {#drag-raus}
 
 Puedes arrastrar archivos de Manta a otras apps: al escritorio, a una ventana de Finder, a Mail o a la subida de archivos de un navegador.

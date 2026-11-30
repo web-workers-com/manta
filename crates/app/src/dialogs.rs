@@ -2215,6 +2215,9 @@ pub struct TransferForm {
     /// A drop: the dialog offers Copy / Move to choose from (`mv` is the
     /// preselection). F5 / F6 already said which one.
     pub choose: bool,
+    /// Start without the dialog, like Finder: a drop onto a folder of the
+    /// items' own pane, and ⌘V.
+    pub direct: bool,
 }
 
 impl TransferForm {

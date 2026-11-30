@@ -233,7 +233,11 @@ fn every_used_key_exists() {
                 }
                 let Some(end) = rest.find('"') else { break };
                 let key = &rest[..end];
-                let tail = &rest[end..rest.len().min(end + 200)];
+                let mut stop = rest.len().min(end + 200);
+                while !rest.is_char_boundary(stop) {
+                    stop -= 1;
+                }
+                let tail = &rest[end..stop];
                 let plural = tail
                     .trim_start_matches('"')
                     .trim_start()

@@ -779,3 +779,258 @@ fn render_n_panes_light_de() {
     require_gpu!();
     render_set(Theme::Light, crate::i18n::Locale::De, "light-de");
 }
+
+/// Drag `names` of the left pane and release them at `pos`.
+fn drag_within_left(
+    h: &mut H,
+    fx: &Fixture,
+    names: &[&str],
+    at: impl Fn(&mut H) -> egui::Pos2,
+    alt: bool,
+) {
+    let fs = app(h).pane(Side::LEFT).tab().loc.fs.clone();
+    let paths: Vec<VfsPath> = names.iter().map(|n| sub(fx, n)).collect();
+    let ctx = h.ctx.clone();
+    let mods = if alt { Modifiers::ALT } else { Modifiers::NONE };
+    egui::DragAndDrop::set_payload(
+        &ctx,
+        crate::pane::DragPayload::files(Side::LEFT, fs.clone(), paths.clone()),
+    );
+    // A frame with the drag in flight: the views register their folders.
+    let c = app(h).pane_rects[0].1.center();
+    h.hover_at(c);
+    h.step();
+    let pos = at(h);
+    egui::DragAndDrop::set_payload(&ctx, crate::pane::DragPayload::files(Side::LEFT, fs, paths));
+    h.event(egui::Event::ModifiersChanged(mods));
+    h.event(egui::Event::PointerMoved(pos));
+    h.event(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: mods,
+    });
+    h.step();
+    h.event(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: mods,
+    });
+    h.run_steps(3);
+    h.event(egui::Event::ModifiersChanged(Modifiers::NONE));
+}
+
+/// Where the left pane shows the folder `name` (a row, or a path-bar folder).
+fn folder_at(h: &mut H, fx: &Fixture, name: &str) -> egui::Pos2 {
+    let ctx = h.ctx.clone();
+    let want = sub(fx, name);
+    let targets = crate::pane::folder_targets(&ctx, Side::LEFT);
+    let Some((r, _)) = targets.into_iter().find(|(_, p)| *p == want) else {
+        panic!("{name} is no drop target");
+    };
+    r.center()
+}
+
+fn wait_for(h: &mut H, what: &str, mut f: impl FnMut() -> bool) {
+    let start = std::time::Instant::now();
+    while !f() {
+        assert!(
+            start.elapsed() < crate::test_support::wait(),
+            "timed out waiting for {what}"
+        );
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+/// Like Finder: an item dragged onto a folder of its own pane moves into
+/// it right away (⌥ copies); its own folder and the dragged folder itself
+/// take nothing.
+#[test]
+fn drag_onto_a_folder_in_the_same_pane() {
+    let fx = fixture();
+    let mut h = behaviour(&fx, BIG);
+    app(&mut h).activate(Side::LEFT);
+    settle(&mut h);
+    drag_within_left(
+        &mut h,
+        &fx,
+        &["notes.txt"],
+        |h| folder_at(h, &fx, "photos"),
+        false,
+    );
+    assert!(app(&mut h).dialog.is_none(), "no copy dialog within a pane");
+    wait_for(&mut h, "the move", || {
+        fx.root.join("photos/notes.txt").is_file()
+    });
+    assert!(!fx.root.join("notes.txt").exists(), "moved, not copied");
+
+    // ⌥: a copy.
+    drag_within_left(
+        &mut h,
+        &fx,
+        &["README.md"],
+        |h| folder_at(h, &fx, "photos"),
+        true,
+    );
+    wait_for(&mut h, "the copy", || {
+        fx.root.join("photos/README.md").is_file()
+    });
+    assert!(fx.root.join("README.md").is_file(), "copied");
+
+    // A folder onto itself: no target, nothing happens.
+    let ctx = h.ctx.clone();
+    let fs = app(&mut h).pane(Side::LEFT).tab().loc.fs.clone();
+    egui::DragAndDrop::set_payload(
+        &ctx,
+        crate::pane::DragPayload::files(Side::LEFT, fs, vec![sub(&fx, "photos")]),
+    );
+    let c = app(&mut h).pane_rects[0].1.center();
+    h.hover_at(c);
+    h.step();
+    let photos = crate::pane::folder_targets(&ctx, Side::LEFT)
+        .into_iter()
+        .find(|(_, p)| *p == sub(&fx, "photos"))
+        .map(|(r, _)| r.center())
+        .unwrap();
+    h.event(egui::Event::PointerMoved(photos));
+    h.event(egui::Event::PointerButton {
+        pos: photos,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    h.run_steps(3);
+    egui::DragAndDrop::clear_payload(&ctx);
+    assert!(app(&mut h).dialog.is_none());
+    assert!(fx.root.join("photos").is_dir() && !fx.root.join("photos/photos").exists());
+}
+
+/// The folders of the path bar take drops too: up one level.
+#[test]
+fn drag_onto_a_path_bar_folder() {
+    let fx = fixture();
+    let mut h = behaviour(&fx, BIG);
+    app(&mut h).activate(Side::LEFT);
+    app(&mut h).navigate_path(Side::LEFT, sub(&fx, "src"));
+    settle(&mut h);
+    let fs = app(&mut h).pane(Side::LEFT).tab().loc.fs.clone();
+    let lib = VfsPath::new(&fx.root.join("src/lib.rs").to_string_lossy());
+    let ctx = h.ctx.clone();
+    egui::DragAndDrop::set_payload(
+        &ctx,
+        crate::pane::DragPayload::files(Side::LEFT, fs.clone(), vec![lib.clone()]),
+    );
+    let c = app(&mut h).pane_rects[0].1.center();
+    h.hover_at(c);
+    h.step();
+    let root = VfsPath::new(&fx.root.to_string_lossy());
+    let at = crate::pane::folder_targets(&ctx, Side::LEFT)
+        .into_iter()
+        .find(|(_, p)| *p == root)
+        .map(|(r, _)| r.center())
+        .expect("the parent folder in the path bar is a target");
+    egui::DragAndDrop::set_payload(
+        &ctx,
+        crate::pane::DragPayload::files(Side::LEFT, fs, vec![lib]),
+    );
+    h.event(egui::Event::PointerMoved(at));
+    h.event(egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    h.step();
+    h.event(egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    h.run_steps(3);
+    wait_for(&mut h, "the move up", || fx.root.join("lib.rs").is_file());
+    assert!(!fx.root.join("src/lib.rs").exists());
+}
+
+/// ⌘C / ⌘X / ⌘V on files: copy and move between folders, a copy next to
+/// the original in the same folder, files another app (Finder) copied,
+/// and ⌥⌘V. One test: the (in-memory) pasteboard is shared.
+#[test]
+fn copy_cut_and_paste_files() {
+    let fx = fixture();
+    let mut h = behaviour(&fx, BIG);
+    app(&mut h).navigate_path(Side::RIGHT, sub(&fx, "photos"));
+    settle(&mut h);
+    let press = |h: &mut H, side: Side, e: egui::Event| {
+        app(h).activate(side);
+        h.run_steps(1);
+        h.event(e);
+        h.run_steps(3);
+    };
+
+    // ⌘C in the left pane, ⌘V in the right one: a copy.
+    select(&mut h, Side::LEFT, &["notes.txt"]);
+    press(&mut h, Side::LEFT, egui::Event::Copy);
+    assert_eq!(
+        crate::file_clipboard::read_files(),
+        [fx.root.join("notes.txt")],
+        "local files go on the pasteboard (for Finder)"
+    );
+    press(&mut h, Side::RIGHT, egui::Event::Paste("notes.txt".into()));
+    assert!(app(&mut h).dialog.is_none(), "⌘V asks nothing");
+    wait_for(&mut h, "the copy", || {
+        fx.root.join("photos/notes.txt").is_file()
+    });
+    assert!(fx.root.join("notes.txt").is_file());
+
+    // ⌘X, ⌘V: a move.
+    select(&mut h, Side::LEFT, &["README.md"]);
+    press(&mut h, Side::LEFT, egui::Event::Cut);
+    press(&mut h, Side::RIGHT, egui::Event::Paste("README.md".into()));
+    wait_for(&mut h, "the move", || {
+        fx.root.join("photos/README.md").is_file()
+    });
+    wait_for(&mut h, "the original gone", || {
+        !fx.root.join("README.md").exists()
+    });
+
+    // ⌘C, ⌘V in the same folder: a copy next to it.
+    select(&mut h, Side::LEFT, &["data.json"]);
+    press(&mut h, Side::LEFT, egui::Event::Copy);
+    press(&mut h, Side::LEFT, egui::Event::Paste("data.json".into()));
+    wait_for(&mut h, "the duplicate", || {
+        fx.root.join("data 2.json").is_file()
+    });
+    assert!(fx.root.join("data.json").is_file());
+
+    // Files another app copied (the pasteboard changed): those are pasted.
+    let outside = tempfile::tempdir().unwrap();
+    let f = outside.path().join("from-finder.txt");
+    std::fs::write(&f, "hi").unwrap();
+    crate::file_clipboard::copied_elsewhere(std::slice::from_ref(&f));
+    press(
+        &mut h,
+        Side::RIGHT,
+        egui::Event::Paste("from-finder.txt".into()),
+    );
+    wait_for(&mut h, "the pasted Finder file", || {
+        fx.root.join("photos/from-finder.txt").is_file()
+    });
+    assert!(f.is_file(), "copied, not moved");
+
+    // ⌘C then ⌥⌘V: a move.
+    select(&mut h, Side::LEFT, &["install.sh"]);
+    press(&mut h, Side::LEFT, egui::Event::Copy);
+    app(&mut h).activate(Side::RIGHT);
+    h.run_steps(1);
+    h.key_press_modifiers(Modifiers::COMMAND | Modifiers::ALT, Key::V);
+    h.run_steps(3);
+    wait_for(&mut h, "⌥⌘V moves", || {
+        fx.root.join("photos/install.sh").is_file()
+    });
+    wait_for(&mut h, "the original gone", || {
+        !fx.root.join("install.sh").exists()
+    });
+}

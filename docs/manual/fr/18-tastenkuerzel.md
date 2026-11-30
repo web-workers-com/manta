@@ -77,6 +77,8 @@ Les raccourcis agissent sur la sous-fenêtre active. Voir [Présentations](03-an
 |---|---|
 | Espace ou ⌘Y | Coup d’œil / aperçu (Espace ou esc le ferme) |
 | ⌘I | Lire les informations |
+| ⌘C · ⌘X · ⌘V | Copier · Couper · Coller (voir [Presse-papiers](05-dateien.md#zwischenablage)) |
+| ⌥⌘V | Coller en déplaçant |
 | F5 | Copier dans l’autre sous-fenêtre… |
 | F6 | Déplacer dans l’autre sous-fenêtre… |
 | F2 | Renommer… (plusieurs éléments : renommage par lot) |

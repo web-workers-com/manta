@@ -77,6 +77,8 @@ Le scorciatoie agiscono sul pannello attivo. Vedi [Viste](03-ansichten.md).
 |---|---|
 | Barra spaziatrice o ⌘Y | Visualizzazione rapida / anteprima (barra spaziatrice o esc la chiude) |
 | ⌘I | Ottieni informazioni |
+| ⌘C · ⌘X · ⌘V | Copia · Taglia · Incolla (vedi [Appunti](05-dateien.md#zwischenablage)) |
+| ⌥⌘V | Incolla spostando |
 | F5 | Copia nell’altro pannello… |
 | F6 | Sposta nell’altro pannello… |
 | F2 | Rinomina… (più elementi: rinomina in blocco) |

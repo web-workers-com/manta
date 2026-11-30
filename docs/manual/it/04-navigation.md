@@ -7,6 +7,7 @@ Questo capitolo spiega come spostarti tra le cartelle: con la barra del percorso
 - **Doppio clic** o **↩** apre una cartella nel pannello, oppure un file con la sua app predefinita.
 - **⌘↓** fa lo stesso di ↩.
 - **⌥↩** (**Apri con l’app predefinita**) apre sempre con l’app predefinita, anche gli archivi, che altrimenti Manta apre come cartelle (vedi [Archivi](10-archive.md)).
+- **Apri con** nel menu contestuale (clic destro su un file) elenca le app che possono aprirlo, prima quella predefinita; con **Altro…** scegli un’app qualsiasi. Con più file selezionati, si aprono tutti nell’app scelta.
 - **⌘↑** o **⌫** (Elimina/Backspace) va alla **cartella superiore**.
 
 Per aprire un file su un server, Manta lo scarica in una cartella temporanea e apre quella copia (“Download di “nome” per aprirlo…”).
@@ -55,6 +56,7 @@ Ogni scheda ha la propria cronologia.
 - **⌘[** o **⌘←**: **Indietro**
 - **⌘]** o **⌘→**: **Avanti**
 - I **tasti del pollice del mouse** (tasti 4 e 5): **Indietro** e **Avanti** nel riquadro sotto il puntatore. Si possono invertire o disattivare in [Impostazioni → File](16-einstellungen.md#dateien).
+- **Scorrere con due dita** sul trackpad (con un dito sul Magic Mouse): a destra **Indietro**, a sinistra **Avanti** nel riquadro sotto il puntatore, come in Safari. Una freccia sul bordo mostra la direzione; il passo avviene quando sollevi le dita. Segue l'impostazione di sistema **Trackpad → Altri gesti → Scorri tra le pagine**. Nella vista a colonne e nella striscia della galleria, che scorrono di lato da sole, solo quando il contenuto è al bordo.
 
 La cronologia entra negli archivi ed esce di nuovo.
 

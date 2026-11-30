@@ -170,6 +170,18 @@ A badge at the pointer shows what is preselected ("Copy 3 items here · hold ⌘
 
 If you don't want to be asked every time, choose "Always copy" or "Always move" under **When you drop files** in [Settings](16-einstellungen.md#kopieren-bewegen). The job then starts without a dialog; **⌘** still moves and **⌥** still copies for that one drop. Dropping onto the **Trash** and **Favorites** is not affected.
 
+### Within a pane {#drag-ordner}
+
+Drag items onto a folder in the same pane – a row, a tile, a column, or a folder in the path bar (one level up, for example). The folder is highlighted while you drag over it. As in Finder, the items **move right away**, without a dialog; with **⌥** they are copied. Moving can't be undone – drag the items back if needed. A folder can't be dragged into itself. Between panes, too, items land in the folder under the pointer, otherwise in the pane's folder.
+
+### Copy, cut and paste {#zwischenablage}
+
+- **⌘C** copies the selection to the clipboard, **⌘X** cuts it.
+- **⌘V** pastes it into the folder of the active pane: a copy after ⌘C, moved after ⌘X. **⌥⌘V** moves after ⌘C too (as in Finder).
+- In the same folder, ⌘V makes a copy next to it ("name 2").
+- Local files go on the macOS clipboard: what you copy in Manta can be pasted in Finder, and the other way round. Files on servers are copied this way too, just not into other apps.
+- The commands are also in the context menu and the **Edit** menu. In text fields and the terminal, ⌘C and ⌘V still copy text.
+
 ### From Manta to other apps {#drag-raus}
 
 You can drag files from Manta into other apps: onto the Desktop, into a Finder window, into Mail or a browser upload.

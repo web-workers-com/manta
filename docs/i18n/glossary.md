@@ -33,6 +33,9 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `cmd.open` | Open | Öffnen | 打开 | Abrir | Ouvrir | Apri | Открыть |
 | `cmd.quick_look` | Quick Look | Schnellansicht | 快速查看 | Vista Rápida | Coup d’œil | Visualizzazione rapida | Быстрый просмотр |
 | `cmd.get_info` | Get Info | Informationen | 显示简介 | Obtener información | Lire les informations | Ottieni informazioni | Свойства |
+| `cmd.copy_items` | Copy | Kopieren | 拷贝 | Copiar | Copier | Copia | Скопировать |
+| `cmd.cut_items` | Cut | Ausschneiden | 剪切 | Cortar | Couper | Taglia | Вырезать |
+| `cmd.paste_items` | Paste | Einsetzen | 粘贴 | Pegar | Coller | Incolla | Вставить |
 | `cmd.enclosing_folder` | Enclosing Folder | Übergeordneter Ordner | 上层文件夹 | Carpeta contenedora | Dossier parent | Cartella superiore | Папка уровнем выше |
 | `cmd.back` | Back | Zurück | 返回 | Atrás | Précédent | Indietro | Назад |
 | `cmd.forward` | Forward | Vorwärts | 前进 | Adelante | Suivant | Avanti | Вперед |
@@ -189,6 +192,9 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `pane.size.unreadable.one` | {count} folder couldn't be read | {count} Ordner konnte nicht gelesen werden | {count} 个文件夹无法读取 | No se ha podido leer {count} carpeta | Impossible de lire {count} dossier | Impossibile leggere {count} cartella | Не удалось прочитать {count} папку |
 | `pane.size.unreadable.other` | {count} folders couldn't be read | {count} Ordner konnten nicht gelesen werden | {count} 个文件夹无法读取 | No se han podido leer {count} carpetas | Impossible de lire {count} dossiers | Impossibile leggere {count} cartelle | Не удалось прочитать {count} папки |
 | `pane.menu.browse_archive` | Browse Archive | Archiv durchsuchen | 浏览归档 | Explorar archivo comprimido | Parcourir l’archive | Sfoglia archivio | Просмотреть архив |
+| `pane.menu.open_with_other` | Other… | Andere … | 其他… | Otra… | Autre… | Altro… | Другая… |
+| `pane.open_with.choose` | Choose an App | App auswählen | 选择 App | Elegir una app | Choisir une app | Scegli un’app | Выберите программу |
+| `pane.open_with.filter` | Apps | Programme | App | Aplicaciones | Applications | App | Программы |
 | `pane.menu.extract_to_other_ellipsis` | Extract to Other Pane… | In anderen Bereich entpacken … | 解压缩到另一个面板… | Extraer al otro panel… | Extraire dans l’autre sous-fenêtre… | Estrai nell’altro pannello… | Извлечь в другую панель… |
 | `pane.menu.extract_to_other` | Extract to Other Pane | In anderen Bereich entpacken | 解压缩到另一个面板 | Extraer al otro panel | Extraire dans l’autre sous-fenêtre | Estrai nell’altro pannello | Извлечь в другую панель |
 | `pane.items.one` | {count} item | {count} Objekt | {count} 项 | {count} ítem | {count} élément | {count} elemento | {count} объект |
@@ -1282,6 +1288,52 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `section.workspace` | Workspace | Workspace | 工作区 | Espacio de trabajo | Espace de travail | Workspace | Рабочее пространство |
 | `ws.packages.one` | {count} package | {count} Paket | {count} 个包 | {count} paquete | {count} paquet | {count} pacchetto | {count} пакет |
 | `ws.packages.other` | {count} packages | {count} Pakete | {count} 个包 | {count} paquetes | {count} paquets | {count} pacchetti | {count} пакета |
+| `section.artisan` | App Commands | Befehle der App | 应用命令 | Comandos de la app | Commandes de l’app | Comandi dell’app | Команды приложения |
+| `section.routes` | Routes · {file} | Routen · {file} | 路由 · {file} | Rutas · {file} | Routes ({file}) | Rotte · {file} | Маршруты · {file} |
+| `routes.count.one` | {count} route | {count} Route | {count} 个路由 | {count} ruta | {count} route définie | {count} rotta | {count} маршрут |
+| `routes.count.other` | {count} routes | {count} Routen | {count} 个路由 | {count} rutas | {count} routes définies | {count} rotte | {count} маршрута |
+| `route.health` | Health check | Statusprüfung | 健康检查 | Comprobación de estado | Contrôle d’état | Controllo di stato | Проверка состояния |
+| `settings.artisan` | The app's own commands | Eigene Befehle der App | 应用自己的命令 | Comandos propios de la app | Commandes propres à l’app | Comandi propri dell’app | Собственные команды приложения |
+| `settings.routes` | Routes (web, api …) | Routen (web, api …) | 路由（web、api 等） | Rutas (web, api…) | Routes (web, api…) | Rotte (web, api…) | Маршруты (web, api…) |
+| `settings.composer` | Composer scripts | Composer-Skripte | Composer 脚本 | Scripts de Composer | Scripts Composer | Script Composer | Скрипты Composer |
+| `settings.node` | npm/pnpm/yarn/bun scripts | npm-/pnpm-/yarn-/bun-Skripte | npm/pnpm/yarn/bun 脚本 | Scripts de npm/pnpm/yarn/bun | Scripts npm/pnpm/yarn/bun | Script npm/pnpm/yarn/bun | Скрипты npm/pnpm/yarn/bun |
+| `settings.compose` | Docker Compose | Docker Compose | Docker Compose | Docker Compose | Docker Compose | Docker Compose | Docker Compose |
+| `settings.cargo` | Cargo | Cargo | Cargo | Cargo | Cargo | Cargo | Cargo |
+| `settings.python` | Python | Python | Python | Python | Python | Python | Python |
+| `settings.make` | Make targets | Make-Ziele | Make 目标 | Objetivos de Make | Cibles Make | Target Make | Цели Make |
+| `settings.just` | just recipes | just-Rezepte | just 配方 | Recetas de just | Recettes just | Ricette just | Рецепты just |
+| `settings.task` | Task tasks | Task-Aufgaben | Task 任务 | Tareas de Task | Tâches Task | Attività Task | Задачи Task |
+| `panel.url` | Address for Routes | Adresse für Routen | 路由地址 | Dirección de las rutas | Adresse des routes | Indirizzo delle rotte | Адрес маршрутов |
+| `btn.set_url` | Set Address… | Adresse festlegen … | 设置地址… | Definir dirección… | Définir l’adresse… | Imposta indirizzo… | Задать адрес… |
+| `btn.change_url` | Change Address… | Adresse ändern … | 更改地址… | Cambiar dirección… | Modifier l’adresse… | Cambia indirizzo… | Изменить адрес… |
+| `url.invalid` | Starts with http:// or https:// | Beginnt mit http:// oder https:// | 以 http:// 或 https:// 开头 | Empieza por http:// o https:// | Commence par http:// ou https:// | Inizia con http:// o https:// | Начинается с http:// или https:// |
+| `btn.save` | Save | Speichern | 保存 | Guardar | Enregistrer | Salva | Сохранить |
+| `btn.remove` | Remove | Entfernen | 移除 | Eliminar | Supprimer | Rimuovi | Удалить |
+| `settings.urls` | Route addresses | Adressen für Routen | 路由地址 | Direcciones de las rutas | Adresses des routes | Indirizzi delle rotte | Адреса маршрутов |
+| `section.containers` | Containers | Container | 容器 | Contenedores | Conteneurs | Container | Контейнеры |
+| `btn.start_containers` | Start Containers | Container starten | 启动容器 | Iniciar contenedores | Démarrer les conteneurs | Avvia i container | Запустить контейнеры |
+| `runin.auto` | Automatically ({target}) | Automatisch ({target}) | 自动（{target}） | Automáticamente ({target}) | Automatiquement ({target}) | Automaticamente ({target}) | Автоматически ({target}) |
+| `runin.local` | on this Mac | auf diesem Mac | 在这台 Mac 上 | en este Mac | sur ce Mac | su questo Mac | на этом Mac |
+| `runin.service` | in container {service} ({dir}) | im Container {service} ({dir}) | 在容器 {service}（{dir}）中 | en el contenedor {service} ({dir}) | dans le conteneur {service} ({dir}) | nel container {service} ({dir}) | в контейнере {service} ({dir}) |
+| `target.compose` | container {service} | Container {service} | 容器 {service} | el contenedor {service} | le conteneur {service} | il container {service} | контейнере {service} |
+| `target.compose_node` | containers {service} and {node} | Containern {service} und {node} | 容器 {service} 和 {node} | los contenedores {service} y {node} | les conteneurs {service} et {node} | i container {service} e {node} | контейнерах {service} и {node} |
+| `settings.group.laravel` | Laravel | Laravel | Laravel | Laravel | Laravel | Laravel | Laravel |
+| `settings.group.composer` | Composer | Composer | Composer | Composer | Composer | Composer | Composer |
+| `settings.group.javascript` | JavaScript | JavaScript | JavaScript | JavaScript | JavaScript | JavaScript | JavaScript |
+| `settings.group.python` | Python | Python | Python | Python | Python | Python | Python |
+| `settings.group.rust` | Rust | Rust | Rust | Rust | Rust | Rust | Rust |
+| `settings.group.tasks` | Make, just and Task | Make, just und Task | Make、just 和 Task | Make, just y Task | Make, just et Task | Make, just e Task | Make, just и Task |
+| `settings.group.docker` | Docker | Docker | Docker | Docker | Docker | Docker | Docker |
+| `settings.containers` | Run commands in the project's container | Befehle im Container des Projekts ausführen | 在项目的容器中运行命令 | Ejecutar los comandos en el contenedor del proyecto | Exécuter les commandes dans le conteneur du projet | Esegui i comandi nel container del progetto | Выполнять команды в контейнере проекта |
+| `settings.group.java` | Java | Java | Java | Java | Java | Java | Java |
+| `settings.maven` | Maven | Maven | Maven | Maven | Maven | Maven | Maven |
+| `settings.gradle` | Gradle | Gradle | Gradle | Gradle | Gradle | Gradle | Gradle |
+| `settings.react_native` | React Native and Expo | React Native und Expo | React Native 和 Expo | React Native y Expo | React Native et Expo | React Native ed Expo | React Native и Expo |
+| `btn.dev_server` | Open Dev Server | Dev-Server öffnen | 打开开发服务器 | Abrir servidor de desarrollo | Ouvrir le serveur de dev | Apri server di sviluppo | Открыть dev-сервер |
+| `panel.runin` | Assign Containers | Container zuweisen | 分配容器 | Asignar contenedores | Attribuer les conteneurs | Assegna i container | Назначить контейнеры |
+| `btn.assign_main` | Assign Main Container… | Hauptcontainer zuweisen … | 分配主容器… | Asignar contenedor principal… | Attribuer le conteneur principal… | Assegna container principale… | Назначить основной контейнер… |
+| `runin.main` | Main container | Hauptcontainer | 主容器 | Contenedor principal | Conteneur principal | Container principale | Основной контейнер |
+| `runin.node` | Node container | Node-Container | Node 容器 | Contenedor de Node | Conteneur Node | Container Node | Контейнер Node |
 | `section.recent` | Recent | Zuletzt ausgeführt | 最近运行 | Recientes | Récents | Eseguiti di recente | Недавние |
 | `section.inside` | Inside {name} | Innerhalb von {name} | 位于 {name} 内 | Dentro de {name} | Dans {name} | All’interno di {name} | Внутри {name} |
 | `ago.now` | just now | gerade eben | 刚刚 | ahora mismo | à l’instant | adesso | только что |

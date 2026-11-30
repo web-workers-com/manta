@@ -170,6 +170,18 @@ Ein Hinweis am Mauszeiger zeigt, was vorausgewählt ist („3 Objekte hierher ko
 
 Möchtest du nicht jedes Mal gefragt werden, stell in den [Einstellungen](16-einstellungen.md#kopieren-bewegen) unter **Beim Ablegen von Dateien** „Immer kopieren“ oder „Immer bewegen“ ein. Dann startet der Vorgang ohne Dialog; **⌘** bewegt und **⌥** kopiert trotzdem für diesen einen Vorgang. Ablegen auf **Papierkorb** und **Favoriten** ist davon nicht betroffen.
 
+### Innerhalb eines Bereichs {#drag-ordner}
+
+Zieh Objekte auf einen Ordner im selben Bereich – eine Zeile, eine Kachel, eine Spalte oder einen Ordner in der Pfadleiste (z. B. eine Ebene höher). Der Ordner wird beim Darüberziehen hervorgehoben. Wie im Finder werden die Objekte **sofort bewegt**, ohne Dialog; mit **⌥** werden sie kopiert. Das Bewegen lässt sich nicht widerrufen – zieh die Objekte notfalls zurück. Einen Ordner kannst du nicht in sich selbst ziehen. Auch zwischen Bereichen landen Objekte im Ordner unter dem Mauszeiger, sonst im angezeigten Ordner des Bereichs.
+
+### Kopieren, Ausschneiden und Einsetzen {#zwischenablage}
+
+- **⌘C** kopiert die Auswahl in die Zwischenablage, **⌘X** schneidet sie aus.
+- **⌘V** setzt sie im Ordner des aktiven Bereichs ein: nach ⌘C als Kopie, nach ⌘X bewegt. **⌥⌘V** bewegt auch nach ⌘C (wie im Finder).
+- Im selben Ordner legt ⌘V eine Kopie daneben an („Name 2“).
+- Lokale Dateien landen in der macOS-Zwischenablage: Was du in Manta kopierst, kannst du im Finder einsetzen, und umgekehrt. Dateien auf Servern kopierst du so ebenfalls, nur nicht in andere Apps.
+- Die Befehle stehen auch im Kontextmenü und im Menü **Bearbeiten**. In Textfeldern und im Terminal kopieren ⌘C und ⌘V weiter Text.
+
 ### Aus Manta in andere Apps {#drag-raus}
 
 Du kannst Dateien aus Manta in andere Apps ziehen, z. B. auf den Schreibtisch, in ein Finder-Fenster, in Mail oder in einen Browser-Upload.

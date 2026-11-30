@@ -322,6 +322,82 @@ impl MantaApp {
         }
     }
 
+    // ------------------------------------------------------------ Open With
+
+    /// The selected files that are on this Mac (folders left out).
+    fn selected_local_files(&self, side: Side) -> Vec<PathBuf> {
+        let tab = self.pane(side).tab();
+        let fs = &tab.loc.fs;
+        tab.selected_entries()
+            .into_iter()
+            .filter(|e| !e.is_dir())
+            .filter_map(|e| fs.local_path(&e.path))
+            .collect()
+    }
+
+    /// Context menu → Open With ▸ an app.
+    pub(super) fn open_selected_in(&mut self, side: Side, app: PathBuf) {
+        let files = self.selected_local_files(side);
+        self.open_files_in(app, files);
+    }
+
+    fn open_files_in(&mut self, app: PathBuf, files: Vec<PathBuf>) {
+        if files.is_empty() {
+            return;
+        }
+        let mut args = vec!["-a".into(), app.into_os_string()];
+        args.extend(files.into_iter().map(PathBuf::into_os_string));
+        self.launch(args);
+    }
+
+    /// Context menu → Open With ▸ Other…: an app picker in /Applications
+    /// (a sheet, not blocking the UI), then open the files with that app.
+    pub(super) fn pick_open_with_app(&mut self, ctx: &egui::Context, side: Side) {
+        let files = self.selected_local_files(side);
+        if files.is_empty() || self.open_with_pick.is_some() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.open_with_files = files;
+        self.open_with_pick = Some(rx);
+        #[cfg(test)]
+        {
+            let _ = ctx;
+            self.open_with_answer = Some(tx);
+        }
+        #[cfg(not(test))]
+        {
+            let ctx = ctx.clone();
+            std::thread::spawn(move || {
+                let dialog = rfd::AsyncFileDialog::new()
+                    .set_title(t!("pane.open_with.choose"))
+                    .set_directory("/Applications")
+                    .add_filter(t!("pane.open_with.filter"), &["app"]);
+                let picked = crate::settings::block_on(dialog.pick_file());
+                let _ = tx.send(picked.map(|h| h.path().to_path_buf()));
+                ctx.request_repaint();
+            });
+        }
+    }
+
+    /// Once per frame: the app picker's answer.
+    pub(super) fn open_with_frame(&mut self, ctx: &egui::Context) {
+        crate::info::set_system(ctx, self.info.sys());
+        let Some(rx) = &self.open_with_pick else {
+            return;
+        };
+        let picked = match rx.try_recv() {
+            Ok(p) => p,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => None,
+        };
+        self.open_with_pick = None;
+        let files = std::mem::take(&mut self.open_with_files);
+        if let Some(app) = picked {
+            self.open_files_in(app, files);
+        }
+    }
+
     /// Rename an item from its Info window (like Rename… in the pane).
     pub(in crate::app) fn rename_from_info(&mut self, fs: SharedVfs, from: VfsPath, name: String) {
         let Some(dir) = from.parent() else {
@@ -358,5 +434,139 @@ impl MantaApp {
                 undo,
             },
         );
+    }
+}
+
+// ---------------------------------------------------------------- ⌘C / ⌘X / ⌘V
+
+/// Items copied (⌘C) or cut (⌘X) in Manta.
+#[derive(Clone)]
+pub(crate) struct FileClip {
+    pub from: Side,
+    pub fs: SharedVfs,
+    pub paths: Vec<VfsPath>,
+    /// ⌘X: ⌘V moves them.
+    pub cut: bool,
+    /// The pasteboard's change count after the copy: if it changed, another
+    /// app copied something since and ⌘V pastes that instead.
+    pub change: isize,
+}
+
+impl MantaApp {
+    /// ⌘C / ⌘X: remember the selection; local files also go on the macOS
+    /// pasteboard (Finder can paste them).
+    pub(super) fn copy_items(&mut self, side: Side, cut: bool) {
+        let tab = self.pane(side).tab();
+        let entries = tab.selected_entries();
+        if entries.is_empty() {
+            self.set_info(t!("status.select_copy_move"));
+            return;
+        }
+        let fs = tab.loc.fs.clone();
+        let paths: Vec<VfsPath> = entries.iter().map(|e| e.path.clone()).collect();
+        let local: Vec<PathBuf> = if tab.loc.archive.is_none() {
+            paths.iter().filter_map(|p| fs.local_path(p)).collect()
+        } else {
+            Vec::new()
+        };
+        let change = if !local.is_empty() && local.len() == paths.len() {
+            crate::file_clipboard::write_files(&local)
+        } else {
+            crate::file_clipboard::change_count()
+        };
+        let what = t!("pane.items", count = paths.len());
+        self.set_info(if cut {
+            t!("status.cut", what = what)
+        } else {
+            t!("status.copied", what = what)
+        });
+        self.clip = Some(FileClip {
+            from: side,
+            fs,
+            paths,
+            cut,
+            change,
+        });
+    }
+
+    /// ⌘V (`mv`: ⌥⌘V): paste into the pane's folder what Manta copied, or
+    /// the files another app (Finder) put on the pasteboard since.
+    pub(super) fn paste_items(&mut self, side: Side, mv: bool) {
+        // The same guards as a drop: nothing into a read-only place.
+        if self.refuse_read_only(side, super::ReadOnlyOp::Paste) {
+            return;
+        }
+        let clip = self
+            .clip
+            .clone()
+            .filter(|c| c.change == crate::file_clipboard::change_count());
+        let Some(clip) = clip else {
+            let files = crate::file_clipboard::read_files();
+            if files.is_empty() {
+                self.set_info(t!("status.nothing_to_paste"));
+                return;
+            }
+            let dir = self.pane(side).tab().loc.path.clone();
+            if mv {
+                let paths: Vec<VfsPath> = files
+                    .iter()
+                    .map(|p| VfsPath::new(&p.to_string_lossy()))
+                    .collect();
+                if self.refuse_app_folder_paths(&paths, true) {
+                    return;
+                }
+            }
+            self.drop_external(side, dir, files, mv, false, true);
+            return;
+        };
+        let from = if self.has_pane(clip.from) {
+            clip.from
+        } else {
+            side
+        };
+        let mv = mv || clip.cut;
+        // Moving out of iCloud's app folders is refused, as for F6 / drops.
+        if mv
+            && clip.fs.protocol() == manta_core::Protocol::Local
+            && self.refuse_app_folder_paths(&clip.paths, true)
+        {
+            return;
+        }
+        if mv {
+            // Moved once; a second ⌘V has nothing left to move.
+            self.clip = None;
+        }
+        self.activate(side);
+        let dst = self.pane(side).tab().loc.clone();
+        let here = crate::util::same_fs(&clip.fs, &dst.fs)
+            && clip
+                .paths
+                .iter()
+                .all(|p| p.parent().unwrap_or_else(VfsPath::root) == dst.path);
+        if here && !mv {
+            // ⌘C ⌘V in the same folder: a copy next to it ("name 2"), as
+            // Finder makes one.
+            let folders = self.folder_paths(&clip.fs, &clip.paths);
+            let form = crate::dialogs::TransferForm {
+                extract: false,
+                archive: None,
+                src_side: side,
+                dst_side: side,
+                targets: Vec::new(),
+                folders,
+                mv: false,
+                src_fs: clip.fs,
+                sources: clip.paths,
+                dst_label: self.place_label(&dst),
+                dst_fs: dst.fs,
+                dst_dir: dst.path,
+                conflict: manta_ops::ConflictPolicy::Rename,
+                choose: false,
+                direct: true,
+            };
+            self.ask_or_submit(form);
+            return;
+        }
+        self.confirm_transfer_into(from, clip.fs, clip.paths, side, mv, false, None, true);
     }
 }

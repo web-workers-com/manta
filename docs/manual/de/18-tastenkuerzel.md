@@ -77,6 +77,8 @@ Die Kürzel wirken auf den aktiven Bereich. Siehe [Ansichten](03-ansichten.md).
 |---|---|
 | Leertaste oder ⌘Y | Schnellansicht / Vorschau (Leertaste oder esc schließt) |
 | ⌘I | Informationen |
+| ⌘C · ⌘X · ⌘V | Kopieren · Ausschneiden · Einsetzen (siehe [Zwischenablage](05-dateien.md#zwischenablage)) |
+| ⌥⌘V | Einsetzen und dabei bewegen |
 | F5 | In anderen Bereich kopieren … |
 | F6 | In anderen Bereich bewegen … |
 | F2 | Umbenennen … (bei mehreren Objekten: stapelweise) |

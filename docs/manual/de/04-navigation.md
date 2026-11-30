@@ -7,6 +7,7 @@ Dieses Kapitel zeigt, wie du dich in Ordnern bewegst: mit der Pfadleiste, mit **
 - **Doppelklick** oder **↩** öffnet einen Ordner im Bereich oder eine Datei mit ihrer Standard-App.
 - **⌘↓** tut dasselbe wie ↩.
 - **⌥↩** (**Mit Standard-App öffnen**) öffnet immer mit der Standard-App, auch Archive, die Manta sonst als Ordner öffnen würde (siehe [Archive](10-archive.md)).
+- **Öffnen mit** im Kontextmenü (Rechtsklick auf eine Datei) listet die Apps, die sie öffnen können, die Standard-App zuerst; mit **Andere …** wählst du eine beliebige App. Sind mehrere Dateien ausgewählt, öffnen sich alle in der gewählten App.
 - **⌘↑** oder **⌫** (Rückschritttaste) geht zum **übergeordneten Ordner**.
 
 Dateien auf einem Server lädt Manta zum Öffnen in einen temporären Ordner und öffnet dann diese Kopie („‚Name‘ wird zum Öffnen geladen …“).
@@ -55,6 +56,7 @@ Jeder Tab hat seinen eigenen Verlauf.
 - **⌘[** oder **⌘←**: **Zurück**
 - **⌘]** oder **⌘→**: **Vorwärts**
 - Die **Daumentasten der Maus** (Taste 4 und 5): **Zurück** und **Vorwärts** im Bereich unter dem Zeiger. Vertauschen oder abschalten unter [Einstellungen → Dateien](16-einstellungen.md#dateien).
+- **Wischen mit zwei Fingern** auf dem Trackpad (mit einem Finger auf der Magic Mouse): nach rechts **Zurück**, nach links **Vorwärts** im Bereich unter dem Zeiger, wie in Safari. Ein Pfeil am Rand zeigt, wohin es geht; der Schritt erfolgt beim Loslassen. Folgt der Systemeinstellung **Trackpad → Weitere Gesten → Zwischen Seiten streichen**. In der Spaltenansicht und im Filmstreifen der Galerie, die selbst seitlich scrollen, erst wenn der Inhalt am Rand ist.
 
 Der Verlauf reicht auch in Archive hinein und wieder heraus.
 

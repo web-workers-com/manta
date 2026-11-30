@@ -87,6 +87,7 @@ impl MantaApp {
         paths: Vec<PathBuf>,
         mv: bool,
         from_self: bool,
+        direct: bool,
     ) {
         if !self.has_pane(to) {
             return;
@@ -149,6 +150,7 @@ impl MantaApp {
             dst_dir: dir,
             conflict: self.prefs.conflict.policy(),
             choose: true,
+            direct,
         };
         self.ask_or_submit(form);
     }

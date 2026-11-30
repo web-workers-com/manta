@@ -170,6 +170,18 @@ Un contrassegno accanto al puntatore mostra cosa è preselezionato (“Copia qui
 
 Se non vuoi che ti venga chiesto ogni volta, scegli “Copia sempre” o “Sposta sempre” in **Quando rilasci dei file** nelle [Impostazioni](16-einstellungen.md#kopieren-bewegen). L’operazione parte allora senza finestra; per quel singolo rilascio **⌘** sposta comunque e **⌥** copia comunque. Il rilascio sul **Cestino** e sui **Preferiti** non è interessato da questa impostazione.
 
+### All’interno di un riquadro {#drag-ordner}
+
+Trascina gli elementi su una cartella dello stesso riquadro: una riga, una miniatura, una colonna o una cartella della barra del percorso (ad esempio un livello sopra). La cartella viene evidenziata mentre ci passi sopra. Come nel Finder, gli elementi **vengono spostati subito**, senza finestra di dialogo; con **⌥** vengono copiati. Lo spostamento non si può annullare: se serve, trascinali indietro. Una cartella non può essere trascinata in sé stessa. Anche tra riquadri gli elementi finiscono nella cartella sotto il puntatore, altrimenti nella cartella del riquadro.
+
+### Copia, taglia e incolla {#zwischenablage}
+
+- **⌘C** copia la selezione negli appunti, **⌘X** la taglia.
+- **⌘V** la incolla nella cartella del riquadro attivo: come copia dopo ⌘C, spostata dopo ⌘X. **⌥⌘V** sposta anche dopo ⌘C (come nel Finder).
+- Nella stessa cartella, ⌘V crea una copia accanto («nome 2»).
+- I file locali vanno negli appunti di macOS: ciò che copi in Manta si può incollare nel Finder e viceversa. Anche i file sui server si copiano così, ma non in altre app.
+- I comandi sono anche nel menu contestuale e nel menu **Modifica**. Nei campi di testo e nel terminale, ⌘C e ⌘V continuano a copiare testo.
+
 ### Da Manta ad altre app {#drag-raus}
 
 Puoi trascinare file da Manta in altre app: sulla Scrivania, in una finestra del Finder, in Mail o nel caricamento di un browser.

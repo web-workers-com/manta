@@ -7,6 +7,7 @@ Este capítulo explica cómo moverte por las carpetas: con la barra de ruta, con
 - **Doble clic** o **↩** abre una carpeta en el panel, o un archivo con su app predeterminada.
 - **⌘↓** hace lo mismo que ↩.
 - **⌥↩** (**Abrir con la app predeterminada**) abre siempre con la app predeterminada, también los archivos comprimidos, que Manta abre si no como carpetas (consulta [Archivos comprimidos](10-archive.md)).
+- **Abrir con** en el menú contextual (clic secundario en un archivo) muestra las apps que pueden abrirlo, primero la predeterminada; con **Otra…** eliges cualquier app. Con varios archivos seleccionados, todos se abren en la app elegida.
 - **⌘↑** o **⌫** (tecla de borrar) va a la **carpeta contenedora**.
 
 Para abrir un archivo de un servidor, Manta lo descarga en una carpeta temporal y abre esa copia (*Descargando “nombre” para abrirlo…*).
@@ -55,6 +56,7 @@ Cada pestaña tiene su propio historial.
 - **⌘[** o **⌘←**: **Atrás**
 - **⌘]** o **⌘→**: **Adelante**
 - Los **botones del pulgar del ratón** (botones 4 y 5): **Atrás** y **Adelante** en el panel bajo el puntero. Se pueden intercambiar o desactivar en [Ajustes → Archivos](16-einstellungen.md#dateien).
+- **Deslizar con dos dedos** en el trackpad (con un dedo en el Magic Mouse): a la derecha **Atrás**, a la izquierda **Adelante** en el panel bajo el puntero, como en Safari. Una flecha en el borde muestra adónde va; el paso se da al levantar los dedos. Sigue el ajuste del sistema **Trackpad → Más gestos → Deslizar entre páginas**. En la vista de columnas y en la tira de la galería, que se desplazan de lado por sí mismas, solo cuando el contenido está en su borde.
 
 El historial entra en los archivos comprimidos y vuelve a salir de ellos.
 

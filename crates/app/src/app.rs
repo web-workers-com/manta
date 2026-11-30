@@ -179,6 +179,9 @@ pub enum Action {
         fs: SharedVfs,
         paths: Vec<VfsPath>,
         mv: bool,
+        /// Dropped onto this folder of pane `to` (a row, tile, column or
+        /// path-bar folder); `None`: into the pane's folder.
+        into: Option<VfsPath>,
     },
     /// Files dropped onto a pane by another app (or Manta's own native drag
     /// coming back): copy (`mv`: move) them into `dir` of pane `to`.
@@ -276,6 +279,17 @@ pub enum Action {
     BrowseArchive(Side),
     /// Open the selection with the default app (⌥↩), archives included.
     OpenWithApp(Side),
+    /// Context menu → Open With ▸ an app: the selected files on this Mac.
+    OpenWith(Side, PathBuf),
+    /// Context menu → Open With ▸ Other…: choose the app first.
+    OpenWithOther(Side),
+    /// ⌘C: the selection to the clipboard (local files on the macOS
+    /// pasteboard too, for Finder).
+    CopyItems(Side),
+    /// ⌘X: like ⌘C, and ⌘V then moves them.
+    CutItems(Side),
+    /// ⌘V into the pane's folder (`true`: ⌥⌘V, move even after ⌘C).
+    PasteItems(Side, bool),
     ExtractHere(Side),
     ExtractToOther(Side),
     /// Show the "Compress…" sheet for the selection.
@@ -346,6 +360,8 @@ pub struct MantaApp {
     panes_width: f32,
     /// Where each pane was drawn in the last frame.
     pub(crate) pane_rects: Vec<(Side, egui::Rect)>,
+    /// A trackpad swipe in progress (back / forward).
+    swipe: crate::swipe::Swipe<Side>,
     /// Where the toolbar's command buttons were drawn in the last frame.
     pub(crate) toolbar_rects: Vec<(Cmd, egui::Rect)>,
     /// Where the panes and their tabs are saved (`None` in tests).
@@ -473,6 +489,14 @@ pub struct MantaApp {
     pub(crate) spotlight: Arc<dyn crate::search::Spotlight>,
     /// The Get Info windows.
     pub(crate) info: crate::info::InfoWindows,
+    /// Open With ▸ Other…: the app picker that is up, and the files it is for.
+    pub(crate) open_with_pick: Option<std::sync::mpsc::Receiver<Option<PathBuf>>>,
+    pub(crate) open_with_files: Vec<PathBuf>,
+    /// What ⌘C / ⌘X put on the clipboard (see `file_clipboard`).
+    pub(crate) clip: Option<finder_ops::FileClip>,
+    /// Tests: answers the app picker instead of a person.
+    #[cfg(test)]
+    pub(crate) open_with_answer: Option<std::sync::mpsc::Sender<Option<PathBuf>>>,
     /// Web links opened (tests: instead of a browser).
     #[cfg(test)]
     pub(crate) opened_links: Vec<String>,
@@ -895,6 +919,7 @@ impl MantaApp {
             mru,
             panes_width: 0.0,
             pane_rects: Vec::new(),
+            swipe: Default::default(),
             toolbar_rects: Vec::new(),
             session_path,
             saved_session: session,
@@ -1004,6 +1029,11 @@ impl MantaApp {
             tags_known_version: 0,
             spotlight: init.spotlight.unwrap_or_else(default_spotlight),
             info: init.info.unwrap_or_else(default_info),
+            open_with_pick: None,
+            open_with_files: Vec::new(),
+            clip: None,
+            #[cfg(test)]
+            open_with_answer: None,
             #[cfg(test)]
             opened_links: Vec::new(),
             menu_checked: None,
@@ -2588,6 +2618,11 @@ impl MantaApp {
                 }
             }
             Action::OpenWithApp(side) => self.open_selected_with(side, false),
+            Action::OpenWith(side, app) => self.open_selected_in(side, app),
+            Action::OpenWithOther(side) => self.pick_open_with_app(ctx, side),
+            Action::CopyItems(side) => self.copy_items(side, false),
+            Action::CutItems(side) => self.copy_items(side, true),
+            Action::PasteItems(side, mv) => self.paste_items(side, mv),
             Action::ExtractHere(side) => self.extract_here(side),
             Action::ExtractToOther(side) => self.extract_to_other(side),
             Action::Compress(side) => self.show_compress(side),
@@ -2722,9 +2757,12 @@ impl MantaApp {
                 fs,
                 paths,
                 mv,
+                into,
             } => {
                 self.activate(to);
-                self.confirm_transfer(from, fs, paths, to, mv, true);
+                // Onto a folder of the items' own pane: right away (Finder).
+                let direct = from == to && into.is_some();
+                self.confirm_transfer_into(from, fs, paths, to, mv, true, into, direct);
             }
             Action::DropExternal {
                 to,
@@ -2732,7 +2770,7 @@ impl MantaApp {
                 paths,
                 mv,
                 from_self,
-            } => self.drop_external(to, dir, paths, mv, from_self),
+            } => self.drop_external(to, dir, paths, mv, from_self, false),
             Action::Rename(side) if self.refuse_read_only(side, ReadOnlyOp::Rename) => {}
             Action::NewFolder(side) if self.refuse_read_only(side, ReadOnlyOp::NewFolder) => {}
             Action::NewFile(side) if self.refuse_read_only(side, ReadOnlyOp::NewFile) => {}
@@ -3481,6 +3519,9 @@ impl MantaApp {
             Cmd::Open => Action::OpenSelected(side),
             Cmd::QuickLook => Action::Preview(side),
             Cmd::GetInfo => Action::GetInfo(side),
+            Cmd::CopyItems => Action::CopyItems(side),
+            Cmd::CutItems => Action::CutItems(side),
+            Cmd::PasteItems => Action::PasteItems(side, false),
             Cmd::EnclosingFolder => Action::Up(side),
             Cmd::Back => Action::Back(side),
             Cmd::Forward => Action::Forward(side),
@@ -3583,7 +3624,11 @@ impl MantaApp {
         let has_sel = tab.cursor.is_some() || !tab.selected.is_empty();
         let ro = tab.loc.read_only();
         match cmd {
-            Cmd::Open | Cmd::CopyToOther | Cmd::OpenWithApp | Cmd::GetInfo => has_sel,
+            Cmd::Open | Cmd::CopyToOther | Cmd::OpenWithApp | Cmd::GetInfo | Cmd::CopyItems => {
+                has_sel
+            }
+            Cmd::CutItems => has_sel && !ro,
+            Cmd::PasteItems => !ro,
             Cmd::MoveToOther | Cmd::MoveToTrash | Cmd::DeletePermanently => has_sel && !ro,
             Cmd::EmptyTrash => self.trash.dir.is_some() && self.trash.status.full() != Some(false),
             Cmd::Undo => self.history.can_undo(),
@@ -4363,7 +4408,27 @@ impl MantaApp {
         sources: &[VfsPath],
         to: Side,
     ) -> Option<String> {
-        let dst = &self.pane(to).tab().loc;
+        self.transfer_problem_in(src_fs, sources, to, None)
+    }
+
+    /// [`Self::transfer_problem`] for the folder `into` of pane `to`
+    /// (`None`: the pane's folder).
+    fn transfer_problem_in(
+        &self,
+        src_fs: &SharedVfs,
+        sources: &[VfsPath],
+        to: Side,
+        into: Option<&VfsPath>,
+    ) -> Option<String> {
+        let loc = &self.pane(to).tab().loc;
+        let moved;
+        let dst = match into {
+            Some(dir) => {
+                moved = loc.with_path(dir.clone());
+                &moved
+            }
+            None => loc,
+        };
         if dst.read_only() {
             let name = dst
                 .archive
@@ -4466,8 +4531,25 @@ impl MantaApp {
         src_fs: SharedVfs,
         sources: Vec<VfsPath>,
         to: Side,
+        mv: bool,
+        drop: bool,
+    ) {
+        self.confirm_transfer_into(from, src_fs, sources, to, mv, drop, None, false);
+    }
+
+    /// [`Self::confirm_transfer`] into the folder `into` of pane `to`
+    /// (`None`: the pane's folder). A folder target offers no other panes.
+    #[allow(clippy::too_many_arguments)]
+    fn confirm_transfer_into(
+        &mut self,
+        from: Side,
+        src_fs: SharedVfs,
+        sources: Vec<VfsPath>,
+        to: Side,
         mut mv: bool,
         drop: bool,
+        into: Option<VfsPath>,
+        direct: bool,
     ) {
         if sources.is_empty() {
             self.set_info(t!("status.select_copy_move"));
@@ -4475,7 +4557,7 @@ impl MantaApp {
         }
         // With three or more panes the dialog offers the other targets, so
         // a default target that can't take the items isn't the end.
-        let targets = if self.panes.len() > 2 {
+        let targets = if self.panes.len() > 2 && into.is_none() {
             self.transfer_targets(from, &src_fs, &sources)
         } else {
             Vec::new()
@@ -4498,12 +4580,16 @@ impl MantaApp {
             .filter(|l| same_fs(&l.fs, &src_fs))
             .and_then(|l| l.archive.clone());
         if !alternative {
-            if let Some(problem) = self.transfer_problem(&src_fs, &sources, to) {
+            if let Some(problem) = self.transfer_problem_in(&src_fs, &sources, to, into.as_ref()) {
                 self.set_info(problem);
                 return;
             }
         }
         let dst = self.pane(to).tab();
+        let dst_loc = match &into {
+            Some(dir) => dst.loc.with_path(dir.clone()),
+            None => dst.loc.clone(),
+        };
         let folders = self.folder_paths(&src_fs, &sources);
         let form = TransferForm {
             extract,
@@ -4515,11 +4601,12 @@ impl MantaApp {
             mv,
             src_fs,
             sources,
-            dst_fs: dst.loc.fs.clone(),
-            dst_dir: dst.loc.path.clone(),
-            dst_label: self.place_label(&dst.loc),
+            dst_fs: dst_loc.fs.clone(),
+            dst_dir: dst_loc.path.clone(),
+            dst_label: self.place_label(&dst_loc),
             conflict: self.prefs.conflict.policy(),
             choose: drop,
+            direct,
         };
         self.ask_or_submit(form);
     }
@@ -4527,7 +4614,7 @@ impl MantaApp {
     /// Show the copy / move dialog, or, for a drop with "Always copy" /
     /// "Always move" in Settings, start right away.
     pub(super) fn ask_or_submit(&mut self, form: TransferForm) {
-        if form.choose && self.prefs.drop_action != crate::prefs::DropAction::Ask {
+        if form.direct || (form.choose && self.prefs.drop_action != crate::prefs::DropAction::Ask) {
             self.submit_transfer(form);
         } else {
             self.dialog = Some(Dialog::Transfer(form));
@@ -6164,6 +6251,47 @@ impl MantaApp {
         });
     }
 
+    /// A two-finger swipe on the trackpad goes back (fingers right) or
+    /// forward (left) in the pane under the pointer, like in Safari; it
+    /// follows "Swipe between pages" in System Settings.
+    fn handle_swipe(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        let events = ctx.input(|i| i.events.clone());
+        let blocked = self.sheet_open()
+            || self.modal_window().is_some()
+            || crate::aux_window::embedded_key(ctx).is_some();
+        let pos = ctx.input(|i| i.pointer.hover_pos());
+        let rects = &self.pane_rects;
+        let panes = &self.panes;
+        let step = self.swipe.feed(&events, || {
+            if blocked || !crate::swipe::system_enabled() {
+                return None;
+            }
+            let pos = pos?;
+            let (side, _) = rects.iter().find(|(_, r)| r.contains(pos))?;
+            let hscroll = panes
+                .iter()
+                .find(|p| p.id == *side)
+                .and_then(|p| p.tab().view_state.hscroll);
+            Some(crate::swipe::Start::at(*side, pos, hscroll.as_ref()))
+        });
+        if let Some((side, step, progress)) = self.swipe.hint() {
+            if let Some((_, rect)) = self.pane_rects.iter().find(|(s, _)| *s == side) {
+                crate::swipe::paint_hint(ctx, *rect, step, progress);
+            }
+        }
+        let Some((side, step)) = step else {
+            return;
+        };
+        if blocked || !self.has_pane(side) {
+            return;
+        }
+        self.activate(side);
+        actions.push(match step {
+            crate::prefs::NavStep::Back => Action::Back(side),
+            crate::prefs::NavStep::Forward => Action::Forward(side),
+        });
+    }
+
     fn handle_keys(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         let step = std::mem::take(&mut self.pending_tab_switch);
         if step != 0 && !self.modal_open() {
@@ -6242,6 +6370,36 @@ impl MantaApp {
         }
         if text_focus {
             return;
+        }
+        // ⌘C / ⌘X / ⌘V on files (egui turns them into clipboard events);
+        // ⌥⌘V moves. A plugin panel (the terminal) keeps them.
+        if !panel_focus {
+            let (copy, cut, paste) = ctx.input_mut(|i| {
+                let (mut c, mut x, mut v) = (false, false, false);
+                i.events.retain(|e| {
+                    let hit = match e {
+                        egui::Event::Copy => &mut c,
+                        egui::Event::Cut => &mut x,
+                        egui::Event::Paste(_) | egui::Event::PasteImage(_) => &mut v,
+                        _ => return true,
+                    };
+                    *hit = true;
+                    false
+                });
+                (c, x, v)
+            });
+            if copy {
+                actions.push(Action::CopyItems(side));
+            }
+            if cut {
+                actions.push(Action::CutItems(side));
+            }
+            if paste {
+                actions.push(Action::PasteItems(side, false));
+            }
+            if key(Modifiers::COMMAND | Modifiers::ALT, Key::V) {
+                actions.push(Action::PasteItems(side, true));
+            }
         }
 
         // Most specific modifier combinations first (see `consume_key` docs).
@@ -7498,6 +7656,7 @@ impl MantaApp {
         self.cloud_frame(&ctx);
         self.search_frame(&ctx);
         self.tags_frame(&ctx);
+        self.open_with_frame(&ctx);
         self.poll_connection_notices();
         self.jobs = self.transfers.snapshot();
         #[cfg(test)]
@@ -7587,6 +7746,7 @@ impl MantaApp {
         crate::aux_window::track_embedded_focus(&ctx, &self.open_aux_windows());
         self.handle_keys(&ctx, &mut actions);
         self.handle_mouse_nav(&ctx, &mut actions);
+        self.handle_swipe(&ctx, &mut actions);
         let p = pal(ui);
 
         egui::Panel::top("toolbar")
