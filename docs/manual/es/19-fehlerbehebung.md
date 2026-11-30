@@ -149,7 +149,7 @@ Más indicaciones sobre FTP:
 | “No hay ninguna clave utilizable en ssh-agent” | `ssh-add ~/.ssh/id_ed25519` |
 | “El reloj de tu Mac no está en hora” | **Ajustes del Sistema** → **General** → **Fecha y hora** → ajustar automáticamente. |
 | “El bucket está en otra región” | Ajusta la región del diálogo a la indicada. |
-| “Se ha perdido la conexión con el servidor” | Comprueba la red y después haz clic en **Reintentar**. Manta vuelve a iniciar sesión en el servidor por sí solo. |
+| “Se ha perdido la conexión con el servidor” | Comprueba la red y después haz clic en **Reintentar**. Manta vuelve a iniciar sesión en el servidor por sí solo. Tras el reposo o un cambio de red, Manta lo hace por sí solo en tu siguiente acción (SFTP, FTP, WebDAV, contenedores) y vuelve a montar los recursos SMB; este mensaje solo aparece mientras el servidor sigue sin estar accesible. |
 
 ## Una transferencia no avanza {#uebertragungen}
 

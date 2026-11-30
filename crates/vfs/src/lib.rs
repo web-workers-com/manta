@@ -40,6 +40,8 @@ pub mod space;
 pub mod volumes;
 pub mod webdav;
 
+pub mod healing;
+
 pub use archive::{ArchiveFormat, ArchiveFs};
 pub use cloud_local::{discover_cloud_locations, CloudLocation, CloudProvider, SyncState};
 pub use container::{ContainerFs, DockerFs, K8sFs};
@@ -60,13 +62,18 @@ pub(crate) const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::fro
 pub fn connect(cfg: &ConnectionConfig) -> VfsResult<SharedVfs> {
     Ok(match cfg.protocol {
         Protocol::Local => Arc::new(LocalFs::new()),
-        Protocol::Sftp => Arc::new(SftpFs::connect(cfg)?),
-        Protocol::Ftp => ftp::connect_plain(cfg)?,
-        Protocol::Ftps => ftp::connect_secure(cfg)?,
+        // Sessions that die while Manta sits idle log in again on the next
+        // action (`healing`). SMB remounts itself, S3 and Drive keep no
+        // session.
+        Protocol::Sftp => healing::heal(Arc::new(SftpFs::connect(cfg)?)),
+        Protocol::Ftp => healing::heal(ftp::connect_plain(cfg)?),
+        Protocol::Ftps => healing::heal(ftp::connect_secure(cfg)?),
         Protocol::S3 => Arc::new(S3Fs::connect(cfg)?),
-        Protocol::Docker | Protocol::Kubernetes => Arc::new(ContainerFs::connect(cfg)?),
+        Protocol::Docker | Protocol::Kubernetes => {
+            healing::heal(Arc::new(ContainerFs::connect(cfg)?))
+        }
         Protocol::GoogleDrive => Arc::new(gdrive::connect(cfg)?),
-        Protocol::WebDav | Protocol::WebDavs => Arc::new(WebDavFs::connect(cfg)?),
+        Protocol::WebDav | Protocol::WebDavs => healing::heal(Arc::new(WebDavFs::connect(cfg)?)),
         Protocol::Smb => Arc::new(SmbFs::connect(cfg)?),
     })
 }

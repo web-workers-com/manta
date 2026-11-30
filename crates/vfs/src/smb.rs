@@ -466,6 +466,49 @@ impl SmbFs {
         e.path = self.rel(&e.path);
         e
     }
+
+    /// The share is still mounted where this connection expects it. macOS
+    /// drops SMB mounts on its own (sleep, network change, VPN gone);
+    /// paths below the old mount point then simply don't exist.
+    fn still_mounted(&self) -> bool {
+        let m = &self.mount;
+        let point = self.mount_point();
+        m.mounter
+            .find_mount(&m.req.server, &m.req.share)
+            .is_some_and(|p| p == point && p.is_dir())
+    }
+
+    /// Run `op` on the mounted share; when it fails because the share is
+    /// no longer mounted, mount it again and run `op` once more. Errors
+    /// come back with share paths (not /Volumes/...).
+    /// A change on the share: check first that the share is still
+    /// mounted (mounted again if not). Once macOS has unmounted it, an
+    /// empty folder may be left at the mount point on the Mac's own disk:
+    /// writes must never land there.
+    fn on_share_write<T>(&self, op: impl Fn(&Self) -> VfsResult<T>) -> VfsResult<T> {
+        if !self.still_mounted() {
+            log::info!(
+                "SMB: {} is no longer mounted; mounting again before writing",
+                self.mount.req.url()
+            );
+            self.reconnect()?;
+        }
+        op(self).map_err(|e| self.map_err(e))
+    }
+
+    fn on_share<T>(&self, op: impl Fn(&Self) -> VfsResult<T>) -> VfsResult<T> {
+        match op(self) {
+            Err(e) if !self.still_mounted() => {
+                log::info!(
+                    "SMB: {} is no longer mounted ({e}); mounting again",
+                    self.mount.req.url()
+                );
+                self.reconnect()?;
+                op(self).map_err(|e| self.map_err(e))
+            }
+            r => r.map_err(|e| self.map_err(e)),
+        }
+    }
 }
 
 impl Vfs for SmbFs {
@@ -482,16 +525,15 @@ impl Vfs for SmbFs {
     }
 
     fn list(&self, dir: &VfsPath) -> VfsResult<Vec<Entry>> {
-        Ok(LocalFs
-            .list(&self.os(dir))
-            .map_err(|e| self.map_err(e))?
+        Ok(self
+            .on_share(|s| LocalFs.list(&s.os(dir)))?
             .into_iter()
             .map(|e| self.entry(e))
             .collect())
     }
 
     fn stat(&self, path: &VfsPath) -> VfsResult<Entry> {
-        let mut e = LocalFs.stat(&self.os(path)).map_err(|e| self.map_err(e))?;
+        let mut e = self.on_share(|s| LocalFs.stat(&s.os(path)))?;
         if path.is_root() {
             e.name = self.mount.req.share.clone();
         }
@@ -499,15 +541,11 @@ impl Vfs for SmbFs {
     }
 
     fn create_dir(&self, path: &VfsPath) -> VfsResult<()> {
-        LocalFs
-            .create_dir(&self.os(path))
-            .map_err(|e| self.map_err(e))
+        self.on_share_write(|s| LocalFs.create_dir(&s.os(path)))
     }
 
     fn remove_file(&self, path: &VfsPath) -> VfsResult<()> {
-        LocalFs
-            .remove_file(&self.os(path))
-            .map_err(|e| self.map_err(e))
+        self.on_share_write(|s| LocalFs.remove_file(&s.os(path)))
     }
 
     fn remove_dir(&self, path: &VfsPath) -> VfsResult<()> {
@@ -516,39 +554,27 @@ impl Vfs for SmbFs {
                 "/: the share itself can't be removed".into(),
             ));
         }
-        LocalFs
-            .remove_dir(&self.os(path))
-            .map_err(|e| self.map_err(e))
+        self.on_share_write(|s| LocalFs.remove_dir(&s.os(path)))
     }
 
     fn rename(&self, from: &VfsPath, to: &VfsPath) -> VfsResult<()> {
-        LocalFs
-            .rename(&self.os(from), &self.os(to))
-            .map_err(|e| self.map_err(e))
+        self.on_share_write(|s| LocalFs.rename(&s.os(from), &s.os(to)))
     }
 
     fn open_read(&self, path: &VfsPath) -> VfsResult<Box<dyn Read + Send>> {
-        LocalFs
-            .open_read(&self.os(path))
-            .map_err(|e| self.map_err(e))
+        self.on_share(|s| LocalFs.open_read(&s.os(path)))
     }
 
     fn open_write(&self, path: &VfsPath) -> VfsResult<Box<dyn Write + Send>> {
-        LocalFs
-            .open_write(&self.os(path))
-            .map_err(|e| self.map_err(e))
+        self.on_share_write(|s| LocalFs.open_write(&s.os(path)))
     }
 
     fn set_permissions(&self, path: &VfsPath, mode: u32) -> VfsResult<()> {
-        LocalFs
-            .set_permissions(&self.os(path), mode)
-            .map_err(|e| self.map_err(e))
+        self.on_share_write(|s| LocalFs.set_permissions(&s.os(path), mode))
     }
 
     fn set_modified(&self, path: &VfsPath, mtime: DateTime<Utc>) -> VfsResult<()> {
-        LocalFs
-            .set_modified(&self.os(path), mtime)
-            .map_err(|e| self.map_err(e))
+        self.on_share_write(|s| LocalFs.set_modified(&s.os(path), mtime))
     }
 
     fn local_path(&self, path: &VfsPath) -> Option<PathBuf> {
@@ -567,15 +593,11 @@ impl Vfs for SmbFs {
     }
 
     fn open_read_at(&self, path: &VfsPath, offset: u64) -> VfsResult<Box<dyn Read + Send>> {
-        LocalFs
-            .open_read_at(&self.os(path), offset)
-            .map_err(|e| self.map_err(e))
+        self.on_share(|s| LocalFs.open_read_at(&s.os(path), offset))
     }
 
     fn open_append(&self, path: &VfsPath) -> VfsResult<Box<dyn Write + Send>> {
-        LocalFs
-            .open_append(&self.os(path))
-            .map_err(|e| self.map_err(e))
+        self.on_share_write(|s| LocalFs.open_append(&s.os(path)))
     }
 
     fn supports_resume(&self) -> ResumeCaps {
@@ -636,6 +658,8 @@ mod tests {
         pub unmounted: Mutex<Vec<PathBuf>>,
         pub refuse: Option<i32>,
         pub existing: Mutex<HashMap<String, PathBuf>>,
+        /// The server can't be reached (mounting fails like NetFS does).
+        pub offline: Mutex<bool>,
     }
 
     impl Mounter for FakeMounter {
@@ -649,6 +673,9 @@ mod tests {
         fn mount(&self, req: &MountRequest) -> VfsResult<PathBuf> {
             if let Some(code) = self.refuse {
                 return Err(mount_error(code, req));
+            }
+            if *self.offline.lock().unwrap() {
+                return Err(mount_error(65, req));
             }
             let p = self
                 .dirs
@@ -792,6 +819,114 @@ mod tests {
         assert_eq!(m.mounted.lock().unwrap().len(), 1);
         drop(fs);
         wait_for(|| m.unmounted.lock().unwrap().len() == 1);
+    }
+
+    /// macOS dropped the mount while Manta was idle (sleep, VPN gone): the
+    /// next listing mounts the share again, wherever it lands now.
+    #[test]
+    fn a_dropped_mount_is_mounted_again() {
+        let td = tempfile::tempdir().unwrap();
+        let (old, new) = (td.path().join("old"), td.path().join("new"));
+        for d in [&old, &new] {
+            std::fs::create_dir_all(d.join("Users")).unwrap();
+        }
+        std::fs::write(new.join("Users/plan.txt"), "x").unwrap();
+        let m = Arc::new(FakeMounter::default());
+        m.dirs
+            .lock()
+            .unwrap()
+            .insert("abteilungen$".into(), old.clone());
+        let fs = SmbFs::connect_with(&cfg("abteilungen$", ""), m.clone()).unwrap();
+        assert_eq!(fs.mount_point(), old);
+
+        // Dropped by macOS: no longer in the mount table, folder gone.
+        m.existing.lock().unwrap().clear();
+        std::fs::remove_dir_all(&old).unwrap();
+        m.dirs
+            .lock()
+            .unwrap()
+            .insert("abteilungen$".into(), new.clone());
+
+        let names: Vec<String> = fs
+            .list(&VfsPath::new("/Users"))
+            .unwrap()
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(names, ["plan.txt"]);
+        assert_eq!(fs.mount_point(), new);
+        assert_eq!(m.mounted.lock().unwrap().len(), 2);
+        // Other operations heal too: dropped again, then a stat.
+        let again = td.path().join("again");
+        m.existing.lock().unwrap().clear();
+        std::fs::rename(&new, &again).unwrap();
+        m.dirs
+            .lock()
+            .unwrap()
+            .insert("abteilungen$".into(), again.clone());
+        assert!(fs.stat(&VfsPath::new("/Users/plan.txt")).is_ok());
+        assert_eq!(fs.mount_point(), again);
+        assert_eq!(m.mounted.lock().unwrap().len(), 3);
+    }
+
+    /// Unmounted, but an empty folder is left at the mount point on the
+    /// Mac's disk: a write goes to the share mounted again, never there.
+    #[test]
+    fn writes_never_land_in_a_leftover_mount_folder() {
+        let td = tempfile::tempdir().unwrap();
+        let (old, new) = (td.path().join("old"), td.path().join("new"));
+        for d in [&old, &new] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let m = Arc::new(FakeMounter::default());
+        m.dirs
+            .lock()
+            .unwrap()
+            .insert("abteilungen$".into(), old.clone());
+        let fs = SmbFs::connect_with(&cfg("abteilungen$", ""), m.clone()).unwrap();
+        // Dropped; `old` stays as an empty local folder.
+        m.existing.lock().unwrap().clear();
+        m.dirs
+            .lock()
+            .unwrap()
+            .insert("abteilungen$".into(), new.clone());
+        fs.create_dir(&VfsPath::new("/report")).unwrap();
+        assert!(new.join("report").is_dir(), "on the share");
+        assert!(!old.join("report").exists(), "not in the leftover folder");
+    }
+
+    /// A folder that really is missing on a mounted share stays "not
+    /// found" (no mounting again), with the share path in the message.
+    #[test]
+    fn missing_folders_on_a_live_mount_stay_missing() {
+        let td = tempfile::tempdir().unwrap();
+        let m = Arc::new(FakeMounter::default());
+        m.dirs
+            .lock()
+            .unwrap()
+            .insert("pub".into(), td.path().to_path_buf());
+        let fs = SmbFs::connect_with(&cfg("pub", ""), m.clone()).unwrap();
+        let err = fs.list(&VfsPath::new("/gibts-nicht")).unwrap_err();
+        assert!(matches!(err, VfsError::NotFound(_)), "{err:?}");
+        assert!(!err.to_string().contains(&*td.path().to_string_lossy()));
+        assert_eq!(m.mounted.lock().unwrap().len(), 1);
+    }
+
+    /// The server is gone too: the error says so (not "doesn't exist").
+    #[test]
+    fn a_dropped_mount_with_the_server_gone_is_a_connection_error() {
+        let td = tempfile::tempdir().unwrap();
+        let point = td.path().join("pub");
+        std::fs::create_dir(&point).unwrap();
+        let m = Arc::new(FakeMounter::default());
+        m.dirs.lock().unwrap().insert("pub".into(), point.clone());
+        let fs = SmbFs::connect_with(&cfg("pub", ""), m.clone()).unwrap();
+        m.existing.lock().unwrap().clear();
+        std::fs::remove_dir(&point).unwrap();
+        m.dirs.lock().unwrap().clear();
+        *m.offline.lock().unwrap() = true;
+        let err = fs.list(&VfsPath::root()).unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
     }
 
     #[test]

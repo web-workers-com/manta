@@ -357,6 +357,48 @@ fn sftp_resume_against_a_local_sshd() {
     assert!(std::fs::read(down.join("remote.bin")).unwrap() == data);
 }
 
+/// A connection from `manta_vfs::connect` logs in again by itself: the
+/// server goes away while the session sits idle and comes back; the next
+/// actions (a listing, a rename, a read) just work, nobody calls reconnect.
+#[test]
+fn sftp_session_logs_in_again_by_itself() {
+    let Some(setup) = Setup::new() else {
+        eprintln!("skipping: no sshd / ssh-keygen");
+        return;
+    };
+    let Some(server) = setup.start() else {
+        eprintln!("skipping: the test sshd did not start");
+        return;
+    };
+    if setup.connect_trusting().is_none() {
+        return;
+    }
+    let fs = manta_vfs::connect(&setup.config()).expect("connect");
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().canonicalize().unwrap();
+    std::fs::write(root.join("a.txt"), b"hello").unwrap();
+    assert_eq!(fs.list(&vp(&root)).unwrap().len(), 1);
+
+    // All sessions die; while nobody listens the error is a network error.
+    drop(server);
+    std::thread::sleep(Duration::from_millis(200));
+    let err = fs.list(&vp(&root)).unwrap_err();
+    assert!(err.is_transient(), "{err:?}");
+
+    let Some(_server) = setup.start() else {
+        panic!("the test sshd did not restart");
+    };
+    assert_eq!(fs.list(&vp(&root)).unwrap().len(), 1);
+    fs.rename(&vp(&root.join("a.txt")), &vp(&root.join("b.txt")))
+        .unwrap();
+    let mut text = String::new();
+    fs.open_read(&vp(&root.join("b.txt")))
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
+    assert_eq!(text, "hello");
+}
+
 #[test]
 fn sftp_host_key_tofu_and_mismatch() {
     let Some(setup) = Setup::new() else {
@@ -413,7 +455,15 @@ fn sftp_host_key_tofu_and_mismatch() {
                 manta_vfs::known_hosts::trust_host_key(&info),
                 Err(VfsError::HostKeyMismatch(_))
             ));
-            assert_eq!(std::fs::read_to_string(file).unwrap(), text);
+            // Other tests of this binary add their own servers meanwhile:
+            // compare this server's lines only.
+            let mine = |t: &str| {
+                t.lines()
+                    .filter(|l| l.starts_with(&pattern))
+                    .map(str::to_string)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(mine(&std::fs::read_to_string(file).unwrap()), mine(&text));
         }
         Err(e) => panic!("expected a host key mismatch, got {e}"),
         Ok(_) => panic!("connected despite a changed host key"),
