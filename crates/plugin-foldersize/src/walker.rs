@@ -290,3 +290,103 @@ pub fn list_dir(dir: &Path) -> std::io::Result<Vec<Child>> {
 pub fn stamp_of(path: &Path) -> Option<StampKey> {
     fs::symlink_metadata(path).ok().map(|m| stamp(&m))
 }
+
+/// Network file system types (SMB, AFP, NFS, WebDAV, FTP).
+fn is_network_type(t: &str) -> bool {
+    matches!(
+        t,
+        "smbfs" | "afpfs" | "nfs" | "webdav" | "ftp" | "cifs" | "smb"
+    )
+}
+
+/// The file system type of the mount `path` is on (longest mount point
+/// that contains it), from the kernel's mount table: no call reaches the
+/// volume, so a share whose server is gone can't hang it.
+#[cfg(target_os = "macos")]
+fn mount_type(path: &Path) -> Option<String> {
+    use std::ffi::CStr;
+    // getfsstat into a buffer of our own (getmntinfo's buffer is shared by
+    // every thread of the process). MNT_NOWAIT: the kernel's cached table.
+    // SAFETY: with a null buffer it only returns the number of mounts.
+    let n = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
+    if n <= 0 {
+        return None;
+    }
+    // Room for mounts added meanwhile.
+    let cap = n as usize + 8;
+    // SAFETY: statfs is plain old data; all-zero is a valid value.
+    let mut buf: Vec<libc::statfs> = vec![unsafe { std::mem::zeroed() }; cap];
+    let bytes = (cap * std::mem::size_of::<libc::statfs>()) as libc::c_int;
+    // SAFETY: `buf` holds `cap` records, `bytes` is its size in bytes.
+    let got = unsafe { libc::getfsstat(buf.as_mut_ptr(), bytes, libc::MNT_NOWAIT) };
+    if got <= 0 {
+        return None;
+    }
+    buf.truncate(got as usize);
+    let text = |c: &[libc::c_char]| {
+        // SAFETY: the kernel fills these fields with NUL-terminated strings.
+        unsafe { CStr::from_ptr(c.as_ptr()) }
+            .to_string_lossy()
+            .into_owned()
+    };
+    buf.iter()
+        .map(|r| (PathBuf::from(text(&r.f_mntonname)), text(&r.f_fstypename)))
+        .filter(|(on, _)| path.starts_with(on))
+        .max_by_key(|(on, _)| on.components().count())
+        .map(|(_, t)| t)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn mount_type(_path: &Path) -> Option<String> {
+    None
+}
+
+/// `path` is on a network share. Measuring there walks the share over the
+/// network (slow for everyone using it), so it only happens on request.
+pub fn on_network_volume(path: &Path) -> bool {
+    mount_type(path).is_some_and(|t| is_network_type(&t))
+}
+
+#[cfg(test)]
+mod network_tests {
+    use super::*;
+
+    #[test]
+    fn local_folders_are_measured_automatically() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(!on_network_volume(tmp.path()));
+        assert!(!on_network_volume(Path::new("/")));
+        assert!(is_network_type("smbfs") && is_network_type("nfs") && is_network_type("webdav"));
+        assert!(!is_network_type("apfs") && !is_network_type("hfs") && !is_network_type("msdos"));
+    }
+
+    /// Every network share mounted right now counts as one (a no-op on
+    /// machines without shares).
+    #[test]
+    fn mounted_shares_are_network_volumes() {
+        for (on, t) in mounts() {
+            if is_network_type(&t) {
+                assert!(on_network_volume(&on.join("some/folder")), "{on:?}");
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn mounts() -> Vec<(PathBuf, String)> {
+        let out = std::process::Command::new("/sbin/mount").output().unwrap();
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter_map(|l| {
+                let (_, rest) = l.split_once(" on ")?;
+                let (on, rest) = rest.rsplit_once(" (")?;
+                let t = rest.split(',').next()?.to_string();
+                Some((PathBuf::from(on), t))
+            })
+            .collect()
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn mounts() -> Vec<(PathBuf, String)> {
+        Vec::new()
+    }
+}

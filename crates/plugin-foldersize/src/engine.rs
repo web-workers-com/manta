@@ -786,7 +786,9 @@ impl Core {
                 return;
             }
         };
-        let auto = self.auto || consumer == Consumer::Panel;
+        // Network shares are measured on request only (see
+        // `walker::on_network_volume`); the panel is a request.
+        let auto = (self.auto && !walker::on_network_volume(&dir)) || consumer == Consumer::Panel;
         let requested = self.targets[&consumer].requested.clone();
         let mut items = Vec::new();
         let mut shown = HashMap::new();
