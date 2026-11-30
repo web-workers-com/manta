@@ -927,8 +927,14 @@ def run_session(dir_, manifest, args, r):
                     before = len(st.received)
                     plugin.send({"type": "run_command", "id": cid, "pane": sel_state})
                     alive = pump(plugin, st, r, args.command_wait)
+                    # A busy machine (e.g. a full test run) can delay the
+                    # reply; wait for it, so `shutdown` isn't queued behind
+                    # unanswered commands and timed as a slow exit.
+                    end = time.monotonic() + args.reply_wait
+                    while alive and len(st.received) == before and time.monotonic() < end:
+                        alive = pump(plugin, st, r, 0.05)
                     if len(st.received) == before:
-                        r.info(color("2", f"  (no reply to {cid} within {args.command_wait} s)"))
+                        r.info(color("2", f"  (no reply to {cid} within {args.command_wait + args.reply_wait:g} s)"))
                     if not alive:
                         break
             elif step.get("panel_actions"):
@@ -986,6 +992,7 @@ def main():
     ap.add_argument("--locale", default="en", help="locale sent in init (default en)")
     ap.add_argument("--manifest-only", action="store_true", help="only check plugin.toml")
     ap.add_argument("--command-wait", type=float, default=0.6, help="seconds to wait after each run_command")
+    ap.add_argument("--reply-wait", type=float, default=5.0, help="extra seconds to wait for a first reply to a run_command that has none yet")
     ap.add_argument("--strict", action="store_true", help="treat warnings as errors")
     ap.add_argument("-v", "--verbose", action="store_true", help="show every line sent and received")
     ap.add_argument("--list-types", action="store_true", help="print the known message types as JSON")
