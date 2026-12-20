@@ -1,13 +1,16 @@
 //! iCloud Drive's top folder lists the apps' folders like Finder, and they
 //! can't be renamed or deleted. A fake home (`MANTA_CLOUD_HOME`): the only
 //! test in this binary, so setting the variable races with nothing.
+//! (Not on Windows: there iCloud is an ordinary folder, `iCloudDrive`.)
+
+#![cfg(not(windows))]
 
 use manta_core::{Vfs, VfsError, VfsPath};
 use manta_vfs::cloud_local::HOME_OVERRIDE_ENV;
 use manta_vfs::LocalFs;
 
 fn vp(p: &std::path::Path) -> VfsPath {
-    VfsPath::new(&p.to_string_lossy())
+    VfsPath::from_local(p)
 }
 
 #[test]

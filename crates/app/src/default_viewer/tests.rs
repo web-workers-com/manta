@@ -362,6 +362,8 @@ fn dirs_are(dirs: &'static [&'static str]) -> impl Fn(&Path) -> bool {
     move |p: &Path| dirs.iter().any(|d| Path::new(d) == p)
 }
 
+// The paths are written the Unix way.
+#[cfg(unix)]
 #[test]
 fn plan_folder_file_and_many() {
     let is_dir = dirs_are(&["/Users/anna/Downloads", "/Users/anna/Music"]);

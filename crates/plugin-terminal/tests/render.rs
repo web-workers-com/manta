@@ -38,7 +38,7 @@ fn out_dir() -> PathBuf {
 
 fn pane_state(dir: Option<&Path>) -> PaneState {
     let path = dir
-        .map(|d| VfsPath::new(&d.to_string_lossy()))
+        .map(VfsPath::from_local)
         .unwrap_or_else(|| VfsPath::new("/home/anna"));
     PaneState {
         remote: None,
@@ -114,7 +114,7 @@ fn harness_shell(
         .with_theme(theme)
         .allow_missing_glyphs()
         .with_context_setup(install_app_like_fonts)
-        .wgpu()
+        .renderer(gpu_renderer())
         .build_ui(move |ui| {
             let mut st = state.borrow_mut();
             let (plugin, pane, enabled) = &mut *st;
@@ -251,7 +251,7 @@ fn action(
     sources: Vec<PathBuf>,
     dest: Option<PathBuf>,
 ) -> FileAction {
-    let v = |p: &Path| VfsPath::new(&p.to_string_lossy());
+    let v = |p: &Path| VfsPath::from_local(p);
     let mut a = FileAction::new(
         id,
         PaneId::Left,
@@ -453,7 +453,7 @@ fn render_settings(theme: egui::Theme, tag: &str) {
         .with_pixels_per_point(2.0)
         .with_theme(theme)
         .with_context_setup(install_app_like_fonts)
-        .wgpu()
+        .renderer(gpu_renderer())
         .build_ui(move |ui| {
             let mut st = plugin.borrow_mut();
             let (p, enabled) = &mut *st;
@@ -619,7 +619,7 @@ fn gpu_ok() -> bool {
         let mut h = Harness::builder()
             .with_size(egui::vec2(10.0, 10.0))
             .with_context_setup(install_app_like_fonts)
-            .wgpu()
+            .renderer(gpu_renderer())
             .build_ui(|ui| {
                 ui.label("x");
             });
@@ -764,4 +764,13 @@ fn letter_spacing_keeps_glyphs_on_the_grid() {
     for (k, d) in devs.iter().enumerate() {
         assert!(d.abs() <= 1.0 / ppp + 0.01, "glyph {k}: off by {d}");
     }
+}
+
+/// A GPU renderer for a harness, in place of `.wgpu()`. Devices are created
+/// one at a time: creating several at the same moment crashes the test
+/// process on Windows now and then.
+fn gpu_renderer() -> egui_kittest::wgpu::WgpuTestRenderer {
+    static CREATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one_at_a_time = CREATE.lock().unwrap_or_else(|e| e.into_inner());
+    egui_kittest::wgpu::WgpuTestRenderer::new()
 }

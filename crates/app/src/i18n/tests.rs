@@ -9,6 +9,8 @@ use super::*;
 /// English strings that are the same in German (names, acronyms, words
 /// German borrowed).
 const SAME_IN_GERMAN: &[&str] = &[
+    "Standard",
+    "Apple",
     "OK",
     "SFTP",
     "FTP",
@@ -544,4 +546,46 @@ fn no_hard_coded_ui_strings() {
         hits.len(),
         hits.join("\n")
     );
+}
+
+/// The sentences that describe how macOS does something have their own
+/// wording in the Standard symbol style, in every language (the table in
+/// `manta_plugin::symbol_style` matches the catalog's text exactly, so a
+/// reworded catalog entry shows up here).
+#[test]
+fn standard_style_rewords_the_mac_sentences_in_every_language() {
+    use manta_plugin::symbol_style::{with_style, SymbolStyle};
+    for l in [
+        Locale::En,
+        Locale::De,
+        Locale::Zh,
+        Locale::Es,
+        Locale::Fr,
+        Locale::It,
+        Locale::Ru,
+    ] {
+        with_locale(l, || {
+            with_style(SymbolStyle::Apple, || {
+                assert!(tr("connect.smb.note").contains("/Volumes"), "{l:?}");
+            });
+            with_style(SymbolStyle::Standard, || {
+                let smb = tr("connect.smb.note");
+                assert!(
+                    smb.contains("GVfs") && !smb.contains("/Volumes"),
+                    "{l:?}: {smb}"
+                );
+                assert!(
+                    !smb.contains("macOS") && !smb.contains("Finder"),
+                    "{l:?}: {smb}"
+                );
+                let tabs = tr("settings.new_tabs.note");
+                assert!(
+                    !tabs.contains("Dock") && !tabs.contains("程序坞"),
+                    "{l:?}: {tabs}"
+                );
+                let docker = tr("connect.err.docker_down.hint");
+                assert!(!docker.contains("Desktop"), "{l:?}: {docker}");
+            });
+        });
+    }
 }

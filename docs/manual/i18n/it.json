@@ -385,6 +385,24 @@
         "segnalazioni",
         "contribuire"
       ]
+    },
+    "linux": {
+      "title": "Manta su Linux",
+      "keywords": [
+        "linux",
+        "appimage",
+        "mint",
+        "ubuntu",
+        "stile dei simboli",
+        "modalità apple",
+        "ctrl",
+        "nomi dei tasti",
+        "rimetti",
+        "secret service",
+        "gvfs",
+        "bubblewrap",
+        "fonte degli aggiornamenti"
+      ]
     }
   }
 }

@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=Manta
+GenericName=File Manager
+GenericName[de]=Dateimanager
+GenericName[es]=Gestor de archivos
+GenericName[fr]=Gestionnaire de fichiers
+GenericName[it]=Gestore di file
+GenericName[ru]=Файловый менеджер
+GenericName[zh_CN]=文件管理器
+Comment=Dual-pane file manager for local folders, servers and cloud storage
+Comment[de]=Dateimanager mit zwei Bereichen für lokale Ordner, Server und Cloud-Speicher
+Comment[es]=Gestor de archivos de dos paneles para carpetas locales, servidores y almacenamiento en la nube
+Comment[fr]=Gestionnaire de fichiers à deux volets pour dossiers locaux, serveurs et stockage cloud
+Comment[it]=Gestore di file a due pannelli per cartelle locali, server e archiviazione cloud
+Comment[ru]=Двухпанельный файловый менеджер для локальных папок, серверов и облачных хранилищ
+Comment[zh_CN]=双栏文件管理器，支持本地文件夹、服务器和云存储
+Exec=manta %U
+Icon=manta
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+StartupNotify=true
+StartupWMClass=manta
+Keywords=files;folders;sftp;ftp;s3;smb;webdav;
+Keywords[de]=Dateien;Ordner;sftp;ftp;s3;smb;webdav;

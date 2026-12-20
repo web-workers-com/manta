@@ -55,7 +55,7 @@ const CONSOLE_ROUTES: &str = "routes/console.php";
 
 /// PHP files below `dir` (a few levels, skipping huge trees), sorted.
 fn php_files(dir: &str, depth: usize, watch: &mut Vec<String>, out: &mut Vec<String>) {
-    let Ok(rd) = std::fs::read_dir(dir) else {
+    let Ok(rd) = std::fs::read_dir(super::local(dir)) else {
         return;
     };
     watch.push(dir.to_string());
@@ -151,7 +151,7 @@ fn route_sections(p: &mut Project, root: &str) -> Vec<Section> {
     let boot_path = pj(root, "bootstrap/app.php");
     p.watch.push(dir.clone());
     p.watch.push(boot_path.clone());
-    let mut files: Vec<String> = std::fs::read_dir(&dir)
+    let mut files: Vec<String> = std::fs::read_dir(super::local(&dir))
         .map(|rd| {
             rd.flatten()
                 .map(|e| e.file_name().to_string_lossy().into_owned())

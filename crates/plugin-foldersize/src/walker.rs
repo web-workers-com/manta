@@ -11,9 +11,9 @@
 //! counted too and shown in tooltips. Both differ for sparse files, APFS
 //! clones and compressed files.
 
+use manta_core::fsmeta;
 use std::collections::HashSet;
 use std::fs;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -161,7 +161,7 @@ pub fn measure(root: &Path, cancel: &AtomicBool, mut progress: impl FnMut(&Total
     if !meta.is_dir() {
         t.files = 1;
         t.logical = meta.len();
-        t.on_disk = meta.blocks() * 512;
+        t.on_disk = fsmeta::on_disk(&meta);
         let name = root
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -170,8 +170,8 @@ pub fn measure(root: &Path, cancel: &AtomicBool, mut progress: impl FnMut(&Total
         t.done = true;
         return t;
     }
-    let dev = meta.dev();
-    t.on_disk = meta.blocks() * 512;
+    let dev = fsmeta::device(&meta);
+    t.on_disk = fsmeta::on_disk(&meta);
     let mut seen: HashSet<(u64, u64)> = HashSet::new();
     // Files inside app bundles (Foo.app/…) count as Apps.
     let root_name = root
@@ -212,12 +212,12 @@ pub fn measure(root: &Path, cancel: &AtomicBool, mut progress: impl FnMut(&Total
             };
             // `DirEntry::metadata` does not follow symlinks.
             let Ok(md) = ent.metadata() else { continue };
-            if md.dev() != dev {
+            if fsmeta::device(&md) != dev {
                 continue; // another volume mounted here
             }
             if md.is_dir() {
                 t.dirs += 1;
-                t.on_disk += md.blocks() * 512;
+                t.on_disk += fsmeta::on_disk(&md);
                 let inner = bundle.or_else(|| {
                     (Category::of_name(&ent.file_name().to_string_lossy()) == Category::Apps)
                         .then_some(Category::Apps)
@@ -225,12 +225,14 @@ pub fn measure(root: &Path, cancel: &AtomicBool, mut progress: impl FnMut(&Total
                 stack.push((ent.path(), inner));
                 continue;
             }
-            if md.nlink() > 1 && !seen.insert((md.dev(), md.ino())) {
+            if fsmeta::link_count(&md) > 1
+                && !seen.insert((fsmeta::device(&md), fsmeta::inode(&md)))
+            {
                 continue; // another link to a file counted already
             }
             t.files += 1;
             t.logical += md.len();
-            t.on_disk += md.blocks() * 512;
+            t.on_disk += fsmeta::on_disk(&md);
             let cat =
                 bundle.unwrap_or_else(|| Category::of_name(&ent.file_name().to_string_lossy()));
             t.by_cat[cat.index()] += md.len();
@@ -244,10 +246,7 @@ pub fn measure(root: &Path, cancel: &AtomicBool, mut progress: impl FnMut(&Total
 pub type StampKey = (i128, i128);
 
 pub fn stamp(md: &fs::Metadata) -> StampKey {
-    (
-        md.mtime() as i128 * 1_000_000_000 + md.mtime_nsec() as i128,
-        md.ctime() as i128 * 1_000_000_000 + md.ctime_nsec() as i128,
-    )
+    (fsmeta::mtime_ns(md), fsmeta::ctime_ns(md))
 }
 
 /// One direct child of a listed folder.
@@ -278,7 +277,7 @@ pub fn list_dir(dir: &Path) -> std::io::Result<Vec<Child>> {
             path: ent.path(),
             is_dir,
             logical: if is_dir { 0 } else { md.len() },
-            on_disk: if is_dir { 0 } else { md.blocks() * 512 },
+            on_disk: if is_dir { 0 } else { fsmeta::on_disk(&md) },
             stamp: stamp(&md),
             name,
         });

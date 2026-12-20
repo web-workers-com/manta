@@ -244,6 +244,8 @@ fn stopped_container_is_detected() {
 
 /// The command string `ssh` hands to the remote login shell, run through a
 /// local `sh -c` (no sshd needed): quoting, login files and hooks work.
+// Stands in for the server with a local /bin/sh.
+#[cfg(unix)]
 #[test]
 fn ssh_command_string_through_a_login_shell() {
     let target = Target::Ssh {

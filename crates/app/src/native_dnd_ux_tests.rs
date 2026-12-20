@@ -10,7 +10,9 @@
 
 use super::*;
 use crate::app::Action;
-use crate::native_drag::{test_hooks, DragEvent, DropOp, PasteboardEntry};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use crate::native_drag::PasteboardEntry;
+use crate::native_drag::{test_hooks, DragEvent, DropOp};
 use crate::pane::DragPayload;
 use crate::views::ViewMode;
 use egui::Modifiers;
@@ -251,7 +253,7 @@ fn drop_onto_a_folder_goes_into_that_folder_in_every_view() {
         h.step();
         let ctx = h.ctx.clone();
         let targets = crate::pane::folder_targets(&ctx, Side::Left);
-        let photos = VfsPath::new(&fx.root.join("photos").to_string_lossy());
+        let photos = VfsPath::from_local(&fx.root.join("photos"));
         let Some((rect, _)) = targets.iter().find(|(_, p)| *p == photos).cloned() else {
             panic!("{mode:?}: photos not registered as a drop target: {targets:?}")
         };
@@ -298,7 +300,7 @@ fn read_only_panes_refuse_drops_from_other_apps() {
         "{titles:?}"
     );
     // A pane that is gone by the time the action runs: ignored.
-    let dir = VfsPath::new(&fx.root.to_string_lossy());
+    let dir = VfsPath::from_local(&fx.root);
     app(&mut h).handle_action(
         &ctx,
         Action::DropExternal {
@@ -324,7 +326,7 @@ fn internal_drops_copy_unless_command_is_held() {
         let mut h = behaviour(&fx);
         app(&mut h).activate(Side::Left);
         let fs = app(&mut h).pane(Side::Left).tab().loc.fs.clone();
-        let paths = vec![VfsPath::new(&fx.root.join("notes.txt").to_string_lossy())];
+        let paths = vec![VfsPath::from_local(&fx.root.join("notes.txt"))];
         let pos = empty_spot(&mut h, Side::Right);
         let ctx = h.ctx.clone();
         h.event(egui::Event::ModifiersChanged(mods));
@@ -360,6 +362,8 @@ fn internal_drops_copy_unless_command_is_held() {
 
 /// An internal drag that leaves the window becomes a native session with
 /// the dragged files; inside the window nothing happens.
+// Dragging out of the window exists on macOS and Linux so far.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn dragging_out_of_the_window_starts_a_native_session() {
     let fx = fixture();
@@ -367,7 +371,7 @@ fn dragging_out_of_the_window_starts_a_native_session() {
     test_hooks::take_begun();
     app(&mut h).activate(Side::Left);
     let fs = app(&mut h).pane(Side::Left).tab().loc.fs.clone();
-    let paths = vec![VfsPath::new(&fx.root.join("notes.txt").to_string_lossy())];
+    let paths = vec![VfsPath::from_local(&fx.root.join("notes.txt"))];
     let ctx = h.ctx.clone();
     let start = pane_rect(&mut h, Side::Left).center();
     h.hover_at(start);
@@ -399,7 +403,7 @@ fn dragging_out_of_the_window_starts_a_native_session() {
         .tab()
         .selected_entries()
         .into_iter()
-        .map(|e| PasteboardEntry::FileUrl(PathBuf::from(e.path.as_str())))
+        .map(|e| PasteboardEntry::FileUrl(e.path.to_local()))
         .collect();
     assert_eq!(selected.len(), 1);
     assert_eq!(test_hooks::take_begun(), vec![selected]);
@@ -511,7 +515,7 @@ fn render_external_drop(theme: Theme, tag: &str) {
     let r = pane_rect(&mut h, Side::Left);
     hover_files(&mut h, r.center(), &files);
     let ctx = h.ctx.clone();
-    let photos = VfsPath::new(&fx.root.join("photos").to_string_lossy());
+    let photos = VfsPath::from_local(&fx.root.join("photos"));
     if let Some((rect, _)) = crate::pane::folder_targets(&ctx, Side::Left)
         .into_iter()
         .find(|(_, p)| *p == photos)

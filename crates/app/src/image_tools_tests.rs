@@ -24,13 +24,7 @@ type H = Harness<'static, MantaApp>;
 fn wgpu_available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
     *AVAILABLE.get_or_init(|| {
-        let ok = std::panic::catch_unwind(|| {
-            egui_kittest::wgpu::create_render_state(
-                egui_kittest::wgpu::default_wgpu_setup(),
-                egui_wgpu::RendererOptions::PREDICTABLE,
-            )
-        })
-        .is_ok();
+        let ok = std::panic::catch_unwind(crate::test_gpu::render_state).is_ok();
         if !ok {
             eprintln!("image_tools_tests: no wgpu adapter available, skipping renders");
         }
@@ -166,7 +160,7 @@ fn harness(dir: &Path, config: &Path, theme: Theme, language: crate::i18n::Langu
             ));
             crate::theme::install(ctx);
         })
-        .wgpu()
+        .renderer(crate::test_gpu::renderer())
         .build_eframe(move |cc| MantaApp::with_init(&cc.egui_ctx, init));
     h.run_steps(4);
     h

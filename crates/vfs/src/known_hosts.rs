@@ -212,24 +212,28 @@ pub fn known_hosts_line(info: &HostKeyInfo) -> String {
 }
 
 fn append_entry(file: &Path, info: &HostKeyInfo) -> std::io::Result<()> {
+    // Only the user may read the folder and the file (Unix modes; on
+    // Windows the profile folder's own access rules apply).
+    #[cfg(unix)]
     use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
     if let Some(dir) = file.parent() {
         if !dir.exists() {
-            std::fs::DirBuilder::new()
-                .recursive(true)
-                .mode(0o700)
-                .create(dir)?;
+            let mut builder = std::fs::DirBuilder::new();
+            builder.recursive(true);
+            #[cfg(unix)]
+            builder.mode(0o700);
+            builder.create(dir)?;
         }
     }
     // Start on a new line if the file doesn't end with one.
     let needs_newline = std::fs::read(file)
         .map(|b| !b.is_empty() && !b.ends_with(b"\n"))
         .unwrap_or(false);
-    let mut f = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(file)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).append(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut f = options.open(file)?;
     let mut line = String::new();
     if needs_newline {
         line.push('\n');

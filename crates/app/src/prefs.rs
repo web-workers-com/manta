@@ -224,6 +224,10 @@ pub struct Prefs {
     /// Light, dark or follow the system.
     #[serde(default)]
     pub appearance: Appearance,
+    /// Key names and neutral terms, or the Mac's symbols and terms.
+    /// Default: the platform's own style.
+    #[serde(default)]
+    pub symbol_style: manta_plugin::symbol_style::SymbolStyle,
     /// Accent colour (selection, buttons, focus ring).
     #[serde(default)]
     pub accent: Accent,
@@ -376,6 +380,27 @@ mod tests {
         assert_eq!(p.space_action, SpaceAction::BuiltIn);
         let json = serde_json::to_string(&p).unwrap();
         assert!(json.contains("\"space_action\":\"built_in\""), "{json}");
+    }
+
+    #[test]
+    fn symbol_style_defaults_to_the_platform_and_is_kept() {
+        use manta_plugin::symbol_style::SymbolStyle;
+        assert_eq!(Prefs::default().symbol_style, SymbolStyle::default());
+        let p: Prefs = serde_json::from_str("{}").unwrap();
+        assert_eq!(p.symbol_style, SymbolStyle::default());
+        for (style, name) in [
+            (SymbolStyle::Apple, "apple"),
+            (SymbolStyle::Standard, "standard"),
+        ] {
+            let p: Prefs =
+                serde_json::from_str(&format!("{{\"symbol_style\":\"{name}\"}}")).unwrap();
+            assert_eq!(p.symbol_style, style);
+            let json = serde_json::to_string(&p).unwrap();
+            assert!(
+                json.contains(&format!("\"symbol_style\":\"{name}\"")),
+                "{json}"
+            );
+        }
     }
 
     #[test]

@@ -175,7 +175,7 @@ fn resume_release_download_read_only() {
 
     let td = tempfile::tempdir().unwrap();
     let root = td.path().canonicalize().unwrap();
-    let dst = VfsPath::new(root.to_str().unwrap()).join(NAME);
+    let dst = VfsPath::from_local(&root).join(NAME);
     let part = part_path(&dst);
 
     // 1. Download about 40 %, then "lose the connection".
@@ -199,7 +199,7 @@ fn resume_release_download_read_only() {
         src: Endpoint::remote(&cfg),
         dst: Some(Endpoint::Local),
         sources: vec![src.path.to_string()],
-        dst_dir: Some(VfsPath::new(root.to_str().unwrap()).to_string()),
+        dst_dir: Some(VfsPath::from_local(&root).to_string()),
         progress: Progress {
             partial: Some(Partial {
                 src: src.path.to_string(),

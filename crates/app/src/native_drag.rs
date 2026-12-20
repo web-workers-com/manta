@@ -40,9 +40,19 @@
 //! own drag coming back. File *promises* (Mail attachments, Photos) are not
 //! delivered by winit, which only accepts `NSFilenamesPboardType`.
 //!
+//! On Linux the drag out is an XDND drag (`x11`), on Windows an OLE drag
+//! (`win`); both for local files only.
+//!
 //! All AppKit work lives in `mac` and runs on the main thread, deferred out of
 //! winit's event handling with `performSelectorOnMainThread:` like
 //! `quicklook.rs` does. Unit tests never touch AppKit.
+
+// Linux port: parts of this module are only used by the macOS code paths.
+// Their Linux counterparts come with docs/linux-port.md, package 5.
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, unused_imports, unused_variables, unused_mut)
+)]
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -57,6 +67,12 @@ mod mac;
 #[cfg(target_os = "macos")]
 #[cfg_attr(test, allow(dead_code))]
 pub mod selftest;
+#[cfg(windows)]
+#[cfg_attr(test, allow(dead_code))]
+mod win;
+#[cfg(target_os = "linux")]
+#[cfg_attr(test, allow(dead_code))]
+mod x11;
 
 /// Downloads one remote item to the given local path (file or folder).
 /// Runs on a background thread; must block until done.
@@ -469,7 +485,31 @@ fn platform_begin(items: Vec<DragItem>) -> bool {
     true
 }
 
-#[cfg(all(not(target_os = "macos"), not(test)))]
+/// X11: the drag goes on as an XDND drag (`x11.rs`); `false` on Wayland
+/// and for items that aren't local.
+#[cfg(all(target_os = "linux", not(test)))]
+fn platform_begin(items: Vec<DragItem>) -> bool {
+    x11::begin(items)
+}
+
+/// Windows: the shell's data object for `paths` (also what "Open With"
+/// hands to a program).
+#[cfg(windows)]
+pub fn files_data_object(
+    paths: &[PathBuf],
+) -> Result<windows::Win32::System::Com::IDataObject, String> {
+    win::data_object(paths)
+}
+
+/// Windows: the drag goes on as an OLE drag (`win.rs`); `false` for items
+/// that aren't local.
+#[cfg(all(windows, not(test)))]
+fn platform_begin(items: Vec<DragItem>) -> bool {
+    win::begin(items)
+}
+
+/// No drag out of the window on this system.
+#[cfg(all(not(any(target_os = "macos", target_os = "linux", windows)), not(test)))]
 fn platform_begin(_items: Vec<DragItem>) -> bool {
     false
 }
@@ -927,7 +967,7 @@ mod tests {
         std::fs::create_dir(src.path().join("docs/sub")).unwrap();
         std::fs::write(src.path().join("docs/sub/b.txt"), b"B").unwrap();
         let local: SharedVfs = Arc::new(manta_vfs::local::LocalFs);
-        let docs = VfsPath::new(&src.path().join("docs").to_string_lossy());
+        let docs = VfsPath::from_local(&src.path().join("docs"));
         assert!(matches!(
             DragItem::from_vfs(&local, &docs, true, None),
             DragItem::Local(_)
@@ -949,7 +989,7 @@ mod tests {
         assert_eq!(std::fs::read(dest.join("sub/b.txt")).unwrap(), b"B");
 
         // A missing remote file: the error comes back.
-        let gone = VfsPath::new(&src.path().join("nope.txt").to_string_lossy());
+        let gone = VfsPath::from_local(&src.path().join("nope.txt"));
         let DragItem::Remote(item) = DragItem::from_vfs(&remote_fs, &gone, false, None) else {
             panic!()
         };

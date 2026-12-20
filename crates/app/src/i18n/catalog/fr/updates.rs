@@ -69,4 +69,12 @@ pub const ENTRIES: Translations = &[
     ("update.disabled.no_key", "Elle a été compilée sans la clé de signature des mises à jour et ne peut donc pas les vérifier. Téléchargez les nouvelles versions depuis le site web."),
     ("update.disabled.no_feed", "Elle a été compilée sans adresse de mise à jour. Téléchargez les nouvelles versions depuis le site web."),
     ("update.disabled.invalid", "Ses réglages de mise à jour ne sont pas valides\u{a0}: {error}"),
+    ("update.installing.plain", "Installation…"),
+    ("update.disabled.no_feed.linux", "Cette version n’a pas de flux de mises à jour. Téléchargez les nouvelles versions depuis le site web ou indiquez votre propre flux dans ~/.config/Manta/update-feed.json."),
+    ("update.blocker.appimage", "Manta ne s’exécute pas en tant qu’AppImage"),
+    ("update.blocker.appimage.fix", "Les mises à jour remplacent le fichier AppImage. Lancez Manta depuis son AppImage\u{a0}; une version de développement ou une copie décompressée ne peut pas se mettre à jour elle-même."),
+    ("update.blocker.folder", "Le dossier de l’AppImage n’est pas accessible en écriture"),
+    ("update.blocker.folder.fix", "Déplacez l’AppImage dans un dossier à vous, par exemple ~/Applications, et lancez-la depuis cet emplacement\u{a0}; elle pourra alors se mettre à jour elle-même."),
+    ("update.blocker.installer", "Manta n’a pas été installé avec son programme d’installation"),
+    ("update.blocker.installer.fix", "Les mises à jour lancent le programme d’installation de Manta. Installez Manta avec celui du site web ; une version de développement ou un dossier copié ne peut pas se mettre à jour."),
 ];

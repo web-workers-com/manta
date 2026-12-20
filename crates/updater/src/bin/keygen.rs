@@ -10,6 +10,7 @@
 //!                        (re)write the public key file; generates nothing
 
 use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -73,20 +74,25 @@ fn run(private: &PathBuf, public: &PathBuf, force: bool, show: bool) -> Result<(
         let key = keys::generate_private_key().map_err(|e| e.to_string())?;
         if let Some(dir) = private.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            // Only the user may read the key (Unix modes; on Windows the
+            // profile folder's own access rules apply).
+            #[cfg(unix)]
             let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
         }
         let tmp = private.with_extension("tmp");
         let _ = std::fs::remove_file(&tmp);
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        options.mode(0o600);
+        let mut f = options
             .open(&tmp)
             .map_err(|e| format!("{}: {e}", tmp.display()))?;
         f.write_all(keys::private_key_file_contents(&key).as_bytes())
             .map_err(|e| e.to_string())?;
         f.sync_all().map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, private).map_err(|e| format!("{}: {e}", private.display()))?;
+        #[cfg(unix)]
         std::fs::set_permissions(private, std::fs::Permissions::from_mode(0o600))
             .map_err(|e| e.to_string())?;
         key

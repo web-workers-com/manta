@@ -275,7 +275,7 @@ fn load_local(w: &mut Watch) -> Loaded {
 }
 
 pub fn vpath(p: &Path) -> VfsPath {
-    VfsPath::new(&p.to_string_lossy())
+    VfsPath::from_local(p)
 }
 
 /// Turn file bytes into what the preview shows.
@@ -360,7 +360,7 @@ pub fn find_readme(dir: &Path) -> Option<PathBuf> {
 
 /// Download an image with the system `curl` (time and size limited).
 fn fetch(url: &str) -> Result<Vec<u8>, String> {
-    let out = std::process::Command::new("curl")
+    let out = manta_core::process::NoWindow::no_window(&mut std::process::Command::new("curl"))
         .args([
             "-sSfL",
             "--proto",

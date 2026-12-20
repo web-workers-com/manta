@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate docs/third-party-licenses.md: the licence notices of everything
-linked into the `manta` binary (macOS, arm64 + x86_64).
+linked into the `manta` binary (macOS arm64 + x86_64, Linux x86_64,
+Windows x86_64).
 
     scripts/third-party-licenses.py            # (re)write the file
     scripts/third-party-licenses.py --check    # exit 1 if it is stale
@@ -25,7 +26,12 @@ from collections import OrderedDict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "third-party-licenses.md")
-TARGETS = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
+TARGETS = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+]
 NOTICE_RE = re.compile(r"^(licen[cs]e|copying|notice|copyright|unlicense)([-_.].*)?$", re.I)
 # Not linked into the binary but vendored in the repository.
 EXTRA = [

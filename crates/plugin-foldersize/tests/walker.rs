@@ -1,5 +1,8 @@
 //! The size walker on real temp trees.
 
+// File modes, symlinks and block counts here are Unix ones.
+#![cfg(unix)]
+
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;

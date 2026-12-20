@@ -8,7 +8,7 @@ use crate::prefs::NewTabFolder;
 use egui::{Key, Modifiers};
 
 fn local_path(fx: &Fixture, name: &str) -> VfsPath {
-    VfsPath::new(&fx.root.join(name).to_string_lossy())
+    VfsPath::from_local(&fx.root.join(name))
 }
 
 fn tabs(h: &mut H) -> (usize, VfsPath) {

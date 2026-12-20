@@ -292,8 +292,9 @@ pub fn output_path(
 pub fn output_preview(src: &Path, o: &Options, ext: Option<&str>) -> String {
     let p = output_path(src, o, ext, &HashSet::new());
     let folder = src.parent().unwrap_or(Path::new(""));
+    // Shown `/`-separated on every system, like every path in Manta.
     p.strip_prefix(folder)
-        .map(|r| r.to_string_lossy().into_owned())
+        .map(|r| r.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"))
         .unwrap_or_else(|_| p.to_string_lossy().into_owned())
 }
 
@@ -750,6 +751,8 @@ mod tests {
     use crate::headers::fixtures as B;
     use manta_plugin::i18n::{with_lang, Lang};
 
+    // Used by a test that runs a Unix shell.
+    #[cfg(unix)]
     const NASTY: [&str; 10] = [
         "plain.png",
         "with space.png",
@@ -1048,6 +1051,8 @@ mod tests {
         );
     }
 
+    // Runs Unix programs.
+    #[cfg(unix)]
     #[test]
     fn shell_line_quotes_every_name() {
         // The log line, run by a real shell, gives back the exact argv.

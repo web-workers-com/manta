@@ -20,6 +20,22 @@ pub struct PreparedApp {
     _dir: tempfile::TempDir,
 }
 
+impl PreparedApp {
+    /// A verified single file: the AppImage on Linux (the app is that one
+    /// file, see [`crate::linux`]), the installer on Windows (see
+    /// [`crate::windows`]). `app_path` is the file, the temp folder is empty.
+    #[cfg(any(target_os = "linux", windows))]
+    pub(crate) fn appimage(app_path: PathBuf, version: Version, app_id: &str) -> Result<Self> {
+        Ok(PreparedApp {
+            app_path,
+            version,
+            bundle_id: app_id.to_string(),
+            signing: Signing::Unsigned,
+            _dir: tempfile::tempdir().map_err(|e| UpdateError::io("temp folder", e))?,
+        })
+    }
+}
+
 /// What [`prepare_with`] checks the new app against.
 #[derive(Clone, Debug)]
 pub struct PrepareOptions {

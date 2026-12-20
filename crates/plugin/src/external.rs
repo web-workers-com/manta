@@ -426,7 +426,7 @@ fn child_path_var() -> std::ffi::OsString {
 }
 
 /// Start the plugin's process, in the sandbox when it is available.
-fn spawn(l: &Launch) -> std::io::Result<(Child, sandbox::Launch)> {
+fn spawn(l: &Launch) -> std::io::Result<(Child, sandbox::Launch, sandbox::Confinement)> {
     let path_var = child_path_var();
     // "./run.sh" or "bin/plugin": relative to the plugin folder; a bare
     // name is looked up on the child's PATH.
@@ -456,7 +456,9 @@ fn spawn(l: &Launch) -> std::io::Result<(Child, sandbox::Launch)> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    Ok((child, launch))
+    // Windows: the process waits until it is confined.
+    let confinement = launch.confine(&child);
+    Ok((child, launch, confinement))
 }
 
 /// Log how the process was started and keep the profile next to the log.
@@ -552,10 +554,11 @@ fn supervise(
             break;
         }
         with(&mut |s| s.status = PluginStatus::Starting);
-        let mut child = match spawn(&l) {
-            Ok((c, launch)) => {
+        // `_confinement` lives as long as this run of the process.
+        let (mut child, _confinement) = match spawn(&l) {
+            Ok((c, launch, confinement)) => {
                 with(&mut |s| note_sandbox(s, &l, &launch));
-                c
+                (c, confinement)
             }
             Err(e) => {
                 let msg = if e.kind() == std::io::ErrorKind::NotFound {

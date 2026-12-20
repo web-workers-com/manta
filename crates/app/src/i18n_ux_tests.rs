@@ -54,7 +54,7 @@ fn render_i18n_main_settings_dialogs() {
                 .into_iter()
                 .map(|e| e.path)
                 .collect();
-            let folders = vec![VfsPath::new(&fx.root.join("src").to_string_lossy())];
+            let folders = vec![VfsPath::from_local(&fx.root.join("src"))];
             a.dialog = Some(Dialog::Delete(DeleteForm {
                 side: Side::Left,
                 fs,
@@ -243,7 +243,7 @@ fn render_i18n_new_languages() {
             .into_iter()
             .map(|e| e.path)
             .collect();
-        let folders = vec![VfsPath::new(&fx.root.join("src").to_string_lossy())];
+        let folders = vec![VfsPath::from_local(&fx.root.join("src"))];
         a.dialog = Some(Dialog::Delete(DeleteForm {
             side: Side::Left,
             fs,

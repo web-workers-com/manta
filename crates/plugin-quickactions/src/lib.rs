@@ -606,7 +606,7 @@ fn pane_items(state: &PaneState, limit: Option<usize>) -> Vec<(String, bool)> {
         .selection
         .iter()
         .take(n)
-        .map(|p| (p.as_str().to_string(), Path::new(p.as_str()).is_dir()))
+        .map(|p| (p.as_str().to_string(), p.to_local().is_dir()))
         .collect()
 }
 
@@ -739,7 +739,8 @@ fn start_action(shared: &Arc<SharedState>, action: &Action, state: &PaneState) {
             .iter()
             .map(|(c, _)| c.as_str())
             .collect::<Vec<_>>()
-            .join(" && ");
+            // Windows PowerShell has no `&&`.
+            .join(if cfg!(windows) { "; " } else { " && " });
         shared.send(HostRequest::RunInTerminal {
             pane: Some(pane),
             command: line.clone(),
@@ -768,18 +769,7 @@ fn start_action(shared: &Arc<SharedState>, action: &Action, state: &PaneState) {
 fn edit_config(shared: &SharedState) {
     let path = config_path(shared);
     ensure_config(&path);
-    let mut cmd = if cfg!(target_os = "macos") {
-        let mut c = std::process::Command::new("open");
-        c.arg("-t").arg(&path);
-        c
-    } else {
-        let mut c = std::process::Command::new("xdg-open");
-        c.arg(&path);
-        c
-    };
-    cmd.stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
+    let mut cmd = manta_plugin::desktop::edit_command(&path);
     match cmd.spawn() {
         Ok(mut child) => {
             let _ = std::thread::Builder::new()

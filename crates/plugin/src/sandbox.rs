@@ -28,6 +28,7 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+#[cfg(not(windows))]
 use std::sync::OnceLock;
 
 /// The tool that applies a profile and runs a program in it.
@@ -258,18 +259,64 @@ pub fn profile(policy: Policy, paths: &Paths) -> String {
 /// Find `program` like `execvp` does: a name with `/` relative to `dir`
 /// (the plugin folder, its working directory), a bare name on `path_var`.
 pub fn resolve_program(program: &str, dir: &Path, path_var: &OsStr) -> Option<PathBuf> {
-    if program.contains('/') {
+    if program.contains('/') || (cfg!(windows) && program.contains('\\')) {
         let p = Path::new(program);
         let p = if p.is_absolute() {
             p.to_path_buf()
         } else {
             dir.join(p)
         };
-        return p.is_file().then_some(p);
+        return with_extensions(&p).into_iter().find(|p| p.is_file());
     }
     std::env::split_paths(path_var)
-        .map(|d| d.join(program))
+        .flat_map(|d| with_extensions(&d.join(program)))
         .find(|p| is_executable(p))
+}
+
+/// The file names a program name stands for: itself, and on Windows also
+/// with the extensions of programs (`node` is `node.exe`, `npm` is
+/// `npm.cmd`), as the system's own search does.
+fn with_extensions(p: &Path) -> Vec<PathBuf> {
+    let mut out = vec![p.to_path_buf()];
+    if cfg!(windows) {
+        let known = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+        for ext in known.split(';').filter(|e| e.len() > 1) {
+            let mut name = p.as_os_str().to_os_string();
+            name.push(ext.to_lowercase());
+            out.push(PathBuf::from(name));
+        }
+    }
+    out
+}
+
+/// Windows starts programs, not scripts: a script with a `#!` line is
+/// started through its interpreter, found by name on `path_var`
+/// (`#!/usr/bin/env python3` and `#!/usr/bin/python3` are `python3`,
+/// or what Windows calls it: `python`, `py`). `None` for a program.
+pub fn script_interpreter(script: &Path, path_var: &OsStr) -> Option<(PathBuf, Vec<String>)> {
+    let is_program = script.extension().is_some_and(|e| {
+        ["exe", "com", "bat", "cmd"]
+            .iter()
+            .any(|x| e.eq_ignore_ascii_case(x))
+    });
+    if is_program {
+        return None;
+    }
+    let (interp, arg) = shebang(script)?;
+    let base = |p: &str| p.rsplit(['/', '\\']).next().unwrap_or(p).to_string();
+    let mut name = base(&interp.to_string_lossy());
+    let mut args: Vec<String> = arg.into_iter().collect();
+    if name == "env" && !args.is_empty() {
+        name = base(&args.remove(0));
+    }
+    let names: Vec<&str> = match name.as_str() {
+        "python3" | "python" => vec!["python3", "python", "py"],
+        other => vec![other],
+    };
+    let found = names
+        .iter()
+        .find_map(|n| resolve_program(n, Path::new("."), path_var))?;
+    Some((found, args))
 }
 
 fn is_executable(p: &Path) -> bool {
@@ -405,9 +452,196 @@ pub fn tool_dirs(exec: &[PathBuf], plugin_dir: &Path, home: Option<&Path>) -> Ve
 // ------------------------------------------------------------------ running
 
 /// Whether `sandbox-exec` works here (probed once per launch).
+#[cfg(target_os = "macos")]
 pub fn available() -> Result<(), String> {
     static PROBE: OnceLock<Result<(), String>> = OnceLock::new();
     PROBE.get_or_init(|| probe(Path::new(SANDBOX_EXEC))).clone()
+}
+
+/// Windows: the sandbox is made of what every Windows has (`win.rs`).
+#[cfg(windows)]
+pub fn available() -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(windows)]
+pub mod win;
+
+/// What keeps a started plugin in its sandbox for as long as it runs.
+/// Only Windows needs something here (the plugin's job, `win.rs`): on
+/// macOS and Linux the sandbox is the program the plugin is started
+/// through.
+pub struct Confinement {
+    #[cfg(windows)]
+    _job: Option<win::Job>,
+}
+
+impl Launch {
+    /// After the process was started: on Windows it waits suspended until
+    /// it is confined here. When that fails the process is let run without
+    /// the sandbox and `state` says why, like everywhere a sandbox can't
+    /// be used.
+    pub fn confine(&mut self, child: &std::process::Child) -> Confinement {
+        #[cfg(windows)]
+        {
+            let job = match self.policy.filter(|_| self.state == SandboxState::Enforced) {
+                Some(policy) => match win::confine(child, policy) {
+                    Ok(job) => Some(job),
+                    Err(why) => {
+                        let _ = win::resume(child.id());
+                        self.state = SandboxState::Unavailable(why);
+                        self.profile = None;
+                        None
+                    }
+                },
+                None => None,
+            };
+            Confinement { _job: job }
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = child;
+            Confinement {}
+        }
+    }
+}
+
+/// Whether bubblewrap works here (probed once per launch).
+#[cfg(not(any(target_os = "macos", windows)))]
+pub fn available() -> Result<(), String> {
+    static PROBE: OnceLock<Result<(), String>> = OnceLock::new();
+    PROBE.get_or_init(bwrap::probe).clone()
+}
+
+/// The sandbox outside macOS: bubblewrap (`bwrap`), the unprivileged
+/// sandbox tool Flatpak is built on. Instead of a profile of rules the
+/// plugin gets its own view of the file system and, without `network`, its
+/// own empty network:
+///
+/// - **always**: the system's programs and libraries read-only (`/usr`,
+///   `/bin`, `/lib*`, `/sbin`, `/etc`, `/opt`), the interpreter's install
+///   folder, the plugin's folder read-only, its data folder writable (also
+///   `TMPDIR`), a private `/tmp`, `/dev` and `/proc`, and nothing else: no
+///   home folder, no other user data;
+/// - `read_files`: the whole file system, read-only;
+/// - `write_files`: the whole file system, writable (the plugin's own
+///   folder stays read-only);
+/// - `network`: the computer's network; without it only an own loopback
+///   device that reaches nothing.
+///
+/// One difference to macOS: bubblewrap can't say which programs may be
+/// started. A plugin without `run_programs` can still run what it can
+/// see, the system's programs; they run inside the same sandbox, with
+/// the same view and the same missing network.
+#[cfg(not(any(target_os = "macos", windows)))]
+pub mod bwrap {
+    use super::{Paths, Policy};
+    use std::ffi::OsString;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    /// System folders a plugin may always read.
+    const SYSTEM: &[&str] = &[
+        "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", "/etc", "/opt",
+    ];
+
+    /// `bwrap` on the usual paths.
+    pub fn tool() -> Option<PathBuf> {
+        ["/usr/bin/bwrap", "/bin/bwrap", "/usr/local/bin/bwrap"]
+            .iter()
+            .map(PathBuf::from)
+            .find(|p| p.is_file())
+    }
+
+    /// Run a no-op in the tightest sandbox; it must exit 0. Fails where
+    /// the kernel keeps users from making namespaces.
+    pub fn probe() -> Result<(), String> {
+        let Some(tool) = tool() else {
+            return Err("bubblewrap (bwrap) is not installed".into());
+        };
+        let Some(noop) = ["/usr/bin/true", "/bin/true"]
+            .iter()
+            .find(|p| Path::new(p).is_file())
+        else {
+            return Err("no `true` program to test the sandbox with".into());
+        };
+        // Everything a real launch uses: its own namespaces, /proc and /dev.
+        let out = Command::new(&tool)
+            .args(["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"])
+            .args(["--unshare-net", "--unshare-pid", "--die-with-parent"])
+            .arg(noop)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .map_err(|e| format!("{} can't be started: {e}", tool.display()))?;
+        if out.status.success() {
+            return Ok(());
+        }
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(format!(
+            "{} doesn't work here ({}){}",
+            tool.display(),
+            out.status,
+            if err.is_empty() {
+                String::new()
+            } else {
+                format!(": {err}")
+            }
+        ))
+    }
+
+    /// The arguments before the program: the plugin's view of the system.
+    pub fn args(policy: Policy, paths: &Paths) -> Vec<OsString> {
+        let mut a: Vec<OsString> = Vec::new();
+        let mut push =
+            |parts: &[&std::ffi::OsStr]| a.extend(parts.iter().map(|p| p.to_os_string()));
+        let os = |s: &'static str| std::ffi::OsStr::new(s);
+        push(&[
+            os("--die-with-parent"),
+            os("--unshare-pid"),
+            os("--unshare-ipc"),
+            os("--unshare-uts"),
+        ]);
+        if !policy.network {
+            push(&[os("--unshare-net")]);
+        }
+        if policy.write_files {
+            push(&[os("--bind"), os("/"), os("/")]);
+        } else if policy.read_files {
+            push(&[os("--ro-bind"), os("/"), os("/")]);
+        } else {
+            for dir in SYSTEM {
+                push(&[os("--ro-bind-try"), os(dir), os(dir)]);
+            }
+            // A private, empty /tmp; first, so folders below it can
+            // still be bound.
+            push(&[os("--tmpfs"), os("/tmp")]);
+            for dir in &paths.tool_dirs {
+                push(&[os("--ro-bind-try"), dir.as_os_str(), dir.as_os_str()]);
+            }
+            if policy.network {
+                // Where /etc/resolv.conf points on systemd systems.
+                push(&[
+                    os("--ro-bind-try"),
+                    os("/run/systemd/resolve"),
+                    os("/run/systemd/resolve"),
+                ]);
+            }
+        }
+        push(&[os("--dev"), os("/dev"), os("--proc"), os("/proc")]);
+        // Last, so they hold whatever was bound above them.
+        push(&[
+            os("--ro-bind"),
+            paths.plugin_dir.as_os_str(),
+            paths.plugin_dir.as_os_str(),
+        ]);
+        push(&[
+            os("--bind"),
+            paths.data_dir.as_os_str(),
+            paths.data_dir.as_os_str(),
+        ]);
+        push(&[os("--chdir"), paths.plugin_dir.as_os_str()]);
+        a
+    }
 }
 
 /// Run `tool` with a profile that allows everything; it must exit 0.
@@ -448,6 +682,8 @@ pub struct Launch {
     pub state: SandboxState,
     /// The generated profile (for the log; `None` without sandbox).
     pub profile: Option<String>,
+    /// Windows: what [`Launch::confine`] enforces once the process exists.
+    pub policy: Option<Policy>,
 }
 
 /// Build the command for a plugin. `argv` is the manifest's `command`,
@@ -474,37 +710,119 @@ pub fn command(
             format!("program not found: {program}"),
         ));
     };
-    if let Err(why) = availability {
-        let mut c = Command::new(&resolved);
+    // Windows: a script is started through its interpreter.
+    let via = if cfg!(windows) {
+        script_interpreter(&resolved, path_var)
+    } else {
+        None
+    };
+    let plain = || {
+        let mut c = match &via {
+            Some((interpreter, args)) => {
+                let mut c = Command::new(interpreter);
+                c.args(args).arg(&resolved);
+                c
+            }
+            None => Command::new(&resolved),
+        };
+        manta_core::process::NoWindow::no_window(&mut c);
         c.args(&argv[1..]);
+        c
+    };
+    if let Err(why) = availability {
         return Ok(Launch {
-            command: c,
+            command: plain(),
             state: SandboxState::Unavailable(why),
             profile: None,
+            policy: None,
         });
     }
-    let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-    let plugin_dir = canon(dir);
-    let _ = std::fs::create_dir_all(data_dir);
-    let data_dir = canon(data_dir);
-    let home = dirs::home_dir().map(|h| canon(&h));
-    let exec = exec_targets(&resolved, path_var);
-    let tool_dirs = tool_dirs(&exec, &plugin_dir, home.as_deref());
-    let paths = Paths {
-        plugin_dir,
-        data_dir,
-        exec,
-        tool_dirs,
-        home,
-    };
-    let text = profile(Policy::from_permissions(permissions), &paths);
-    let mut c = Command::new(tool);
-    c.arg("-p").arg(&text).arg(&resolved).args(&argv[1..]);
-    Ok(Launch {
-        command: c,
-        state: SandboxState::Enforced,
-        profile: Some(text),
-    })
+    // Windows: the program itself is started, suspended, and confined
+    // once it exists (`Launch::confine`).
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        let _ = (tool, &plain);
+        let policy = Policy::from_permissions(permissions);
+        let _ = std::fs::create_dir_all(data_dir);
+        if !policy.write_files {
+            if let Err(why) = win::allow_low_integrity_writes(data_dir) {
+                return Ok(Launch {
+                    command: plain(),
+                    state: SandboxState::Unavailable(why),
+                    profile: None,
+                    policy: None,
+                });
+            }
+        }
+        let mut c = plain();
+        c.creation_flags(win::CREATION_FLAGS);
+        Ok(Launch {
+            command: c,
+            state: SandboxState::Enforced,
+            profile: Some(win::describe(policy)),
+            policy: Some(policy),
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = &plain;
+        let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let plugin_dir = canon(dir);
+        let _ = std::fs::create_dir_all(data_dir);
+        let data_dir = canon(data_dir);
+        let home = dirs::home_dir().map(|h| canon(&h));
+        let exec = exec_targets(&resolved, path_var);
+        let tool_dirs = tool_dirs(&exec, &plugin_dir, home.as_deref());
+        let paths = Paths {
+            plugin_dir,
+            data_dir,
+            exec,
+            tool_dirs,
+            home,
+        };
+        // Outside macOS the sandbox is bubblewrap: no profile, but a view of
+        // the file system built from its arguments (kept as the "profile" for
+        // the log).
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = tool;
+            let Some(bwrap) = bwrap::tool() else {
+                return Ok(Launch {
+                    command: plain(),
+                    state: SandboxState::Unavailable("bubblewrap (bwrap) is not installed".into()),
+                    profile: None,
+                    policy: None,
+                });
+            };
+            let args = bwrap::args(Policy::from_permissions(permissions), &paths);
+            let text = args
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join(" ");
+            let mut c = Command::new(bwrap);
+            c.args(&args).arg("--").arg(&resolved).args(&argv[1..]);
+            Ok(Launch {
+                command: c,
+                state: SandboxState::Enforced,
+                profile: Some(format!("bwrap {text}")),
+                policy: None,
+            })
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let text = profile(Policy::from_permissions(permissions), &paths);
+            let mut c = Command::new(tool);
+            c.arg("-p").arg(&text).arg(&resolved).args(&argv[1..]);
+            Ok(Launch {
+                command: c,
+                state: SandboxState::Enforced,
+                profile: Some(text),
+                policy: None,
+            })
+        }
+    }
 }
 
 /// Environment for a sandboxed plugin: its own temporary folder inside the
@@ -514,10 +832,17 @@ pub fn env(data_dir: &Path) -> Vec<(OsString, OsString)> {
     let tmp = data_dir.join("tmp");
     let _ = std::fs::create_dir_all(&tmp);
     vec![
+        // Windows names it TEMP / TMP.
+        ("TEMP".into(), tmp.clone().into_os_string()),
+        ("TMP".into(), tmp.clone().into_os_string()),
         ("TMPDIR".into(), tmp.into_os_string()),
         ("PYTHONDONTWRITEBYTECODE".into(), "1".into()),
     ]
 }
 
-#[cfg(test)]
+// The tests start shell scripts through `sandbox-exec` or bubblewrap;
+// Windows has its own (`win_tests.rs`).
+#[cfg(all(test, unix))]
 mod tests;
+#[cfg(all(test, windows))]
+mod win_tests;

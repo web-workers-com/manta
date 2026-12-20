@@ -31,7 +31,6 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver};
@@ -442,6 +441,18 @@ struct PReader {
     len: u64,
 }
 
+/// Read from `file` at `pos` without moving a shared cursor.
+fn read_at(file: &File, buf: &mut [u8], pos: u64) -> io::Result<usize> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::FileExt::read_at(file, buf, pos)
+    }
+    #[cfg(windows)]
+    {
+        std::os::windows::fs::FileExt::seek_read(file, buf, pos)
+    }
+}
+
 impl Read for PReader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if self.pos >= self.len {
@@ -450,7 +461,7 @@ impl Read for PReader {
         let max = buf
             .len()
             .min((self.len - self.pos).min(usize::MAX as u64) as usize);
-        let n = self.file.read_at(&mut buf[..max], self.pos)?;
+        let n = read_at(&self.file, &mut buf[..max], self.pos)?;
         self.pos += n as u64;
         Ok(n)
     }
@@ -484,7 +495,7 @@ impl Read for RangeReader {
         let max = buf
             .len()
             .min((self.end - self.pos).min(usize::MAX as u64) as usize);
-        let n = self.file.read_at(&mut buf[..max], self.pos)?;
+        let n = read_at(&self.file, &mut buf[..max], self.pos)?;
         if n == 0 {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
@@ -688,8 +699,8 @@ impl ArchiveFs {
             .format
             .or_else(|| ArchiveFormat::detect(name))
             .ok_or_else(|| VfsError::Unsupported(format!("“{name}” is not a supported archive")))?;
-        let file = File::open(path)
-            .map_err(|e| crate::local::map_io(e, &VfsPath::new(&path.to_string_lossy())))?;
+        let file =
+            File::open(path).map_err(|e| crate::local::map_io(e, &VfsPath::from_local(path)))?;
         let len = file.metadata()?.len();
         let file = Arc::new(file);
         let mut fs = ArchiveFs {

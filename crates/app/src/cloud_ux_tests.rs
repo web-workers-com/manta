@@ -114,7 +114,7 @@ fn has_label(h: &H, label: &str) -> bool {
 }
 
 pub(super) fn open_local(h: &mut H, side: Side, dir: &Path) {
-    let p = VfsPath::new(&dir.to_string_lossy());
+    let p = VfsPath::from_local(dir);
     app(h).navigate_path(side, p);
     settle(h);
 }
@@ -143,7 +143,7 @@ fn sidebar_lists_providers_and_opens_them() {
     let tab = a.pane(a.active).tab();
     assert_eq!(
         tab.loc.path.to_string(),
-        ch.storage().join("Dropbox").to_string_lossy()
+        VfsPath::from_local(&ch.storage().join("Dropbox")).as_str()
     );
     assert_eq!(
         tab.loc.fs.protocol(),
@@ -176,6 +176,12 @@ fn section_hidden_without_providers_and_rescanned() {
 }
 
 #[test]
+// Linux port: the hint is about Google Drive for desktop, a macOS program
+// (docs/linux-port.md, E59).
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "the Google Drive for desktop hint is shown on macOS only"
+)]
 fn google_drive_hint_explains_and_can_be_dismissed() {
     let fx = fixture();
     let ch = CloudHome::new(false);

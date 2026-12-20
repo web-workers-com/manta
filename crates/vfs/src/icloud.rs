@@ -65,6 +65,8 @@ pub fn is_app_library(path: &Path) -> bool {
 /// The name Finder shows for an app's container ("Obsidian"), else the
 /// last part of its id (`iCloud~md~obsidian` -> "obsidian").
 /// Remembered: the path bar and tab titles ask every frame.
+// Outside macOS `native` is always `None`.
+#[cfg_attr(not(target_os = "macos"), allow(clippy::unnecessary_literal_unwrap))]
 pub fn display_name(container_dir: &Path) -> String {
     static NAMES: Mutex<Option<HashMap<PathBuf, String>>> = Mutex::new(None);
     let mut names = NAMES.lock().unwrap_or_else(|e| e.into_inner());

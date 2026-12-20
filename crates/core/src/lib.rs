@@ -9,7 +9,11 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+pub mod fsmeta;
 pub mod path;
+pub mod process;
+#[cfg(windows)]
+pub mod recycle_bin;
 
 pub use path::VfsPath;
 

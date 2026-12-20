@@ -123,10 +123,61 @@ impl Job {
     }
 }
 
+/// The process that runs `command`: `/bin/sh -c`.
+#[cfg(not(windows))]
+pub fn shell_command(command: &str) -> Command {
+    let mut c = Command::new("/bin/sh");
+    c.arg("-c").arg(command);
+    c
+}
+
+/// The PowerShell script that runs `command`: stop at the first error (the
+/// run then counts as failed), no progress bars in the output, UTF-8
+/// instead of the console's code page. The command is compiled and run
+/// inside `try`, so that any error, one in its syntax too, comes out as
+/// one plain line (PowerShell would write it as XML otherwise), and a
+/// program's exit code becomes the run's.
+#[cfg(windows)]
+fn powershell_script(command: &str) -> String {
+    format!(
+        "$ErrorActionPreference = 'Stop'; \
+         $ProgressPreference = 'SilentlyContinue'; \
+         [Console]::OutputEncoding = [Text.Encoding]::UTF8; \
+         try {{ & ([ScriptBlock]::Create({})); if ($LASTEXITCODE) {{ exit $LASTEXITCODE }} }} \
+         catch {{ [Console]::Error.WriteLine(\"$_\"); exit 1 }}",
+        core::powershell_quote(command)
+    )
+}
+
+/// The process that runs `command`: Windows PowerShell, without a profile
+/// and without a console window. The script travels encoded (UTF-16 in
+/// Base64), so no second layer of quoting can change it.
+#[cfg(windows)]
+pub fn shell_command(command: &str) -> Command {
+    use std::os::windows::process::CommandExt as _;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let script = powershell_script(command);
+    let mut c = Command::new("powershell.exe");
+    c.args([
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-OutputFormat",
+        "Text",
+        "-EncodedCommand",
+    ])
+    .arg(manta_plugin::desktop::powershell_encoded(&script))
+    .creation_flags(CREATE_NO_WINDOW);
+    c
+}
+
 /// SIGTERM to the whole group, with the group stopped meanwhile: the kernel
 /// signals one member after the other, and a shell whose child died first
 /// could still start its next command (`sleep 9; touch x`) before its own
 /// SIGTERM arrives. Stopped, nobody runs until every member has it pending.
+#[cfg(unix)]
 fn kill_group(pgid: i32) {
     if pgid > 1 {
         // SAFETY: plain syscalls; a negative pid addresses the process group.
@@ -135,6 +186,21 @@ fn kill_group(pgid: i32) {
             libc::kill(-pgid, libc::SIGTERM);
             libc::kill(-pgid, libc::SIGCONT);
         }
+    }
+}
+
+/// Windows has no process groups to signal: `taskkill /T` ends the process
+/// and everything it started.
+#[cfg(windows)]
+fn kill_group(pid: i32) {
+    if pid > 1 {
+        let _ =
+            manta_core::process::NoWindow::no_window(&mut std::process::Command::new("taskkill"))
+                .args(["/PID", &pid.to_string(), "/T", "/F"])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
     }
 }
 
@@ -214,8 +280,8 @@ fn run_job(shared: &Arc<crate::SharedState>, id: u64) {
             break;
         }
         shared.with_job(id, |j| j.step = i);
-        let mut c = Command::new("/bin/sh");
-        c.arg("-c").arg(cmd).current_dir(cwd);
+        let mut c = shell_command(cmd);
+        c.current_dir(cwd);
         for k in [
             "MANTA_PLUGIN_ID",
             "MANTA_PLUGIN_DATA_DIR",

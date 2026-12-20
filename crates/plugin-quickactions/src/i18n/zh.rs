@@ -102,4 +102,7 @@ pub const ENTRIES: Translations = &[
     ("default.rsync-other", "拷贝到另一个面板（rsync）"),
     ("default.rsync-other.confirm.one", "要使用 rsync 将 {count} 项拷贝到另一个面板吗？同名的现有文件将被覆盖。"),
     ("default.rsync-other.confirm.other", "要使用 rsync 将 {count} 项拷贝到另一个面板吗？同名的现有文件将被覆盖。"),
+    ("default.copy-other", "拷贝到另一个面板（robocopy）"),
+    ("default.copy-other.confirm.one", "要使用 robocopy 将 {count} 项拷贝到另一个面板吗？同名的现有文件将被覆盖。"),
+    ("default.copy-other.confirm.other", "要使用 robocopy 将 {count} 项拷贝到另一个面板吗？同名的现有文件将被覆盖。"),
 ];

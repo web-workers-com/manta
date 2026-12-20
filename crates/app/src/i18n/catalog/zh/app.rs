@@ -63,6 +63,8 @@ pub const ENTRIES: Translations = &[
     ("error.empty_trash_some.one", "废纸篓中有 {count} 项无法删除"),
     ("error.empty_trash_some.other", "废纸篓中有 {count} 项无法删除"),
     ("error.trash.single", "无法将“{name}”移到废纸篓"),
+    ("error.put_back.exists", "原位置已被占用：{path} 已存在。未替换任何内容。"),
+    ("error.put_back.unknown", "废纸篓没有记录此项目原来的位置。"),
     ("error.trash.one", "无法将 {count} 项移到废纸篓"),
     ("error.trash.other", "无法将 {count} 项移到废纸篓"),
     ("status.select_delete", "选择要删除的项目"),

@@ -102,8 +102,21 @@ pub trait Mounter: Send + Sync {
 }
 
 /// The system's mounter (NetFS, `diskutil`, `smbutil`).
+#[cfg(target_os = "macos")]
 pub fn system_mounter() -> Arc<dyn Mounter> {
     Arc::new(NetFsMounter)
+}
+
+/// No SMB mounter on this system yet: mounting reports "unsupported".
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+pub fn system_mounter() -> Arc<dyn Mounter> {
+    Arc::new(NetFsMounter)
+}
+
+/// The system's mounter on Linux: GVfs (`gio mount`), see [`crate::smb_gio`].
+#[cfg(target_os = "linux")]
+pub fn system_mounter() -> Arc<dyn Mounter> {
+    Arc::new(crate::smb_gio::GioMounter)
 }
 
 /// The macOS implementation of [`Mounter`].
@@ -247,6 +260,8 @@ impl Mounter for NetFsMounter {
 }
 
 /// NetFS / errno result codes of a failed mount.
+// The NetFS mounter is the only caller outside the tests.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn mount_error(code: i32, req: &MountRequest) -> VfsError {
     let what = req.url();
     match code {
@@ -436,12 +451,12 @@ impl SmbFs {
         let base = self.mount_point();
         let rel = p.as_str().trim_start_matches('/');
         let full = if rel.is_empty() { base } else { base.join(rel) };
-        VfsPath::new(&full.to_string_lossy())
+        VfsPath::from_local(&full)
     }
 
     /// The share path of a local path below the mount point.
     fn rel(&self, local: &VfsPath) -> VfsPath {
-        let base = VfsPath::new(&self.mount_point().to_string_lossy());
+        let base = VfsPath::from_local(&self.mount_point());
         match local.strip_prefix(&base) {
             Some(r) => VfsPath::new(&r),
             None => local.clone(),
@@ -450,7 +465,7 @@ impl SmbFs {
 
     fn map_err(&self, e: VfsError) -> VfsError {
         // Messages name the share path, not /Volumes/...
-        let base = self.mount_point().to_string_lossy().into_owned();
+        let base = VfsPath::from_local(&self.mount_point()).to_string();
         let fix = |m: String| m.replacen(&base, "", 1);
         match e {
             VfsError::NotFound(m) => VfsError::NotFound(fix(m)),
@@ -578,14 +593,12 @@ impl Vfs for SmbFs {
     }
 
     fn local_path(&self, path: &VfsPath) -> Option<PathBuf> {
-        Some(PathBuf::from(self.os(path).as_str()))
+        Some(self.os(path).to_local())
     }
 
     /// The mounted share reports the server's free space.
     fn space(&self, path: &VfsPath) -> VfsResult<Option<manta_core::Space>> {
-        Ok(crate::space::disk_space(std::path::Path::new(
-            self.os(path).as_str(),
-        )))
+        Ok(crate::space::disk_space(&self.os(path).to_local()))
     }
 
     fn as_any(&self) -> Option<&dyn std::any::Any> {

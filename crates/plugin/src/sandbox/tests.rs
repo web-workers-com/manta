@@ -110,23 +110,29 @@ fn finds_programs_and_their_interpreters() {
         Some(dir.join("./run.sh"))
     );
     assert_eq!(resolve_program("missing.sh", dir, &path_var), None);
-    assert_eq!(
-        resolve_program("sh", dir, &path_var),
-        Some(PathBuf::from("/bin/sh"))
-    );
+    // macOS has `sh` in /bin only; a merged-/usr Linux finds it in
+    // /usr/bin first.
+    let sh = if cfg!(target_os = "macos") || !Path::new("/usr/bin/sh").exists() {
+        PathBuf::from("/bin/sh")
+    } else {
+        PathBuf::from("/usr/bin/sh")
+    };
+    assert_eq!(resolve_program("sh", dir, &path_var), Some(sh.clone()));
 
     let t = exec_targets(&script, &path_var);
     assert!(
         t.contains(&script) && t.contains(&PathBuf::from("/bin/sh")),
         "{t:?}"
     );
+    // Only macOS's /bin/sh re-executes bash.
+    #[cfg(target_os = "macos")]
     assert!(
         t.contains(&PathBuf::from("/bin/bash")),
         "sh hands over to bash: {t:?}"
     );
     let t = exec_targets(&env_script, &path_var);
     assert!(t.contains(&PathBuf::from("/usr/bin/env")), "{t:?}");
-    assert!(t.contains(&PathBuf::from("/bin/sh")), "{t:?}");
+    assert!(t.contains(&sh), "{t:?}");
 }
 
 #[test]
@@ -210,6 +216,8 @@ fn make_exec(p: &Path) {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
+    #[cfg(not(unix))]
+    let _ = p;
 }
 
 /// The test plugin: a bash script that reports what it was allowed to do.
@@ -352,6 +360,9 @@ fn undeclared_permissions_are_denied() {
     assert!(!p.home.path().join("written.txt").exists());
     assert!(p.has("network=denied"), "{}", p.out);
     assert!(!p.connected, "no connection may reach the listener");
+    // bubblewrap (Linux) can't keep a plugin from starting the system's
+    // programs; they run in the same sandbox (see `sandbox::bwrap`).
+    #[cfg(target_os = "macos")]
     assert!(p.has("run_program=denied"), "{}", p.out);
     // Its own folder and data folder always work.
     assert!(p.has("read_own=ok"), "{}", p.out);
@@ -442,9 +453,7 @@ fn each_permission_grants_only_itself() {
     );
     let p = run_probe(&["network"]);
     assert!(p.has("network=ok") && p.connected, "{}", p.out);
-    assert!(
-        p.has("read_home=denied") && p.has("run_program=denied"),
-        "{}",
-        p.out
-    );
+    assert!(p.has("read_home=denied"), "{}", p.out);
+    #[cfg(target_os = "macos")]
+    assert!(p.has("run_program=denied"), "{}", p.out);
 }

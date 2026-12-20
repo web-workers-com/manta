@@ -39,7 +39,7 @@ impl MantaApp {
                 let local_fs = self.local.clone();
                 let mut dirs: Vec<VfsPath> = Vec::new();
                 for p in &local {
-                    let dir = VfsPath::new(&p.to_string_lossy())
+                    let dir = VfsPath::from_local(p)
                         .parent()
                         .unwrap_or_else(VfsPath::root);
                     if !dirs.contains(&dir) {
@@ -63,7 +63,7 @@ impl MantaApp {
                     // A pane may be showing the folder it landed in.
                     if let Some(dir) = dest.parent() {
                         let local_fs = self.local.clone();
-                        self.refresh_matching(&local_fs, &VfsPath::new(&dir.to_string_lossy()));
+                        self.refresh_matching(&local_fs, &VfsPath::from_local(dir));
                     }
                 }
                 Err(e) => self.set_error_detail(t!("pane.drag.download_failed", name = name), e),
@@ -98,10 +98,7 @@ impl MantaApp {
         }
         let src_fs = self.local.clone();
         let dst = self.pane(to).tab().loc.clone();
-        let all: Vec<VfsPath> = paths
-            .iter()
-            .map(|p| VfsPath::new(&p.to_string_lossy()))
-            .collect();
+        let all: Vec<VfsPath> = paths.iter().map(|p| VfsPath::from_local(p)).collect();
         let local_dst = same_fs(&src_fs, &dst.fs);
         // Items already in that folder stay where they are; a folder can't
         // go into itself.

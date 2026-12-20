@@ -15,6 +15,13 @@
 //!
 //! The app holds a [`SharedTrasher`] so tests can swap in a fake.
 
+// Linux port: parts of this module are only used by the macOS code paths.
+// Their Linux counterparts come with docs/linux-port.md, package 5.
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, unused_imports, unused_variables, unused_mut)
+)]
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -36,6 +43,16 @@ pub trait Trasher: Send + Sync {
     fn put_back(&self, from: &Path, to: &Path) -> Result<(), String> {
         std::fs::rename(from, to).map_err(|e| e.to_string())
     }
+
+    /// Where `item` (in the Trash) was before, if this Trash records it
+    /// ("Put Back"). `None`: it doesn't (macOS keeps that to Finder).
+    fn original_path(&self, _item: &Path) -> Option<PathBuf> {
+        None
+    }
+
+    /// Clean up after items left the Trash other than by [`Self::put_back`]
+    /// (emptied, deleted one by one).
+    fn tidy(&self) {}
 }
 
 pub type SharedTrasher = Arc<dyn Trasher>;
@@ -152,8 +169,28 @@ impl Trasher for SystemTrash {
     }
 }
 
+#[cfg(not(any(target_os = "linux", windows)))]
 pub fn system() -> SharedTrasher {
     Arc::new(SystemTrash)
+}
+
+/// The Recycle Bin (see [`crate::trash_win`]).
+#[cfg(windows)]
+pub fn system() -> SharedTrasher {
+    match crate::trash_win::RecycleBin::system() {
+        Some(t) => Arc::new(t),
+        None => Arc::new(SystemTrash),
+    }
+}
+
+/// The freedesktop Trash (see [`crate::trash_xdg`]); without a data folder
+/// there is none.
+#[cfg(target_os = "linux")]
+pub fn system() -> SharedTrasher {
+    match crate::trash_xdg::XdgTrash::system() {
+        Some(t) => Arc::new(t),
+        None => Arc::new(SystemTrash),
+    }
 }
 
 /// Outcome of trashing several items on a worker thread.
@@ -209,6 +246,20 @@ impl TrashStatus {
 /// item the user put there.
 const DS_STORE: &str = ".DS_Store";
 
+/// A file in the Trash folder that is the system's bookkeeping, not an
+/// item: Finder's `.DS_Store`; in the Windows Recycle Bin the `$I…` info
+/// files (see `trash_win`) and Explorer's `desktop.ini`.
+fn is_bookkeeping(name: &std::ffi::OsStr) -> bool {
+    if name == DS_STORE {
+        return true;
+    }
+    if cfg!(windows) {
+        let name = name.to_string_lossy();
+        return name.starts_with("$I") || name.eq_ignore_ascii_case("desktop.ini");
+    }
+    false
+}
+
 /// Look at the Trash folder: readable, and how many items it holds.
 pub fn probe(dir: &Path) -> TrashStatus {
     match std::fs::read_dir(dir) {
@@ -216,7 +267,7 @@ pub fn probe(dir: &Path) -> TrashStatus {
             readable: true,
             items: Some(
                 rd.filter_map(Result::ok)
-                    .filter(|e| e.file_name() != DS_STORE)
+                    .filter(|e| !is_bookkeeping(&e.file_name()))
                     .count(),
             ),
         },
@@ -335,7 +386,7 @@ pub fn summary(dir: &Path) -> Option<TrashSummary> {
     let mut s = TrashSummary { items: 0, bytes: 0 };
     for e in rd
         .filter_map(Result::ok)
-        .filter(|e| e.file_name() != DS_STORE)
+        .filter(|e| !is_bookkeeping(&e.file_name()))
     {
         s.items += 1;
         s.bytes += size_of(&e.path());
@@ -362,7 +413,7 @@ pub fn empty_dir(dir: &Path) -> Result<EmptyOutcome, String> {
     let mut out = EmptyOutcome::default();
     for e in rd
         .filter_map(Result::ok)
-        .filter(|e| e.file_name() != DS_STORE)
+        .filter(|e| !is_bookkeeping(&e.file_name()))
     {
         let p = e.path();
         let is_dir = p.symlink_metadata().map(|m| m.is_dir()).unwrap_or(false);
@@ -384,7 +435,9 @@ pub fn empty_dir(dir: &Path) -> Result<EmptyOutcome, String> {
 pub fn empty(trasher: &dyn Trasher) -> Result<EmptyOutcome, String> {
     let dir = trasher.dir().ok_or("no Trash")?;
     if probe(&dir).readable {
-        empty_dir(&dir)
+        let out = empty_dir(&dir);
+        trasher.tidy();
+        out
     } else {
         trasher.empty_with_finder()?;
         Ok(EmptyOutcome {

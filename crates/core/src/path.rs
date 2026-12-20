@@ -93,6 +93,56 @@ impl VfsPath {
         };
         Some(rest.trim_start_matches('/').to_string())
     }
+
+    /// The path of a local item as the system writes it. On Unix that is
+    /// the same text. On Windows `/C:/Users/me` is `C:\Users\me` and
+    /// `/C:` is the drive's root `C:\`; the root `/` stands for "This PC"
+    /// (the list of drives) and has no path of its own.
+    pub fn to_local(&self) -> std::path::PathBuf {
+        #[cfg(windows)]
+        {
+            std::path::PathBuf::from(windows_to_local(&self.0))
+        }
+        #[cfg(not(windows))]
+        {
+            std::path::PathBuf::from(&self.0)
+        }
+    }
+
+    /// The [`VfsPath`] of a local path, the reverse of [`VfsPath::to_local`].
+    pub fn from_local(path: &std::path::Path) -> VfsPath {
+        #[cfg(windows)]
+        {
+            VfsPath::new(&windows_from_local(&path.to_string_lossy()))
+        }
+        #[cfg(not(windows))]
+        {
+            VfsPath::new(&path.to_string_lossy())
+        }
+    }
+}
+
+/// `/C:/Users/me` → `C:\Users\me`, `/C:` → `C:\`, `/` → `` (no path).
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+fn windows_to_local(path: &str) -> String {
+    let rest = path.trim_start_matches('/');
+    if rest.is_empty() {
+        return String::new();
+    }
+    let mut out = rest.replace('/', "\\");
+    // A bare drive (`C:`) means "the current folder on C:"; its root is `C:\`.
+    if out.len() == 2 && out.ends_with(':') {
+        out.push('\\');
+    }
+    out
+}
+
+/// `C:\Users\me` → `/C:/Users/me`; the `\\?\` prefix of long paths is
+/// dropped.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+fn windows_from_local(path: &str) -> String {
+    let path = path.strip_prefix("\\\\?\\").unwrap_or(path);
+    format!("/{}", path.replace('\\', "/"))
 }
 
 impl fmt::Display for VfsPath {
@@ -116,6 +166,25 @@ mod tests {
         assert_eq!(VfsPath::new("a//b/./c/../d/").as_str(), "/a/b/d");
         assert_eq!(VfsPath::new("/..").as_str(), "/");
         assert_eq!(VfsPath::new("").as_str(), "/");
+    }
+
+    #[test]
+    fn windows_paths() {
+        assert_eq!(windows_to_local("/C:/Users/me"), "C:\\Users\\me");
+        assert_eq!(windows_to_local("/C:"), "C:\\");
+        assert_eq!(windows_to_local("/"), "");
+        assert_eq!(windows_from_local("C:\\Users\\me"), "/C:/Users/me");
+        assert_eq!(windows_from_local("C:\\"), "/C:/");
+        assert_eq!(windows_from_local("\\\\?\\C:\\Users"), "/C:/Users");
+        assert_eq!(VfsPath::new(&windows_from_local("C:\\")).as_str(), "/C:");
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn local_paths_are_the_same_text() {
+        let p = VfsPath::new("/home/me/a b");
+        assert_eq!(p.to_local(), std::path::PathBuf::from("/home/me/a b"));
+        assert_eq!(VfsPath::from_local(&p.to_local()), p);
     }
 
     #[test]

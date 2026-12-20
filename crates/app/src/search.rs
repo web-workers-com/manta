@@ -196,10 +196,321 @@ pub trait Spotlight: Send + Sync {
         cancel: Arc<AtomicBool>,
         found: &mut dyn FnMut(PathBuf) -> bool,
     ) -> Result<(), String>;
+
+    /// Where there is no Spotlight: items anywhere on this computer whose
+    /// name may match `name` (the caller checks each name again). `None`:
+    /// this is Spotlight, use [`Spotlight::search`].
+    fn search_names(
+        &self,
+        _name: &str,
+        _cancel: Arc<AtomicBool>,
+        _found: &mut dyn FnMut(PathBuf) -> bool,
+    ) -> Option<Result<(), String>> {
+        None
+    }
+}
+
+/// A path from the bytes a search program printed.
+fn path_from_bytes(bytes: &[u8]) -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        PathBuf::from(std::ffi::OsStr::from_bytes(bytes))
+    }
+    #[cfg(not(unix))]
+    {
+        PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
+    }
+}
+
+/// The whole-computer search where there is no Spotlight: on Linux the
+/// `locate` database (plocate or mlocate), which knows every file's name,
+/// on Windows the index of Windows Search (what the Start menu and
+/// Explorer search in); without either, a walk through the home folder.
+/// Names only, no contents. Tags are read at the files: a search for a
+/// tag alone walks the home folder.
+#[cfg(not(target_os = "macos"))]
+#[cfg_attr(test, allow(dead_code))]
+pub struct LocateSearch {
+    /// The `locate` program; `None` looks for `plocate` and `locate`.
+    pub program: Option<PathBuf>,
+    /// The folder walked when there is no `locate`.
+    pub home: Option<PathBuf>,
+}
+
+#[cfg(not(target_os = "macos"))]
+impl Default for LocateSearch {
+    fn default() -> Self {
+        LocateSearch {
+            program: None,
+            home: dirs::home_dir(),
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+impl LocateSearch {
+    /// At most this many names are taken from `locate`.
+    const LIMIT: usize = 20_000;
+
+    fn locate_program(&self) -> Option<PathBuf> {
+        if let Some(p) = &self.program {
+            return p.exists().then(|| p.clone());
+        }
+        ["plocate", "locate"].iter().find_map(|name| {
+            ["/usr/bin", "/bin", "/usr/local/bin"]
+                .iter()
+                .map(|d| Path::new(d).join(name))
+                .find(|p| p.exists())
+        })
+    }
+
+    /// `locate -0 -i -b <name>`: a substring of the name, or with `*` / `?`
+    /// a pattern for the whole name, like Manta's own matching.
+    fn locate(
+        program: &Path,
+        name: &str,
+        cancel: &AtomicBool,
+        found: &mut dyn FnMut(PathBuf) -> bool,
+    ) -> Result<(), String> {
+        let mut child = std::process::Command::new(program)
+            .args(["-0", "-i", "-b", "-l", &Self::LIMIT.to_string(), "--", name])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| format!("locate: {e}"))?;
+        let stdout = child.stdout.take().ok_or("locate: no output")?;
+        let mut r = std::io::BufReader::new(stdout);
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            match r.read_until(0, &mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+            if buf.last() == Some(&0) {
+                buf.pop();
+            }
+            if buf.is_empty() {
+                continue;
+            }
+            let path = path_from_bytes(&buf);
+            if cancel.load(Ordering::Relaxed) || !found(path) {
+                let _ = child.kill();
+                break;
+            }
+        }
+        let _ = child.wait();
+        Ok(())
+    }
+
+    /// Every item below `root`, folder by folder (hidden folders and
+    /// symlinks are not entered). The caller filters by name.
+    fn walk(root: &Path, cancel: &AtomicBool, found: &mut dyn FnMut(PathBuf) -> bool) {
+        let mut dirs = vec![root.to_path_buf()];
+        while let Some(dir) = dirs.pop() {
+            let Ok(rd) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for e in rd.filter_map(Result::ok) {
+                if cancel.load(Ordering::Relaxed) {
+                    return;
+                }
+                let path = e.path();
+                let hidden = e.file_name().to_string_lossy().starts_with('.');
+                if !hidden && e.file_type().is_ok_and(|t| t.is_dir()) {
+                    dirs.push(path.clone());
+                }
+                if !found(path) {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+impl Spotlight for LocateSearch {
+    /// Spotlight queries (tags, contents) have no counterpart here.
+    fn search(
+        &self,
+        _query: &str,
+        _only_in: Option<&Path>,
+        _cancel: Arc<AtomicBool>,
+        _found: &mut dyn FnMut(PathBuf) -> bool,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn search_names(
+        &self,
+        name: &str,
+        cancel: Arc<AtomicBool>,
+        found: &mut dyn FnMut(PathBuf) -> bool,
+    ) -> Option<Result<(), String>> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Some(Ok(()));
+        }
+        // Every name (a search for a tag): an index would only hand over
+        // its first thousands, so the home folder is walked.
+        if name == "*" {
+            if let Some(home) = &self.home {
+                Self::walk(home, &cancel, found);
+            }
+            return Some(Ok(()));
+        }
+        // Windows: the search index, unless a test names a program. When
+        // it can't be asked (the service is off), the walk below.
+        #[cfg(windows)]
+        if self.program.is_none() {
+            match windows_index::search(name, &cancel, found) {
+                Ok(()) => return Some(Ok(())),
+                Err(e) => log::info!("search: no Windows Search index ({e}); walking home"),
+            }
+        }
+        Some(match self.locate_program() {
+            Some(program) => Self::locate(&program, name, &cancel, found),
+            None => {
+                if let Some(home) = &self.home {
+                    Self::walk(home, &cancel, found);
+                }
+                Ok(())
+            }
+        })
+    }
+}
+
+/// The index of Windows Search, asked the way Windows documents it for
+/// programs: an SQL query to its OLE DB provider. PowerShell makes the
+/// connection; it prints one path per line.
+#[cfg_attr(any(test, not(windows)), allow(dead_code))]
+pub(crate) mod windows_index {
+    use std::io::BufRead as _;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    /// At most this many names are taken from the index.
+    const LIMIT: usize = 20_000;
+
+    /// The `LIKE` pattern for `name`: a substring of the file name, or
+    /// with `*` / `?` a pattern for the whole name, like Manta's own
+    /// matching. What means something in SQL is taken literally.
+    pub fn like_pattern(name: &str) -> String {
+        let wild = name.contains(['*', '?']);
+        let mut out = String::new();
+        for c in name.chars() {
+            match c {
+                '*' if wild => out.push('%'),
+                '?' if wild => out.push('_'),
+                '%' | '_' | '[' => {
+                    out.push('[');
+                    out.push(c);
+                    out.push(']');
+                }
+                // The end of the SQL string, doubled.
+                '\'' => out.push_str("''"),
+                c => out.push(c),
+            }
+        }
+        if wild {
+            out
+        } else {
+            format!("%{out}%")
+        }
+    }
+
+    /// The query for items named like `name`.
+    pub fn query(name: &str) -> String {
+        format!(
+            "SELECT TOP {LIMIT} System.ItemPathDisplay FROM SYSTEMINDEX \
+             WHERE SCOPE='file:' AND System.FileName LIKE '{}'",
+            like_pattern(name)
+        )
+    }
+
+    /// The PowerShell script that runs `sql` and prints the paths. The
+    /// query travels as Base64, so nothing in it is PowerShell's.
+    pub fn script(sql: &str) -> String {
+        const CHARS: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let bytes = sql.as_bytes();
+        let mut b64 = String::new();
+        for chunk in bytes.chunks(3) {
+            let n = (u32::from(chunk[0]) << 16)
+                | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
+                | u32::from(*chunk.get(2).unwrap_or(&0));
+            for (i, shift) in [18, 12, 6, 0].into_iter().enumerate() {
+                if i <= chunk.len() {
+                    b64.push(CHARS[((n >> shift) & 63) as usize] as char);
+                } else {
+                    b64.push('=');
+                }
+            }
+        }
+        format!(
+            "$ErrorActionPreference = 'Stop'\n\
+             try {{\n\
+             [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\n\
+             $sql = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{b64}'))\n\
+             $c = New-Object -ComObject ADODB.Connection\n\
+             $c.Open(\"Provider=Search.CollatorDSO;Extended Properties='Application=Windows';\")\n\
+             $r = $c.Execute($sql)\n\
+             while (-not $r.EOF) {{ [Console]::Out.WriteLine($r.Fields.Item(0).Value); $r.MoveNext() }}\n\
+             }} catch {{ [Console]::Error.WriteLine(\"$_\"); exit 1 }}\n"
+        )
+    }
+
+    /// Ask the index for items named like `name`; each path goes to
+    /// `found` until it returns `false` or `cancel` is set. An error when
+    /// the index can't be asked.
+    pub fn search(
+        name: &str,
+        cancel: &AtomicBool,
+        found: &mut dyn FnMut(PathBuf) -> bool,
+    ) -> Result<(), String> {
+        let script = script(&query(name));
+        let mut cmd = std::process::Command::new("powershell.exe");
+        manta_core::process::NoWindow::no_window(&mut cmd);
+        let mut child = cmd
+            .args([
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-EncodedCommand",
+            ])
+            .arg(manta_plugin::desktop::powershell_encoded(&script))
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("powershell: {e}"))?;
+        let stdout = child.stdout.take().ok_or("powershell: no output")?;
+        let mut stopped = false;
+        for line in std::io::BufReader::new(stdout).lines() {
+            let Ok(line) = line else { break };
+            let line = line.trim_end_matches('\r');
+            if line.is_empty() {
+                continue;
+            }
+            if cancel.load(Ordering::Relaxed) || !found(PathBuf::from(line)) {
+                let _ = child.kill();
+                stopped = true;
+                break;
+            }
+        }
+        let out = child.wait_with_output().map_err(|e| e.to_string())?;
+        if stopped || out.status.success() {
+            return Ok(());
+        }
+        let why = String::from_utf8_lossy(&out.stderr);
+        Err(why.lines().next().unwrap_or("the query failed").to_string())
+    }
 }
 
 /// `/usr/bin/mdfind -0`, killed when cancelled.
-#[cfg_attr(test, allow(dead_code))]
+#[cfg_attr(any(test, not(target_os = "macos")), allow(dead_code))]
 pub struct MdFind;
 
 impl Spotlight for MdFind {
@@ -210,7 +521,6 @@ impl Spotlight for MdFind {
         cancel: Arc<AtomicBool>,
         found: &mut dyn FnMut(PathBuf) -> bool,
     ) -> Result<(), String> {
-        use std::os::unix::ffi::OsStrExt;
         let mut cmd = std::process::Command::new("/usr/bin/mdfind");
         cmd.arg("-0");
         if let Some(d) = only_in {
@@ -258,7 +568,7 @@ impl Spotlight for MdFind {
             if buf.is_empty() {
                 continue;
             }
-            let p = PathBuf::from(std::ffi::OsStr::from_bytes(&buf));
+            let p = path_from_bytes(&buf);
             if cancel.load(Ordering::Relaxed) || !found(p) {
                 if let Ok(mut c) = child.lock() {
                     let _ = c.kill();
@@ -543,7 +853,7 @@ fn run(
 
 /// An entry for a local result, named `name`.
 fn local_hit(path: &Path, name: String) -> Option<Hit> {
-    let vp = VfsPath::new(&path.to_string_lossy());
+    let vp = VfsPath::from_local(path);
     let mut entry = manta_vfs::LocalFs::new().stat(&vp).ok()?;
     entry.name = name;
     let tags = tags::read_tags(path).unwrap_or_default();
@@ -563,7 +873,11 @@ fn run_spotlight(
     let mut batch = Vec::new();
     let mut last = Instant::now();
     let mut more = true;
-    spotlight.search(&query, None, cancel.clone(), &mut |p| {
+    // Without Spotlight the search goes by name; the names it hands over
+    // are candidates and are matched here like in a folder.
+    let terms = Terms::of(&spec.query);
+    let by_name = std::cell::Cell::new(false);
+    let mut take = |p: PathBuf| {
         // Hidden items (Spotlight leaves hidden folders out by itself).
         let hidden = p
             .file_name()
@@ -571,7 +885,21 @@ fn run_spotlight(
         if hidden && !spec.show_hidden {
             return true;
         }
-        let name = p.to_string_lossy().into_owned();
+        if by_name.get()
+            && !p
+                .file_name()
+                .is_some_and(|n| terms.name.matches(&n.to_string_lossy()))
+        {
+            return true;
+        }
+        // Spotlight knows the tags; without it they are read at the file.
+        if by_name.get()
+            && !terms.tags.is_empty()
+            && !tags::read_tags(&p).is_ok_and(|t| tags::matches_tags(&t, &terms.tags))
+        {
+            return true;
+        }
+        let name = VfsPath::from_local(&p).to_string();
         if let Some(h) = local_hit(&p, name) {
             batch.push(h);
         }
@@ -580,7 +908,21 @@ fn run_spotlight(
             last = Instant::now();
         }
         more && !cancel.load(Ordering::Relaxed)
-    })?;
+    };
+    by_name.set(true);
+    // A search for a tag alone: every name is a candidate.
+    let names = if terms.raw_name.trim().is_empty() && !terms.tags.is_empty() {
+        "*"
+    } else {
+        terms.raw_name.as_str()
+    };
+    match spotlight.search_names(names, cancel.clone(), &mut take) {
+        Some(result) => result?,
+        None => {
+            by_name.set(false);
+            spotlight.search(&query, None, cancel.clone(), &mut take)?;
+        }
+    }
     if more {
         out.send(batch);
     }
@@ -676,10 +1018,12 @@ fn read_dir_matches(
                 continue;
             }
         }
+        // Names of hits are `/`-separated on every system, like every
+        // path Manta shows.
         let rel = path
             .strip_prefix(root)
-            .map(|r| r.to_string_lossy().into_owned())
-            .unwrap_or_else(|_| path.to_string_lossy().into_owned());
+            .map(|r| r.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"))
+            .unwrap_or_else(|_| VfsPath::from_local(&path).to_string());
         if let Some(h) = local_hit(&path, rel) {
             hits.push(h);
         }
@@ -1105,7 +1449,7 @@ mod tests {
             query: Query::Text(q.into()),
             scope: Scope::Subfolders,
             fs: Arc::new(manta_vfs::LocalFs::new()),
-            root: VfsPath::new(&root.to_string_lossy()),
+            root: VfsPath::from_local(root),
             local_root: Some(root.to_path_buf()),
             show_hidden: hidden,
         }
@@ -1140,7 +1484,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             h.entry.path.as_str(),
-            tmp.path().join("docs/report.pdf").to_string_lossy()
+            VfsPath::from_local(&tmp.path().join("docs/report.pdf")).as_str()
         );
         assert_eq!(crate::util::display_name(&h.entry.name), "report.pdf");
         assert_eq!(crate::util::display_dir(&h.entry.name), "docs");
@@ -1212,15 +1556,166 @@ mod tests {
         // Named by the full path; vanished files and hidden ones dropped.
         assert_eq!(
             names(&hits),
-            vec![tmp
-                .path()
-                .join("docs/report.pdf")
-                .to_string_lossy()
-                .into_owned()]
+            vec![VfsPath::from_local(&tmp.path().join("docs/report.pdf")).to_string()]
         );
         let q = fake.queries.lock().unwrap();
         assert_eq!(q.len(), 1);
         assert!(q[0].0.contains("kMDItemTextContent"), "{}", q[0].0);
+    }
+
+    /// Without Spotlight "This Mac" (shown as "This Computer") goes by
+    /// name through `locate`: its hits are matched again like in a folder,
+    /// vanished and hidden ones are dropped.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn this_computer_goes_through_locate() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let tmp = tree();
+        std::fs::write(tmp.path().join("docs/.report.swp"), b"x").unwrap();
+        // A stand-in for locate: prints its last argument (the name asked
+        // for) to a file and four paths, NUL-separated.
+        let asked = tmp.path().join("asked.txt");
+        let script = tmp.path().join("locate.sh");
+        let p = |rel: &str| tmp.path().join(rel).to_string_lossy().into_owned();
+        std::fs::write(
+            &script,
+            format!(
+                "#!/bin/sh\nfor a; do last=$a; done\nprintf '%s' \"$last\" > '{}'\n\
+                 printf '%s\\0' '{}' '{}' '{}' '{}'\n",
+                asked.display(),
+                p("docs/report.pdf"),
+                p("missing-report.pdf"),
+                p("docs/.report.swp"),
+                p("docs"),
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let locate: Arc<dyn Spotlight> = Arc::new(LocateSearch {
+            program: Some(script),
+            home: None,
+        });
+        let ctx = egui::Context::default();
+        let mut sp = spec(tmp.path(), "report", false);
+        sp.scope = Scope::Mac;
+        let mut s = Search::start(sp, &ctx, locate);
+        let hits = s.wait(Duration::from_secs(10));
+        // "docs" came from locate but its name doesn't match.
+        assert_eq!(names(&hits), vec![p("docs/report.pdf")]);
+        assert_eq!(std::fs::read_to_string(&asked).unwrap(), "report");
+    }
+
+    #[test]
+    fn windows_index_queries() {
+        use super::windows_index::{like_pattern, query, script};
+        assert_eq!(like_pattern("report"), "%report%");
+        assert_eq!(like_pattern("*.pdf"), "%.pdf");
+        assert_eq!(like_pattern("a?c*"), "a_c%");
+        // What means something to SQL is literal.
+        assert_eq!(like_pattern("100%_[x]'s"), "%100[%][_][[]x]''s%");
+        let q = query("o'neil");
+        assert!(q.ends_with("System.FileName LIKE '%o''neil%'"), "{q}");
+        assert!(q.contains("SCOPE='file:'"), "{q}");
+        // The query is not part of the script's text.
+        let s = script(&q);
+        assert!(
+            !s.contains("neil") && s.contains("Search.CollatorDSO"),
+            "{s}"
+        );
+    }
+
+    /// The real index of this PC answers (or says that it can't): the
+    /// query is valid and every line is a path. Where the search service
+    /// is off the walk takes over, which the next test covers.
+    #[cfg(windows)]
+    #[test]
+    fn the_windows_index_answers() {
+        let cancel = AtomicBool::new(false);
+        let mut seen = Vec::new();
+        let result = super::windows_index::search("*.txt", &cancel, &mut |p| {
+            seen.push(p);
+            seen.len() < 50
+        });
+        match result {
+            Ok(()) => assert!(
+                seen.iter().all(|p| p.is_absolute()
+                    && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("txt"))),
+                "{seen:?}"
+            ),
+            Err(e) => assert!(!e.contains("syntax"), "{e}"),
+        }
+    }
+
+    /// A tag is searched for without Spotlight: the home folder is walked
+    /// and the tags are read at the files.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn this_computer_finds_tagged_items_without_spotlight() {
+        let tmp = tree();
+        let red = Tag::new("Rot", tags::TagColor::Red);
+        if tags::set_tag(&tmp.path().join("docs/report.pdf"), &red, true).is_err() {
+            // A temporary folder that keeps no attributes.
+            return;
+        }
+        tags::set_tag(&tmp.path().join("docs"), &red, true).unwrap();
+        let walker: Arc<dyn Spotlight> = Arc::new(LocateSearch {
+            // Never asked: a tag alone goes by the files.
+            program: Some(tmp.path().join("no-such-locate")),
+            home: Some(tmp.path().to_path_buf()),
+        });
+        let ctx = egui::Context::default();
+        let mut s = Search::start(
+            Spec {
+                query: Query::Tag("rot".into()),
+                scope: Scope::Mac,
+                ..spec(tmp.path(), "", false)
+            },
+            &ctx,
+            walker.clone(),
+        );
+        let mut found = names(&s.wait(Duration::from_secs(10)));
+        found.sort();
+        let p = |rel: &str| VfsPath::from_local(&tmp.path().join(rel)).to_string();
+        assert_eq!(found, vec![p("docs"), p("docs/report.pdf")]);
+        // A name and a tag together: both must match.
+        let mut sp = spec(tmp.path(), "tag:rot report", false);
+        sp.scope = Scope::Mac;
+        let mut s = Search::start(sp, &ctx, walker);
+        assert_eq!(
+            names(&s.wait(Duration::from_secs(10))),
+            vec![p("docs/report.pdf")]
+        );
+    }
+
+    /// No `locate`: the home folder is walked instead.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn this_computer_walks_home_without_locate() {
+        let tmp = tree();
+        std::fs::create_dir_all(tmp.path().join(".cache/deep")).unwrap();
+        std::fs::write(tmp.path().join(".cache/deep/report-cache.bin"), b"x").unwrap();
+        let walker: Arc<dyn Spotlight> = Arc::new(LocateSearch {
+            program: Some(tmp.path().join("no-such-locate")),
+            home: Some(tmp.path().to_path_buf()),
+        });
+        let ctx = egui::Context::default();
+        let mut sp = spec(tmp.path(), "REPORT", false);
+        sp.scope = Scope::Mac;
+        let mut s = Search::start(sp, &ctx, walker);
+        let mut found = names(&s.wait(Duration::from_secs(10)));
+        found.sort();
+        // Everything named *report* below home, but nothing from the
+        // hidden folder.
+        assert!(!found.is_empty());
+        assert!(
+            found.iter().all(|n| n.to_lowercase().contains("report")),
+            "{found:?}"
+        );
+        assert!(found.iter().all(|n| !n.contains(".cache")), "{found:?}");
+        assert!(
+            found.contains(&VfsPath::from_local(&tmp.path().join("docs/report.pdf")).to_string()),
+            "{found:?}"
+        );
     }
 
     #[test]

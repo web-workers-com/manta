@@ -122,6 +122,9 @@ fn zip_listing_stat_and_read() {
     let intro = fs.stat(&p("/docs/guide/intro.md")).unwrap();
     assert_eq!(intro.kind, EntryKind::File);
     assert_eq!(intro.size, 22);
+    // A zip written on Windows carries no Unix permissions (the zip
+    // library marks it as made there); readers show a default.
+    #[cfg(unix)]
     assert_eq!(intro.permissions, Some(0o640));
     let m = intro.modified.expect("mtime").with_timezone(&chrono::Local);
     assert_eq!(

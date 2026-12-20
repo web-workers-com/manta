@@ -10,6 +10,8 @@ pub const ENTRIES: Translations = &[
     ("settings.section.appearance", "Apariencia"),
     ("settings.appearance", "Apariencia"),
     ("settings.appearance.note", "“Automático” sigue el modo claro u oscuro del sistema."),
+    ("settings.symbol_style", "Estilo de símbolos"),
+    ("settings.symbol_style.note", "Estándar muestra nombres de teclas como Ctrl y Mayús y términos neutros. Apple muestra los símbolos de teclas y los términos del Mac. Los atajos no cambian."),
     ("settings.accent", "Color de acentuación"),
     ("settings.accent.note", "Selección, botones y foco. Ahora: {name}."),
     ("settings.section.language", "Idioma"),

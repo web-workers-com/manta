@@ -16,6 +16,11 @@ pub const RESTORE_KEY: &[u8] = b"\x1b[9002~";
 /// Private key sequence bound by the shims to "print and remove the spool
 /// file" (`$MANTA_SPOOL` at startup). Not 9002: bash uses that already.
 pub const ECHO_KEY: &[u8] = b"\x1b[9003~";
+/// Empties the input line of PowerShell's line editor: Ctrl+End deletes
+/// to the end of the line, Ctrl+Home to its start. (A lone Escape would
+/// do it too, but the Windows console reads Escape followed by a
+/// character as Alt and that character.)
+pub const POWERSHELL_CLEAR: &[u8] = b"\x1b[1;5F\x1b[1;5H";
 /// Environment variable telling the shim where the spool file is. The shim
 /// moves it into a shell variable so child processes don't inherit it.
 pub const SPOOL_ENV: &str = "MANTA_SPOOL";
@@ -209,6 +214,44 @@ esac
     .to_owned()
 }
 
+/// What a PowerShell session runs first (after the user's profile): the
+/// prompt reports the folder (OSC 7) and that it is ready (OSC 133;A)
+/// before it draws the user's own prompt, and reading a line reports that
+/// a command starts (OSC 133;C). Lines Manta types start with a space and
+/// stay out of the history, as in zsh and bash, unless the user has a
+/// history filter of their own. `$LASTEXITCODE` is left as it was.
+pub fn powershell_shim() -> String {
+    r#"$global:__manta_prompt = $function:prompt
+function global:prompt {
+  $__manta_code = $global:LASTEXITCODE
+  $__manta_e = [char]27
+  $__manta_b = [char]7
+  $__manta_mark = "$__manta_e]133;A;manta=basic$__manta_b"
+  $__manta_loc = $ExecutionContext.SessionState.Path.CurrentLocation
+  if ($__manta_loc.Provider.Name -eq 'FileSystem') {
+    $__manta_path = (($__manta_loc.ProviderPath -split '\\') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/'
+    $__manta_mark = "$__manta_e]7;file://$env:COMPUTERNAME/$__manta_path$__manta_b" + $__manta_mark
+  }
+  $global:LASTEXITCODE = $__manta_code
+  $__manta_mark + (& $global:__manta_prompt)
+}
+if (Get-Command PSConsoleHostReadLine -ErrorAction SilentlyContinue) {
+  $global:__manta_readline = $function:PSConsoleHostReadLine
+  function global:PSConsoleHostReadLine {
+    $__manta_line = & $global:__manta_readline
+    [Console]::Write("$([char]27)]133;C$([char]7)")
+    $__manta_line
+  }
+  try {
+    if (-not (Get-PSReadLineOption).AddToHistoryHandler) {
+      Set-PSReadLineOption -AddToHistoryHandler { param($line) -not $line.StartsWith(' ') }
+    }
+  } catch {}
+}
+"#
+    .to_owned()
+}
+
 /// Paths of the generated integration for one shell.
 #[derive(Debug, Clone)]
 pub struct ShimPaths {
@@ -253,6 +296,7 @@ pub enum Integration {
 pub fn cd_input(kind: ShellKind, integration: Integration, path: &str) -> Vec<u8> {
     let q = quote(path, kind);
     let cmd = match kind {
+        ShellKind::PowerShell => format!(" Set-Location -LiteralPath {q}\r"),
         ShellKind::Fish => format!(" cd {q}\r"),
         _ => format!(" cd -- {q}\r"),
     };
@@ -271,6 +315,10 @@ pub fn cd_input(kind: ShellKind, integration: Integration, path: &str) -> Vec<u8
             out.extend_from_slice(PUSH_KEY);
             out.extend_from_slice(cmd.as_bytes());
             out.extend_from_slice(RESTORE_KEY);
+        }
+        (ShellKind::PowerShell, _) => {
+            out.extend_from_slice(POWERSHELL_CLEAR);
+            out.extend_from_slice(cmd.as_bytes());
         }
         _ => {
             // Ctrl-E Ctrl-U: end of line, kill to start.
@@ -311,6 +359,10 @@ pub fn run_input(kind: ShellKind, integration: Integration, command: &str) -> Ve
             out.extend_from_slice(PUSH_KEY);
             out.extend_from_slice(cmd.as_bytes());
             out.extend_from_slice(RESTORE_KEY);
+        }
+        (ShellKind::PowerShell, _) => {
+            out.extend_from_slice(POWERSHELL_CLEAR);
+            out.extend_from_slice(cmd.as_bytes());
         }
         _ => {
             out.extend_from_slice(b"\x05\x15");

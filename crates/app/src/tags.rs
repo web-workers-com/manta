@@ -20,6 +20,13 @@
 //!   under it (icons, gallery).
 //! - [`tags_menu`]: the "Tags" submenu of the context menu.
 
+// Linux port: parts of this module are only used by the macOS code paths.
+// Their Linux counterparts come with docs/linux-port.md, package 5.
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, unused_imports, unused_variables, unused_mut)
+)]
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -336,7 +343,155 @@ mod xattr {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Linux: the same attribute, in the `user.` namespace that files' own
+/// attributes live in there (`user.com.apple.metadata:_kMDItemUserTags`),
+/// with the same value as on the Mac. File systems without extended
+/// attributes (FAT, exFAT) can't keep tags.
+#[cfg(target_os = "linux")]
+mod xattr {
+    use std::ffi::CString;
+    use std::io;
+    use std::os::unix::ffi::OsStrExt;
+    use std::path::Path;
+
+    fn c_path(path: &Path) -> io::Result<CString> {
+        CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path contains NUL"))
+    }
+
+    fn c_name(name: &str) -> CString {
+        CString::new(format!("user.{name}")).expect("attribute name")
+    }
+
+    /// "No such attribute", or a file system without attributes.
+    fn none(e: &io::Error) -> bool {
+        matches!(e.raw_os_error(), Some(libc::ENODATA) | Some(libc::ENOTSUP))
+    }
+
+    /// The attribute's value, `None` if the item has none.
+    pub fn get(path: &Path, name: &str) -> io::Result<Option<Vec<u8>>> {
+        let (p, n) = (c_path(path)?, c_name(name));
+        // Twice if the value grew between asking for its size and reading.
+        for _ in 0..2 {
+            // SAFETY: valid C strings; a null buffer asks for the size.
+            let size = unsafe { libc::lgetxattr(p.as_ptr(), n.as_ptr(), std::ptr::null_mut(), 0) };
+            if size < 0 {
+                let e = io::Error::last_os_error();
+                return if none(&e) { Ok(None) } else { Err(e) };
+            }
+            let mut buf = vec![0u8; size as usize];
+            // SAFETY: `buf` has room for `size` bytes.
+            let got = unsafe {
+                libc::lgetxattr(p.as_ptr(), n.as_ptr(), buf.as_mut_ptr().cast(), buf.len())
+            };
+            if got >= 0 {
+                buf.truncate(got as usize);
+                return Ok(Some(buf));
+            }
+            let e = io::Error::last_os_error();
+            if e.raw_os_error() != Some(libc::ERANGE) {
+                return if none(&e) { Ok(None) } else { Err(e) };
+            }
+        }
+        Ok(None)
+    }
+
+    pub fn set(path: &Path, name: &str, value: &[u8]) -> io::Result<()> {
+        let (p, n) = (c_path(path)?, c_name(name));
+        // SAFETY: valid C strings and buffer.
+        let r = unsafe {
+            libc::lsetxattr(
+                p.as_ptr(),
+                n.as_ptr(),
+                value.as_ptr().cast(),
+                value.len(),
+                0,
+            )
+        };
+        if r < 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
+    }
+
+    pub fn remove(path: &Path, name: &str) -> io::Result<()> {
+        let (p, n) = (c_path(path)?, c_name(name));
+        // SAFETY: valid C strings.
+        let r = unsafe { libc::lremovexattr(p.as_ptr(), n.as_ptr()) };
+        if r < 0 {
+            let e = io::Error::last_os_error();
+            return if none(&e) { Ok(()) } else { Err(e) };
+        }
+        Ok(())
+    }
+}
+
+/// Windows: NTFS keeps named streams next to a file's contents, which is
+/// where the attribute goes (`report.pdf:com.apple.metadata…`), with the
+/// same value as on the Mac. A colon can't be part of a stream's name; it
+/// is written as the character macOS itself uses for it when it stores
+/// attributes on a Windows share. Drives without streams (FAT, exFAT)
+/// can't keep tags.
+#[cfg(windows)]
+mod xattr {
+    use std::io;
+    use std::path::{Path, PathBuf};
+
+    /// `file:stream` for the attribute `name` of `path`.
+    fn stream(path: &Path, name: &str) -> PathBuf {
+        let mut s = path.as_os_str().to_os_string();
+        s.push(":");
+        s.push(name.replace(':', "\u{f022}"));
+        PathBuf::from(s)
+    }
+
+    /// Run `change` and give the item its modification time back: writing
+    /// a stream counts as changing the file, a tag shouldn't.
+    fn keeping_mtime(path: &Path, change: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
+        let before = std::fs::symlink_metadata(path).and_then(|m| m.modified());
+        change()?;
+        if let Ok(time) = before {
+            use std::os::windows::fs::OpenOptionsExt as _;
+            // FILE_FLAG_BACKUP_SEMANTICS: folders can be opened too.
+            let item = std::fs::OpenOptions::new()
+                .write(true)
+                .custom_flags(0x0200_0000)
+                .open(path);
+            if let Ok(item) = item {
+                let _ = item.set_modified(time);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn get(path: &Path, name: &str) -> io::Result<Option<Vec<u8>>> {
+        match std::fs::read(stream(path, name)) {
+            Ok(bytes) => Ok(Some(bytes)),
+            // No such stream, or a drive without streams.
+            Err(e)
+                if e.kind() == io::ErrorKind::NotFound
+                    || matches!(e.raw_os_error(), Some(123) | Some(87)) =>
+            {
+                Ok(None)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    pub fn set(path: &Path, name: &str, value: &[u8]) -> io::Result<()> {
+        keeping_mtime(path, || std::fs::write(stream(path, name), value))
+    }
+
+    pub fn remove(path: &Path, name: &str) -> io::Result<()> {
+        if get(path, name)?.is_none() {
+            return Ok(());
+        }
+        keeping_mtime(path, || std::fs::remove_file(stream(path, name)))
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 mod xattr {
     use std::io;
     use std::path::Path;
@@ -1341,6 +1496,55 @@ mod tests {
                 Tag::new("Work", TagColor::None)
             ]
         );
+    }
+
+    /// Linux and Windows keep the tags at the file too.
+    #[cfg(any(target_os = "linux", windows))]
+    #[test]
+    fn tags_are_kept_at_the_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let f = tmp.path().join("report.pdf");
+        std::fs::write(&f, b"contents").unwrap();
+        let d = tmp.path().join("folder");
+        std::fs::create_dir(&d).unwrap();
+        assert!(read_tags(&f).unwrap().is_empty());
+        let red = Tag::new("Rot", TagColor::Red);
+        let work = Tag::new("Arbeit", TagColor::None);
+        let before = std::fs::metadata(&f).unwrap().modified().unwrap();
+        if let Err(e) = set_tag(&f, &red, true) {
+            // A temporary folder on a file system that keeps no
+            // attributes: nothing to test here.
+            eprintln!("no attributes in {}: {e}", tmp.path().display());
+            return;
+        }
+        set_tag(&f, &work, true).unwrap();
+        set_tag(&f, &red, true).unwrap(); // twice: still once
+        assert_eq!(read_tags(&f).unwrap(), vec![red.clone(), work.clone()]);
+        set_tag(&d, &work, true).unwrap();
+        // The file itself is as it was.
+        assert_eq!(std::fs::read(&f).unwrap(), b"contents");
+        #[cfg(windows)]
+        assert_eq!(std::fs::metadata(&f).unwrap().modified().unwrap(), before);
+        let _ = before;
+        let folder = read_folder(tmp.path());
+        assert_eq!(folder.len(), 2);
+        assert_eq!(folder["folder"], vec![work.clone()]);
+        // A copy made by the system keeps them (the stream / attribute
+        // travels with the file) where the system copies attributes.
+        #[cfg(windows)]
+        {
+            let copy = tmp.path().join("copy.pdf");
+            std::fs::copy(&f, &copy).unwrap();
+            assert_eq!(read_tags(&copy).unwrap(), vec![red.clone(), work.clone()]);
+        }
+        // Removing the last tag removes the attribute.
+        set_tag(&f, &red, false).unwrap();
+        set_tag(&f, &Tag::new("ARBEIT", TagColor::None), false).unwrap();
+        assert!(xattr::get(&f, XATTR).unwrap().is_none());
+        assert!(read_tags(&f).unwrap().is_empty());
+        assert!(read_tags(&tmp.path().join("missing"))
+            .unwrap_or_default()
+            .is_empty());
     }
 
     #[cfg(target_os = "macos")]

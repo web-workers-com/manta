@@ -7,6 +7,8 @@ pub enum ShellKind {
     Zsh,
     Bash,
     Fish,
+    /// Windows PowerShell or PowerShell 7 (`powershell.exe`, `pwsh`).
+    PowerShell,
     /// Any other POSIX-ish shell (sh, dash, ksh, …).
     Other,
 }
@@ -15,6 +17,18 @@ impl ShellKind {
     pub fn from_path(path: &std::path::Path) -> ShellKind {
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
         let name = name.trim_start_matches('-');
+        // A Windows path, whatever system this runs on.
+        let lower = name
+            .rsplit('\\')
+            .next()
+            .unwrap_or(name)
+            .to_ascii_lowercase();
+        if matches!(
+            lower.trim_end_matches(".exe"),
+            "powershell" | "pwsh" | "pwsh-preview"
+        ) {
+            return ShellKind::PowerShell;
+        }
         match name {
             n if n == "zsh" || n.starts_with("zsh-") => ShellKind::Zsh,
             n if n == "bash" || n.starts_with("bash-") => ShellKind::Bash,
@@ -33,6 +47,21 @@ impl ShellKind {
 pub fn quote(s: &str, kind: ShellKind) -> String {
     let has_ctrl = s.chars().any(|c| c.is_control());
     match kind {
+        // In single quotes nothing is special but the quote itself,
+        // written twice; PowerShell takes the typographic quotes for one
+        // too. A control character would be a key press: left out (no
+        // Windows file name has one).
+        ShellKind::PowerShell => {
+            let mut out = String::from("'");
+            for c in s.chars().filter(|c| !c.is_control()) {
+                if matches!(c, '\'' | '‘' | '’' | '‚' | '‛') {
+                    out.push(c);
+                }
+                out.push(c);
+            }
+            out.push('\'');
+            out
+        }
         ShellKind::Fish => {
             if has_ctrl {
                 // Fish: outside quotes, `\n`, `\t`, `\xHH` escapes work.
@@ -118,6 +147,23 @@ mod tests {
         assert_eq!(quote("/tmp/it's", ShellKind::Fish), "'/tmp/it\\'s'");
         assert_eq!(quote("/tmp/a\\b", ShellKind::Fish), "'/tmp/a\\\\b'");
         assert_eq!(quote("/tmp/a b\nc", ShellKind::Fish), "/tmp/a\\ b\\nc");
+    }
+
+    #[test]
+    fn powershell_quoting() {
+        let p = ShellKind::PowerShell;
+        assert_eq!(quote(r"C:\Users\a b", p), r"'C:\Users\a b'");
+        assert_eq!(quote("it's $x `y` \"z\"", p), "'it''s $x `y` \"z\"'");
+        assert_eq!(quote("a’b", p), "'a’’b'");
+        assert_eq!(quote("a\rb\x1b", p), "'ab'");
+        use std::path::Path;
+        for name in [
+            r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            "pwsh",
+            "PWSH.EXE",
+        ] {
+            assert_eq!(ShellKind::from_path(Path::new(name)), p, "{name}");
+        }
     }
 
     #[test]

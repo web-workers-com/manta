@@ -2,6 +2,9 @@
 //! result with `ArchiveFs` and compare; extract trees and single files out of
 //! archives with the transfer manager.
 
+// The servers and file modes this needs are Unix ones.
+#![cfg(unix)]
+
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
@@ -37,7 +40,7 @@ fn wait(tm: &TransferManager, id: JobId) -> JobStatus {
 }
 
 fn vp(p: &Path) -> VfsPath {
-    VfsPath::new(p.to_str().unwrap())
+    VfsPath::from_local(p)
 }
 
 /// rel path -> (kind, content or link target, mode)

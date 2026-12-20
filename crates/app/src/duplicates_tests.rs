@@ -24,13 +24,7 @@ type H = Harness<'static, MantaApp>;
 fn wgpu_available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
     *AVAILABLE.get_or_init(|| {
-        let ok = std::panic::catch_unwind(|| {
-            egui_kittest::wgpu::create_render_state(
-                egui_kittest::wgpu::default_wgpu_setup(),
-                egui_wgpu::RendererOptions::PREDICTABLE,
-            )
-        })
-        .is_ok();
+        let ok = std::panic::catch_unwind(crate::test_gpu::render_state).is_ok();
         if !ok {
             eprintln!("duplicates_tests: no wgpu adapter available, skipping renders");
         }
@@ -136,7 +130,7 @@ fn harness(dir: &Path, config: &Path, theme: Theme, language: crate::i18n::Langu
             ));
             crate::theme::install(ctx);
         })
-        .wgpu()
+        .renderer(crate::test_gpu::renderer())
         .build_eframe(move |cc| MantaApp::with_init(&cc.egui_ctx, init));
     h.run_steps(4);
     h
@@ -251,7 +245,7 @@ fn render_duplicates_in(
             let tab = h.state().pane(Side::Left).tab();
             assert_eq!(
                 tab.loc.path.to_string(),
-                dir.join("Backup 2023").to_string_lossy()
+                manta_core::VfsPath::from_local(&dir.join("Backup 2023")).as_str()
             );
             assert_eq!(
                 tab.selected.iter().cloned().collect::<Vec<_>>(),

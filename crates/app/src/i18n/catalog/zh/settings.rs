@@ -10,6 +10,8 @@ pub const ENTRIES: Translations = &[
     ("settings.section.appearance", "外观"),
     ("settings.appearance", "外观"),
     ("settings.appearance.note", "“自动”会跟随系统的浅色和深色模式。"),
+    ("settings.symbol_style", "符号样式"),
+    ("settings.symbol_style.note", "“标准”显示 Ctrl、Shift 等按键名称和通用术语。“Apple”显示 Mac 的按键符号和术语。快捷键本身不变。"),
     ("settings.accent", "强调色"),
     ("settings.accent.note", "用于所选内容、按钮和焦点。当前：{name}。"),
     ("settings.section.language", "语言"),

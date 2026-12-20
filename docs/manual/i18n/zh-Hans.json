@@ -391,6 +391,24 @@
         "反馈",
         "贡献"
       ]
+    },
+    "linux": {
+      "title": "在 Linux 上使用 Manta",
+      "keywords": [
+        "linux",
+        "appimage",
+        "mint",
+        "ubuntu",
+        "符号样式",
+        "apple 模式",
+        "ctrl",
+        "按键名称",
+        "放回原处",
+        "secret service",
+        "gvfs",
+        "bubblewrap",
+        "更新源"
+      ]
     }
   }
 }

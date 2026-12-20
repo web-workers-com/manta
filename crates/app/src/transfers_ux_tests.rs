@@ -20,13 +20,7 @@ use crate::i18n::Locale;
 fn wgpu_available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
     *AVAILABLE.get_or_init(|| {
-        let ok = std::panic::catch_unwind(|| {
-            egui_kittest::wgpu::create_render_state(
-                egui_kittest::wgpu::default_wgpu_setup(),
-                egui_wgpu::RendererOptions::PREDICTABLE,
-            )
-        })
-        .is_ok();
+        let ok = std::panic::catch_unwind(crate::test_gpu::render_state).is_ok();
         if !ok {
             eprintln!("transfers ux: no wgpu adapter available, skipping renders");
         }
@@ -184,7 +178,7 @@ fn render_transfer_resume_states() {
                     .with_pixels_per_point(2.0)
                     .with_theme(theme)
                     .with_context_setup(setup)
-                    .wgpu()
+                    .renderer(crate::test_gpu::renderer())
                     .build_ui(move |ui| {
                         let p = crate::theme::pal(ui);
                         ui.painter().rect_filled(ui.max_rect(), 0.0, p.content);
@@ -249,7 +243,7 @@ fn render_resume_prompt() {
                 .with_pixels_per_point(2.0)
                 .with_theme(theme)
                 .with_context_setup(setup)
-                .wgpu()
+                .renderer(crate::test_gpu::renderer())
                 .build_ui(move |ui| {
                     let p = crate::theme::pal(ui);
                     ui.painter().rect_filled(ui.max_rect(), 0.0, p.content);
@@ -308,7 +302,7 @@ fn render_manual_images_transfers() {
             .with_pixels_per_point(2.0)
             .with_theme(Theme::Light)
             .with_context_setup(setup)
-            .wgpu()
+            .renderer(crate::test_gpu::renderer())
             .build_ui(move |ui| {
                 let p = crate::theme::pal(ui);
                 ui.painter().rect_filled(ui.max_rect(), 0.0, p.content);
@@ -324,7 +318,7 @@ fn render_manual_images_transfers() {
             .with_pixels_per_point(2.0)
             .with_theme(Theme::Light)
             .with_context_setup(setup)
-            .wgpu()
+            .renderer(crate::test_gpu::renderer())
             .build_ui(move |ui| {
                 let p = crate::theme::pal(ui);
                 ui.painter().rect_filled(ui.max_rect(), 0.0, p.content);

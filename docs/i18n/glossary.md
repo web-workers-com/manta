@@ -15,6 +15,8 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `appearance.system` | Auto | Automatisch | 自动 | Automático | Automatique | Automatico | Авто |
 | `appearance.light` | Light | Hell | 浅色 | Claro | Clair | Chiaro | Светлое |
 | `appearance.dark` | Dark | Dunkel | 深色 | Oscuro | Sombre | Scuro | Темное |
+| `symbol_style.standard` | Standard | Standard | 标准 | Estándar | Standard | Standard | Стандартный |
+| `symbol_style.apple` | Apple | Apple | Apple | Apple | Apple | Apple | Apple |
 | `accent.blue` | Blue | Blau | 蓝色 | Azul | Bleu | Blu | Синий |
 | `accent.purple` | Purple | Lila | 紫色 | Morado | Violet | Viola | Фиолетовый |
 | `accent.pink` | Pink | Rosa | 粉色 | Rosa | Rose | Rosa | Розовый |
@@ -48,6 +50,7 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `cmd.move_to_trash` | Move to Trash | In den Papierkorb legen | 移到废纸篓 | Trasladar a la papelera | Placer dans la corbeille | Sposta nel Cestino | Переместить в Корзину |
 | `cmd.delete_permanently` | Delete Immediately… | Sofort löschen … | 立即删除… | Eliminar inmediatamente… | Supprimer immédiatement… | Elimina immediatamente… | Удалить немедленно… |
 | `cmd.empty_trash` | Empty Trash… | Papierkorb entleeren … | 清倒废纸篓… | Vaciar papelera… | Vider la corbeille… | Svuota il Cestino… | Очистить Корзину… |
+| `cmd.put_back` | Put Back | Zurücklegen | 放回原处 | Sacar de la papelera | Remettre | Rimetti | Вернуть |
 | `cmd.undo` | Undo | Widerrufen | 撤销 | Deshacer | Annuler | Annulla | Отменить |
 | `cmd.redo` | Redo | Wiederholen | 重做 | Rehacer | Rétablir | Ripeti | Повторить |
 | `cmd.select_all` | Select All | Alles auswählen | 全选 | Seleccionar todo | Tout sélectionner | Seleziona tutto | Выбрать все |
@@ -79,6 +82,8 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `cmd.appearance_light` | Appearance: Light | Erscheinungsbild: Hell | 外观：浅色 | Apariencia: Claro | Apparence : Clair | Aspetto: Chiaro | Оформление: светлое |
 | `cmd.appearance_dark` | Appearance: Dark | Erscheinungsbild: Dunkel | 外观：深色 | Apariencia: Oscuro | Apparence : Sombre | Aspetto: Scuro | Оформление: темное |
 | `cmd.appearance_system` | Appearance: Auto (System) | Erscheinungsbild: Automatisch (System) | 外观：自动（系统） | Apariencia: Automático (sistema) | Apparence : Automatique (Système) | Aspetto: Automatico (Sistema) | Оформление: авто (системное) |
+| `cmd.symbol_style_standard` | Symbol Style: Standard | Symbolstil: Standard | 符号样式：标准 | Estilo de símbolos: Estándar | Style des symboles : Standard | Stile dei simboli: Standard | Стиль символов: стандартный |
+| `cmd.symbol_style_apple` | Symbol Style: Apple | Symbolstil: Apple | 符号样式：Apple | Estilo de símbolos: Apple | Style des symboles : Apple | Stile dei simboli: Apple | Стиль символов: Apple |
 | `cmd.shortcut.space` | Space | Leertaste | 空格键 | Espacio | Espace | Spazio | Пробел |
 | `cmd.cat.navigate` | Navigate | Navigieren | 导航 | Navegar | Navigation | Naviga | Навигация |
 | `cmd.cat.file` | File | Ablage | 文件 | Archivo | Fichier | File | Файл |
@@ -699,6 +704,7 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `settings.plugins` | Plugins | Plugins | 插件 | Plugins | Plug-ins | Plug-in | Плагины |
 | `settings.section.appearance` | Appearance | Erscheinungsbild | 外观 | Apariencia | Apparence | Aspetto | Оформление |
 | `settings.appearance` | Appearance | Erscheinungsbild | 外观 | Apariencia | Apparence | Aspetto | Оформление |
+| `settings.symbol_style` | Symbol style | Symbolstil | 符号样式 | Estilo de símbolos | Style des symboles | Stile dei simboli | Стиль символов |
 | `settings.accent` | Accent colour | Akzentfarbe | 强调色 | Color de acentuación | Couleur d’accentuation | Colore di accento | Цвет акцента |
 | `settings.section.language` | Language | Sprache | 语言 | Idioma | Langue | Lingua | Язык |
 | `settings.language` | Language | Sprache | 语言 | Idioma | Langue | Lingua | Язык |
@@ -798,6 +804,8 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `update.settings.reset` | Reset | Zurücksetzen | 还原 | Restablecer | Réinitialiser | Ripristina | Сбросить |
 | `update.settings.disabled` | Updates aren’t set up in this build | Updates sind in diesem Build nicht eingerichtet | 此版本未设置更新 | Las actualizaciones no están configuradas en esta versión | Les mises à jour ne sont pas configurées dans cette version | Gli aggiornamenti non sono configurati in questa build | В этой сборке обновления не настроены |
 | `update.disabled.invalid` | Its update settings are invalid: {error} | Seine Update-Einstellungen sind ungültig: {error} | 其更新设置无效：{error} | Sus ajustes de actualización no son válidos: {error} | Ses réglages de mise à jour ne sont pas valides : {error} | Le sue impostazioni di aggiornamento non sono valide: {error} | Ее настройки обновлений недействительны: {error} |
+| `update.installing.plain` | Installing … | Wird installiert … | 正在安装… | Instalando… | Installation… | Installazione… | Установка… |
+| `update.blocker.appimage` | Manta doesn't run as an AppImage | Manta läuft nicht als AppImage | Manta 不是以 AppImage 方式运行 | Manta no se ejecuta como AppImage | Manta ne s’exécute pas en tant qu’AppImage | Manta non è in esecuzione come AppImage | Manta запущена не как AppImage |
 
 ## App: Help
 
@@ -1416,6 +1424,7 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `default.count-lines` | Count Lines | Zeilen zählen | 统计行数 | Contar líneas | Compter les lignes | Conta righe | Подсчитать строки |
 | `default.sha256` | Calculate SHA-256 | SHA-256 berechnen | 计算 SHA-256 | Calcular SHA-256 | Calculer le SHA-256 | Calcola SHA-256 | Рассчитать SHA-256 |
 | `default.rsync-other` | Copy to Other Pane (rsync) | Per rsync in anderen Bereich | 拷贝到另一个面板（rsync） | Copiar al otro panel (rsync) | Copier dans l’autre sous-fenêtre (rsync) | Copia nell’altro pannello (rsync) | Копировать в другую панель (rsync) |
+| `default.copy-other` | Copy to Other Pane (robocopy) | Per robocopy in anderen Bereich | 拷贝到另一个面板（robocopy） | Copiar al otro panel (robocopy) | Copier dans l’autre sous-fenêtre (robocopy) | Copia nell’altro pannello (robocopy) | Копировать в другую панель (robocopy) |
 
 ## Plugin: Batch Rename
 
@@ -1576,6 +1585,16 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `term.settings.option_meta` | Use Option as Meta key | Wahltaste als Meta-Taste verwenden | 将 Option 键用作 Meta 键 | Usar Opción como tecla Meta | Utiliser Option comme touche Méta | Usa Opzione come tasto Meta | Использовать Option как клавишу Meta |
 | `term.settings.follow` | Pane follows terminal cd | Bereich folgt „cd“ im Terminal | 面板跟随终端 cd | El panel sigue a cd del terminal | La sous-fenêtre suit « cd » du terminal | Il pannello segue “cd” nel terminale | Панель следует за cd в Терминале |
 | `term.settings.show_actions` | Show file actions in terminal | Dateiaktionen im Terminal zeigen | 在终端中显示文件操作 | Mostrar acciones de archivo en el terminal | Afficher les actions sur fichier dans le terminal | Mostra azioni sui file nel terminale | Показывать действия с файлами в Терминале |
+| `term.settings.colors` | Colors | Farben | 颜色 | Colores | Couleurs | Colori | Цвета |
+| `term.settings.colors.custom` | Use custom colors | Eigene Farben verwenden | 使用自定颜色 | Usar colores propios | Utiliser des couleurs personnalisées | Usa colori personalizzati | Использовать свои цвета |
+| `term.settings.colors.text` | Text | Schrift | 文本 | Texto | Texte | Testo | Текст |
+| `term.settings.colors.background` | Background | Hintergrund | 背景 | Fondo | Arrière-plan | Sfondo | Фон |
+| `term.settings.colors.cursor` | Cursor | Einfügemarke | 光标 | Cursor de texto | Curseur | Cursore | Курсор |
+| `term.settings.colors.normal` | Normal colors | Normale Farben | 普通颜色 | Colores normales | Couleurs normales | Colori normali | Обычные цвета |
+| `term.settings.colors.bright` | Bright colors | Helle Farben | 明亮颜色 | Colores brillantes | Couleurs vives | Colori brillanti | Яркие цвета |
+| `term.settings.colors.bold_bright` | Show bold text in bright colors | Fette Schrift in hellen Farben zeigen | 用明亮颜色显示粗体文本 | Mostrar el texto en negrita con colores brillantes | Afficher le texte en gras avec les couleurs vives | Mostra il testo in grassetto con i colori brillanti | Показывать жирный текст яркими цветами |
+| `term.settings.colors.bold_color` | Separate color for bold text | Eigene Farbe für fette Schrift | 粗体文本使用单独的颜色 | Color propio para el texto en negrita | Couleur distincte pour le texte en gras | Colore separato per il testo in grassetto | Отдельный цвет для жирного текста |
+| `term.settings.colors.import` | Import from GNOME Terminal | Aus GNOME Terminal übernehmen | 从 GNOME 终端导入 | Importar de GNOME Terminal | Importer depuis GNOME Terminal | Importa da GNOME Terminal | Импортировать из GNOME Terminal |
 | `term.more` | … (+{n} more) | … (+{n} weitere) | …（另有 {n} 个） | … (+{n} más) | … (+{n} autres) | … (+{n} altri) | … (еще +{n}) |
 | `term.verb.copy` | copy | kopieren | 拷贝 | copiar | copier | copia | копировать |
 | `term.verb.move` | move | bewegen | 移动 | mover | déplacer | sposta | переместить |

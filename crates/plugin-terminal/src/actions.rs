@@ -86,23 +86,34 @@ fn trim_slash(s: &str) -> &str {
 /// `/tmp/x` works for a shell in `/private/tmp`.
 pub fn local_display(path: &str, cwd: Option<&Dir>) -> String {
     let path = trim_slash(path).to_owned();
-    let Some(cwd) = cwd else { return path };
+    let local = VfsPath::new(&path).to_local();
+    // Without a shorter way the shell gets the path as the system writes
+    // it (`C:\Users\me` on Windows).
+    let on_drive = {
+        let b = path.as_bytes();
+        b.len() >= 3 && b[0] == b'/' && b[1].is_ascii_alphabetic() && b[2] == b':'
+    };
+    let native = if cfg!(windows) && on_drive {
+        local.to_string_lossy().into_owned()
+    } else {
+        path.clone()
+    };
+    let Some(cwd) = cwd else { return native };
+    // Compared as `/`-separated paths on every system.
+    let spell = |p: &Path| VfsPath::from_local(p).to_string();
     let mut candidates = vec![path.clone()];
     // The canonical form of the parent (the item itself may be gone).
-    let p = Path::new(&path);
+    let p = local.as_path();
     if let (Some(parent), Some(name)) = (p.parent(), p.file_name()) {
         if let Ok(c) = std::fs::canonicalize(parent) {
-            candidates.push(c.join(name).to_string_lossy().into_owned());
+            candidates.push(spell(&c.join(name)));
         }
     }
     if let Ok(c) = std::fs::canonicalize(p) {
-        candidates.push(c.to_string_lossy().into_owned());
+        candidates.push(spell(&c));
     }
-    let bases = [
-        cwd.raw.to_string_lossy().into_owned(),
-        cwd.canon.to_string_lossy().into_owned(),
-    ];
-    let mut best = path.clone();
+    let bases = [spell(&cwd.raw), spell(&cwd.canon)];
+    let mut best = native;
     for c in &candidates {
         for b in &bases {
             if let Some(r) = relative_to(c, b) {
@@ -315,11 +326,19 @@ pub fn command(a: &FileAction, ctx: ShellCtx) -> String {
             }
         },
         // Only local items go to the Trash; shown as the move it is.
+        #[cfg(target_os = "macos")]
         FileActionKind::Trash => {
             let (mut raws, mut args) = source_args(a, &src, ctx);
             raws.push("~/.Trash/".into());
             args.push("~/.Trash/".into());
             join("mv", &raws, &args)
+        }
+        // Elsewhere the Trash is more than a folder (an info file per
+        // item); the command that does the same is `gio trash`.
+        #[cfg(not(target_os = "macos"))]
+        FileActionKind::Trash => {
+            let (raws, args) = source_args(a, &src, ctx);
+            join("gio trash", &raws, &args)
         }
         FileActionKind::Rename if a.renames.len() > 1 => {
             // Batch rename: one `mv` per pair (at most MAX_LISTED).
@@ -488,7 +507,7 @@ fn s3_uri(path: &VfsPath, dir: bool) -> String {
 /// without an extension are taken as folders (the action doesn't say).
 fn looks_like_dir(path: &VfsPath, side: &Side) -> bool {
     match side.remote {
-        None => Path::new(path.as_str()).is_dir(),
+        None => path.to_local().is_dir(),
         Some(_) => !path.file_name().contains('.'),
     }
 }
@@ -1476,7 +1495,7 @@ mod tests {
         // Shell reports the canonical cwd, the pane spells it differently
         // (on macOS /var → /private/var).
         let d = Dir::new(canon.clone(), canon.clone());
-        let spelled = tmp.path().join("f").to_string_lossy().into_owned();
+        let spelled = VfsPath::from_local(&tmp.path().join("f")).to_string();
         assert_eq!(local_display(&spelled, Some(&d)), "f");
     }
 
@@ -1510,9 +1529,15 @@ mod tests {
     #[test]
     fn trash_is_shown_as_a_move_to_the_trash() {
         let a = act(FileActionKind::Trash, &["/work/a", "/work/b c"], None);
+        #[cfg(target_os = "macos")]
         assert_eq!(cmd_in(&a, "/work"), "mv 'a' 'b c' ~/.Trash/");
+        #[cfg(not(target_os = "macos"))]
+        assert_eq!(cmd_in(&a, "/work"), "gio trash 'a' 'b c'");
         let a = act(FileActionKind::Trash, &["/work/-x"], None);
+        #[cfg(target_os = "macos")]
         assert_eq!(cmd_in(&a, "/work"), "mv -- '-x' ~/.Trash/");
+        #[cfg(not(target_os = "macos"))]
+        assert_eq!(cmd_in(&a, "/work"), "gio trash -- '-x'");
         assert!(short_label(&a).contains("-x"));
     }
 

@@ -9,6 +9,8 @@ pub const ENTRIES: Entries = &[
     ("settings.section.appearance", "Appearance", "Erscheinungsbild"),
     ("settings.appearance", "Appearance", "Erscheinungsbild"),
     ("settings.appearance.note", "Auto follows the system's light and dark mode.", "„Automatisch“ folgt dem hellen oder dunklen Modus des Systems."),
+    ("settings.symbol_style", "Symbol style", "Symbolstil"),
+    ("settings.symbol_style.note", "Standard shows key names such as Ctrl and Shift and neutral terms. Apple shows the Mac's key symbols and terms. The shortcuts themselves stay the same.", "„Standard“ zeigt Tastennamen wie Strg und Umschalt und neutrale Begriffe. „Apple“ zeigt die Tastensymbole und Begriffe des Mac. Die Kürzel selbst bleiben gleich."),
     ("settings.accent", "Accent colour", "Akzentfarbe"),
     ("settings.accent.note", "Selection, buttons and focus. Now: {name}.", "Auswahl, Tasten und Fokus. Aktuell: {name}."),
     ("settings.section.language", "Language", "Sprache"),

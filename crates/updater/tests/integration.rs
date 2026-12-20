@@ -1,6 +1,11 @@
 //! End-to-end tests of the engine against a local HTTP server on 127.0.0.1:
 //! a fake, ad-hoc-signed app bundle is published, checked, downloaded,
 //! prepared and installed into a temp "Applications" folder.
+//!
+//! macOS only: the fixture is an app bundle signed with `codesign`, and the
+//! engine verifies and swaps exactly that.
+
+#![cfg(target_os = "macos")]
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};

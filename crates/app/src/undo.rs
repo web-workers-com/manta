@@ -261,7 +261,7 @@ fn name_of(p: &Path) -> String {
 }
 
 fn local_vfs_path(p: &Path) -> VfsPath {
-    VfsPath::new(&p.to_string_lossy())
+    VfsPath::from_local(p)
 }
 
 /// The Undo and Redo stacks.

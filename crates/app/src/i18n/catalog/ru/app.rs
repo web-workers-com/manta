@@ -73,6 +73,8 @@ pub const ENTRIES: Translations = &[
     ("error.empty_trash_some.many", "Не удалось удалить {count} объектов в Корзине"),
     ("error.empty_trash_some.other", "Не удалось удалить {count} объекта в Корзине"),
     ("error.trash.single", "Не удалось переместить «{name}» в Корзину"),
+    ("error.put_back.exists", "Место занято: {path} уже существует. Ничего не заменено."),
+    ("error.put_back.unknown", "Корзина не хранит сведений о том, где находился этот объект."),
     ("error.trash.one", "Не удалось переместить {count} объект в Корзину"),
     ("error.trash.few", "Не удалось переместить {count} объекта в Корзину"),
     ("error.trash.many", "Не удалось переместить {count} объектов в Корзину"),

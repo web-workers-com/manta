@@ -197,7 +197,7 @@ fn harness(state: State, theme: Theme, size: egui::Vec2) -> Harness<'static, Sta
         .with_theme(theme)
         .allow_missing_glyphs()
         .with_context_setup(setup_ctx)
-        .wgpu()
+        .renderer(gpu_renderer())
         .build_ui_state(
             |ui, s: &mut State| {
                 let rect = ui.max_rect();
@@ -479,4 +479,13 @@ fn render_remote_and_job() {
         h.state_mut().plugin.disable();
     }
     set_thread_lang(None);
+}
+
+/// A GPU renderer for a harness, in place of `.wgpu()`. Devices are created
+/// one at a time: creating several at the same moment crashes the test
+/// process on Windows now and then.
+fn gpu_renderer() -> egui_kittest::wgpu::WgpuTestRenderer {
+    static CREATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one_at_a_time = CREATE.lock().unwrap_or_else(|e| e.into_inner());
+    egui_kittest::wgpu::WgpuTestRenderer::new()
 }

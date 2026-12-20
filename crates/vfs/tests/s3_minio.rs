@@ -366,7 +366,7 @@ fn s3_backend_against_minio() {
     // TransferManager: LocalFs -> S3 -> LocalFs, then delete on S3.
     let td = tempfile::tempdir().unwrap();
     let root = td.path().canonicalize().unwrap();
-    let lp = |s: &str| VfsPath::new(root.join(s).to_str().unwrap());
+    let lp = |s: &str| VfsPath::from_local(&root.join(s));
     std::fs::create_dir_all(root.join("project/src/empty")).unwrap();
     std::fs::write(root.join("project/README.md"), b"readme").unwrap();
     std::fs::write(root.join("project/src/main.rs"), noise(300_000, 3)).unwrap();
@@ -543,7 +543,7 @@ fn s3_resume_against_minio() {
     std::fs::write(root.join("movie.bin"), &data).unwrap();
     let local: SharedVfs = Arc::new(LocalFs::new());
     let src = local
-        .stat(&VfsPath::new(root.join("movie.bin").to_str().unwrap()))
+        .stat(&VfsPath::from_local(&root.join("movie.bin")))
         .unwrap();
     let session = interrupted_upload(&s3, "/res/movie.bin", &data, 2 * PART_SIZE + 1);
     let s3_cfg = cfg(port, SECRET, "");

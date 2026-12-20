@@ -8,3 +8,11 @@ license.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 chrono.workspace = true
+
+# The Recycle Bin (recycle_bin.rs): the user's SID names its folder. The
+# version the dependencies already bring in.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile = "3"

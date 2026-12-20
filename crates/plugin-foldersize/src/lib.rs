@@ -159,7 +159,7 @@ impl FolderSizePlugin {
                 if let Some(h) = &self.handle {
                     h.send(HostRequest::Navigate {
                         pane: pane.pane,
-                        path: VfsPath::new(&path.to_string_lossy()),
+                        path: VfsPath::from_local(&path),
                     });
                 }
             }
@@ -176,7 +176,7 @@ impl Default for FolderSizePlugin {
 /// Local paths a finished file action changed.
 fn touched_paths(a: &manta_plugin::FileAction) -> Vec<PathBuf> {
     let mut v = Vec::new();
-    let p = |x: &VfsPath| PathBuf::from(x.as_str());
+    let p = |x: &VfsPath| x.to_local();
     if a.src_local {
         for s in &a.sources {
             v.push(p(s));
@@ -300,11 +300,7 @@ impl Plugin for FolderSizePlugin {
                     }
                     return;
                 }
-                let paths = pane
-                    .selection
-                    .iter()
-                    .map(|p| PathBuf::from(p.as_str()))
-                    .collect();
+                let paths = pane.selection.iter().map(|p| p.to_local()).collect();
                 self.send(Msg::Measure {
                     pane: pane.pane,
                     paths,
@@ -351,10 +347,7 @@ pub fn pane_state(pane: PaneId, dir: Option<&std::path::Path>) -> PaneState {
     PaneState {
         remote: None,
         pane,
-        path: dir.map_or_else(
-            || VfsPath::new("/var/www"),
-            |d| VfsPath::new(&d.to_string_lossy()),
-        ),
+        path: dir.map_or_else(|| VfsPath::new("/var/www"), VfsPath::from_local),
         local_path: dir.map(|d| d.to_path_buf()),
         protocol: if dir.is_some() {
             manta_core::Protocol::Local

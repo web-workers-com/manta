@@ -54,7 +54,7 @@ pub fn expand_globs(root: &str, patterns: &[V], marker: &str) -> Vec<String> {
             let mut next = Vec::new();
             for d in &cur {
                 if seg.contains(['*', '?', '[']) {
-                    let Ok(rd) = std::fs::read_dir(d) else {
+                    let Ok(rd) = std::fs::read_dir(super::local(d)) else {
                         continue;
                     };
                     let mut names: Vec<String> = rd

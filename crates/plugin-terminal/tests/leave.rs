@@ -48,7 +48,7 @@ fn smb() -> RemoteEndpoint {
 fn pane(dir: &Path, remote: Option<RemoteEndpoint>) -> PaneState {
     PaneState {
         pane: PaneId::Left,
-        path: VfsPath::new(&dir.to_string_lossy()),
+        path: VfsPath::from_local(dir),
         local_path: Some(dir.to_path_buf()),
         protocol: if remote.is_some() {
             Protocol::Smb

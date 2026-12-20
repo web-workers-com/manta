@@ -150,7 +150,7 @@ fn open_archive_breadcrumb_up_history_and_read_only() {
     {
         let t = app(&mut h).pane(Side::Left).tab();
         assert!(t.loc.archive.is_none());
-        assert_eq!(t.loc.path, VfsPath::new(&fx.root.to_string_lossy()));
+        assert_eq!(t.loc.path, VfsPath::from_local(&fx.root));
         assert!(t.selected.contains("site-backup.zip"), "{:?}", t.selected);
     }
     // History goes back into the archive and forward out again.

@@ -21,6 +21,13 @@
 //! fake. The open / reveal Apple Events arrive in [`native`] (macOS), are
 //! queued with [`push_request`] and applied by the app on the next frame.
 
+// Linux port: parts of this module are only used by the macOS code paths.
+// Their Linux counterparts come with docs/linux-port.md, package 5.
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, unused_imports, unused_variables, unused_mut)
+)]
+
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
@@ -442,6 +449,71 @@ pub fn plan(req: &OpenRequest, is_dir: &dyn Fn(&Path) -> bool) -> Vec<OpenPlan> 
         dir: parent.to_path_buf(),
         select,
     }]
+}
+
+/// The requests in command-line arguments: paths or `file://` URLs.
+/// Folders are opened, files revealed in their folder; arguments that
+/// start with `-` and paths that don't exist are skipped. Relative paths
+/// count from the current directory.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub fn requests_from_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Vec<OpenRequest> {
+    let mut open = Vec::new();
+    let mut reveal = Vec::new();
+    for arg in args {
+        let text = arg.to_string_lossy();
+        if text.starts_with('-') {
+            continue;
+        }
+        let path = match text.strip_prefix("file://") {
+            Some(rest) => PathBuf::from(percent_decode(rest)),
+            None => PathBuf::from(&arg),
+        };
+        let path = std::path::absolute(&path).unwrap_or(path);
+        if path.is_dir() {
+            open.push(path);
+        } else if path.exists() {
+            reveal.push(path);
+        }
+    }
+    let mut reqs = Vec::new();
+    if !open.is_empty() {
+        reqs.push(OpenRequest {
+            kind: RequestKind::Open,
+            paths: open,
+        });
+    }
+    if !reveal.is_empty() {
+        reqs.push(OpenRequest {
+            kind: RequestKind::Reveal,
+            paths: reveal,
+        });
+    }
+    reqs
+}
+
+/// `%41` → `A` in the path of a `file://` URL (invalid escapes stay).
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = (bytes[i] == b'%')
+            .then(|| bytes.get(i + 1..i + 3))
+            .flatten()
+            .and_then(|h| std::str::from_utf8(h).ok())
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        match hex {
+            Some(b) => {
+                out.push(b);
+                i += 3;
+            }
+            None => {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 static QUEUE: Mutex<Vec<OpenRequest>> = Mutex::new(Vec::new());

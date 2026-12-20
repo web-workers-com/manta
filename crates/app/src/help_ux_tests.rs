@@ -132,6 +132,11 @@ fn palette_source_code_opens_the_repository() {
 /// prefilled with the Manta version, the macOS version and the chip
 /// (recorded in tests, no browser).
 #[test]
+// Linux port: hidden outside macOS (docs/linux-port.md, package 5i).
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "the issue forms are offered on macOS only"
+)]
 fn palette_report_issue_opens_the_prefilled_bug_form() {
     for (locale, query) in [
         (Locale::En, "report an issue"),
@@ -170,6 +175,11 @@ fn palette_report_issue_opens_the_prefilled_bug_form() {
 
 /// "Idee vorschlagen …" / "Suggest an Idea…" opens the feature request form.
 #[test]
+// Linux port: hidden outside macOS (docs/linux-port.md, package 5i).
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "the issue forms are offered on macOS only"
+)]
 fn palette_suggest_idea_opens_the_feature_form() {
     for (locale, query) in [(Locale::En, "idea"), (Locale::De, "idee")] {
         let fx = fixture();
@@ -516,6 +526,11 @@ fn render_help() {
 
 /// Settings → General → About Manta → Feedback: the prefilled bug form.
 #[test]
+// Linux port: hidden outside macOS (docs/linux-port.md, package 5i).
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "the issue forms are offered on macOS only"
+)]
 fn settings_about_feedback_row() {
     let fx = fixture();
     let mut h = harness_with(&fx, WIDE, Theme::Light, false);

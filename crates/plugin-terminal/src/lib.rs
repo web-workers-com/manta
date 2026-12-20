@@ -23,6 +23,8 @@ pub mod actions;
 pub mod echo;
 pub mod escape;
 pub mod follow;
+#[cfg(all(unix, not(target_os = "macos")))]
+pub mod gnome;
 pub mod i18n;
 pub mod keys;
 pub mod osc;
@@ -209,7 +211,7 @@ fn shell_dir(pane: &PaneState, target: &Target) -> Option<PathBuf> {
     match target {
         Target::Local => pane.local_path.clone(),
         Target::NoShell => None,
-        _ => Some(PathBuf::from(pane.path.as_str())),
+        _ => Some(pane.path.to_local()),
     }
 }
 
@@ -232,7 +234,7 @@ pub fn route(a: &FileAction, shells: &[(PaneId, Option<PathBuf>)]) -> Vec<PaneId
         (FileActionKind::Copy | FileActionKind::Move | FileActionKind::Sync, Some(d))
             if a.dst_local =>
         {
-            let p = PathBuf::from(d.as_str());
+            let p = d.to_local();
             Some(std::fs::canonicalize(&p).unwrap_or(p))
         }
         _ => None,
@@ -254,6 +256,9 @@ static SPOOL_COUNTER: AtomicU64 = AtomicU64::new(0);
 pub struct TerminalPlugin {
     handle: Option<PluginHandle>,
     settings: Settings,
+    /// What the last import of colours did (shown beside its button).
+    #[cfg(all(unix, not(target_os = "macos")))]
+    import_note: Option<String>,
     panes: HashMap<PaneId, PaneTerm>,
     /// Which terminals showed the start of a running file action (its
     /// result goes to the same ones).
@@ -272,6 +277,8 @@ impl TerminalPlugin {
         TerminalPlugin {
             handle: None,
             settings: Settings::default(),
+            #[cfg(all(unix, not(target_os = "macos")))]
+            import_note: None,
             panes: HashMap::new(),
             routes: HashMap::new(),
             remote_override: None,
@@ -552,7 +559,7 @@ impl TerminalPlugin {
             return;
         };
         let settings = self.settings.clone();
-        let theme = Theme::from_visuals(ui.visuals());
+        let theme = settings.colors.apply(Theme::from_visuals(ui.visuals()));
         let font = FontId::monospace(settings.font_size);
         let bold_font = FontId::new(
             settings.font_size,
@@ -1274,11 +1281,7 @@ impl Plugin for TerminalPlugin {
             return;
         }
         if let PluginEvent::RunInTerminal { pane, command, cwd } = event {
-            self.run_in_terminal(
-                *pane,
-                command,
-                cwd.as_ref().map(|c| PathBuf::from(c.as_str())),
-            );
+            self.run_in_terminal(*pane, command, cwd.as_ref().map(|c| c.to_local()));
             return;
         }
         if let PluginEvent::DirectoryChanged(state) = event {
@@ -1426,6 +1429,10 @@ impl Plugin for TerminalPlugin {
                 .on_hover_text(tr!("term.settings.show_actions.tip"));
                 ui.end_row();
             });
+        ui.add_space(10.0);
+        ui.strong(tr!("term.settings.colors"));
+        ui.add_space(2.0);
+        self.colors_ui(ui);
         if self.settings != before {
             self.settings = self.settings.clone().sanitized_keep_shell();
             if self.settings.scrollback_lines != before.scrollback_lines {
@@ -1442,6 +1449,101 @@ impl Plugin for TerminalPlugin {
             self.save_settings();
         }
         true
+    }
+}
+
+/// A colour swatch that opens the colour picker.
+fn swatch(ui: &mut egui::Ui, color: &mut settings::Rgb) -> egui::Response {
+    ui.color_edit_button_srgb(&mut color.0)
+}
+
+impl TerminalPlugin {
+    /// The terminal's own colours: off (as the app), or text, background,
+    /// cursor and the 16 colours programs choose from.
+    fn colors_ui(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(
+            &mut self.settings.colors.custom,
+            tr!("term.settings.colors.custom"),
+        )
+        .on_hover_text(tr!("term.settings.colors.custom.tip"));
+        if self.settings.colors.custom {
+            let c = &mut self.settings.colors;
+            egui::Grid::new("manta-terminal-colors")
+                .num_columns(2)
+                .spacing([12.0, 6.0])
+                .show(ui, |ui| {
+                    let label = ui.label(tr!("term.settings.colors.text"));
+                    swatch(ui, &mut c.foreground).labelled_by(label.id);
+                    ui.end_row();
+                    let label = ui.label(tr!("term.settings.colors.background"));
+                    swatch(ui, &mut c.background).labelled_by(label.id);
+                    ui.end_row();
+                    let label = ui.label(tr!("term.settings.colors.cursor"));
+                    swatch(ui, &mut c.cursor).labelled_by(label.id);
+                    ui.end_row();
+                    for (row, key) in [
+                        tr!("term.settings.colors.normal"),
+                        tr!("term.settings.colors.bright"),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    {
+                        ui.label(key);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            for slot in &mut c.palette[row * 8..row * 8 + 8] {
+                                swatch(ui, slot);
+                            }
+                        });
+                        ui.end_row();
+                    }
+                });
+            ui.checkbox(
+                &mut c.bold_is_bright,
+                tr!("term.settings.colors.bold_bright"),
+            )
+            .on_hover_text(tr!("term.settings.colors.bold_bright.tip"));
+            ui.horizontal(|ui| {
+                let mut own = c.bold.is_some();
+                ui.checkbox(&mut own, tr!("term.settings.colors.bold_color"));
+                match (own, &mut c.bold) {
+                    (true, Some(color)) => {
+                        swatch(ui, color);
+                    }
+                    (true, bold @ None) => *bold = Some(c.foreground),
+                    (false, bold) => *bold = None,
+                }
+            });
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if ui
+                    .button(tr!("term.settings.colors.import"))
+                    .on_hover_text(tr!("term.settings.colors.import.tip"))
+                    .clicked()
+                {
+                    self.import_note = Some(
+                        match gnome::import(&gnome::read_desktop, &self.settings.colors) {
+                            Some(got) => {
+                                self.settings.colors = got.colors;
+                                if got.name.is_empty() {
+                                    tr!("term.settings.colors.imported").to_string()
+                                } else {
+                                    tr!("term.settings.colors.imported_named", name = got.name)
+                                        .to_string()
+                                }
+                            }
+                            None => tr!("term.settings.colors.import_failed").to_string(),
+                        },
+                    );
+                }
+                if let Some(note) = &self.import_note {
+                    ui.weak(note);
+                }
+            });
+        }
     }
 }
 
@@ -1481,7 +1583,7 @@ mod tests {
         assert_eq!(t.debug_runs_waiting(PaneId::Left), 0);
         assert_eq!(
             t.panes[&PaneId::Right].queued_runs[0],
-            ("ls".to_string(), Some(PathBuf::from("/tmp")))
+            ("ls".to_string(), Some(VfsPath::new("/tmp").to_local()))
         );
         assert_eq!(short_command("a\nb"), "a");
         assert_eq!(short_command(&"x".repeat(50)).chars().count(), 40);
@@ -1524,7 +1626,7 @@ mod tests {
             vec![VfsPath::new("/x/a")],
         );
         // Spelled differently from the canonical cwd (macOS /var → /private/var).
-        a.destination = Some(VfsPath::new(&tmp.path().to_string_lossy()));
+        a.destination = Some(VfsPath::from_local(tmp.path()));
         let both = [
             (PaneId::Left, Some(PathBuf::from("/x"))),
             (PaneId::Right, Some(dest.clone())),

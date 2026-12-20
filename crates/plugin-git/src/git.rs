@@ -22,6 +22,7 @@ pub struct RepoLocation {
 /// A `git` command for `dir` with a predictable, non-interactive environment.
 pub fn git(dir: &Path) -> Command {
     let mut c = Command::new("git");
+    manta_core::process::NoWindow::no_window(&mut c);
     c.arg("-C")
         .arg(dir)
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -40,7 +41,7 @@ pub fn git_ro(dir: &Path) -> Command {
 }
 
 pub fn available() -> bool {
-    Command::new("git")
+    manta_core::process::NoWindow::no_window(&mut Command::new("git"))
         .arg("--version")
         .stdout(Stdio::null())
         .stderr(Stdio::null())

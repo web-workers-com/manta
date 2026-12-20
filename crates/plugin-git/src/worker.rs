@@ -126,7 +126,7 @@ enum Relevance {
 /// Classify a watcher path. `root` and `git_dir` must be canonical.
 fn relevance(path: &Path, root: &Path, git_dir: &Path) -> Relevance {
     if let Ok(rel) = path.strip_prefix(git_dir) {
-        let rel = rel.to_string_lossy();
+        let rel = rel.to_string_lossy().replace('\\', "/");
         if rel.ends_with(".lock") {
             return Relevance::Ignore;
         }
@@ -231,6 +231,19 @@ impl Worker {
         let tx = self.tx.clone();
         let mut w = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             let msg = match res {
+                // inotify (Linux) also reports reads: every `git status`
+                // opens `.git/index`, which would start the next status,
+                // forever. Only a file closed after writing says something
+                // changed. FSEvents (macOS) never sends access events.
+                Ok(ev)
+                    if matches!(ev.kind, notify::EventKind::Access(a)
+                    if !matches!(
+                        a,
+                        notify::event::AccessKind::Close(notify::event::AccessMode::Write)
+                    )) =>
+                {
+                    return
+                }
                 Ok(ev) if ev.need_rescan() => WorkerMsg::Fs(Vec::new()),
                 Ok(ev) if ev.paths.is_empty() => return,
                 Ok(ev) => WorkerMsg::Fs(ev.paths),
@@ -240,13 +253,21 @@ impl Worker {
         })
         .map_err(|e| log::warn!("git: cannot create file watcher: {e}"))
         .ok()?;
-        if let Err(e) = w.watch(&self.loc.root, RecursiveMode::Recursive) {
+        // Windows reports changes below the path that is watched, spelled
+        // as it was given: the canonical one, which `relevance` compares
+        // with (git names the root `C:/…`, canonical is `\\?\C:\…`).
+        let (root, git_dir) = if cfg!(windows) {
+            (&self.root_c, &self.git_dir_c)
+        } else {
+            (&self.loc.root, &self.loc.git_dir)
+        };
+        if let Err(e) = w.watch(root, RecursiveMode::Recursive) {
             log::warn!("git: cannot watch {}: {e}", self.loc.root.display());
             return None;
         }
         if !self.git_dir_c.starts_with(&self.root_c) {
             // Linked worktree / separate git dir.
-            let _ = w.watch(&self.loc.git_dir, RecursiveMode::Recursive);
+            let _ = w.watch(git_dir, RecursiveMode::Recursive);
         }
         Some(w)
     }

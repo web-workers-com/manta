@@ -6,6 +6,9 @@
 //!
 //! Skips cleanly when httpd or its DAV modules are missing.
 
+// The servers and file modes this needs are Unix ones.
+#![cfg(unix)]
+
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -18,7 +21,19 @@ use manta_core::{
 use manta_ops::{ConflictPolicy, Job, JobKind, JobState, TransferManager};
 use manta_vfs::WebDavFs;
 
+#[cfg(target_os = "macos")]
 const MODULES: &str = "/usr/libexec/apache2";
+#[cfg(target_os = "macos")]
+const HTTPD: &str = "/usr/sbin/httpd";
+#[cfg(target_os = "macos")]
+const HTPASSWD: &str = "/usr/sbin/htpasswd";
+// Debian / Ubuntu (the Linux build container).
+#[cfg(not(target_os = "macos"))]
+const MODULES: &str = "/usr/lib/apache2/modules";
+#[cfg(not(target_os = "macos"))]
+const HTTPD: &str = "/usr/sbin/apache2";
+#[cfg(not(target_os = "macos"))]
+const HTPASSWD: &str = "/usr/bin/htpasswd";
 const USER: &str = "anna";
 const PASS: &str = "s3cret pass";
 
@@ -55,6 +70,24 @@ fn free_port() -> u16 {
         .unwrap()
 }
 
+#[cfg(not(target_os = "macos"))]
+fn md5_hex(s: &str) -> Option<String> {
+    use std::io::Write as _;
+    let mut child = Command::new("md5sum")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .ok()?;
+    child.stdin.take()?.write_all(s.as_bytes()).ok()?;
+    let out = child.wait_with_output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    out.status
+        .success()
+        .then(|| text.split_whitespace().next().map(str::to_string))
+        .flatten()
+}
+
+#[cfg(target_os = "macos")]
 fn md5_hex(s: &str) -> Option<String> {
     let out = Command::new("/sbin/md5")
         .args(["-q", "-s", s])
@@ -66,7 +99,7 @@ fn md5_hex(s: &str) -> Option<String> {
 }
 
 fn start() -> Option<Apache> {
-    let httpd = Path::new("/usr/sbin/httpd");
+    let httpd = Path::new(HTTPD);
     let needed = [
         "mod_dav.so",
         "mod_dav_fs.so",
@@ -77,10 +110,10 @@ fn start() -> Option<Apache> {
         "mod_mpm_prefork.so",
     ];
     if !httpd.exists() || needed.iter().any(|m| !Path::new(MODULES).join(m).exists()) {
-        eprintln!("skipping: macOS Apache with mod_dav not found");
+        eprintln!("skipping: Apache with mod_dav not found");
         return None;
     }
-    let htpasswd = Path::new("/usr/sbin/htpasswd");
+    let htpasswd = Path::new(HTPASSWD);
     if !htpasswd.exists() {
         eprintln!("skipping: htpasswd not found");
         return None;
@@ -120,7 +153,10 @@ fn start() -> Option<Apache> {
         ("dav", "mod_dav.so"),
         ("dav_fs", "mod_dav_fs.so"),
     ] {
-        conf.push_str(&m(n, f));
+        // Compiled into the server on some systems (unixd on Debian).
+        if Path::new(MODULES).join(f).exists() {
+            conf.push_str(&m(n, f));
+        }
     }
     conf.push_str(&format!(
         r#"ServerName 127.0.0.1
@@ -353,7 +389,7 @@ fn apache_mod_dav_digest_and_basic() {
     let id = tm.enqueue(Job {
         kind: JobKind::Copy,
         src_fs: local.clone(),
-        sources: vec![VfsPath::new(&td.path().join("up").to_string_lossy())],
+        sources: vec![VfsPath::from_local(&td.path().join("up"))],
         dst_fs: Some(fs.clone()),
         dst_dir: Some(VfsPath::root()),
         conflict: ConflictPolicy::Overwrite,
@@ -370,7 +406,7 @@ fn apache_mod_dav_digest_and_basic() {
         src_fs: fs,
         sources: vec![VfsPath::new("/up")],
         dst_fs: Some(local),
-        dst_dir: Some(VfsPath::new(&back.to_string_lossy())),
+        dst_dir: Some(VfsPath::from_local(&back)),
         conflict: ConflictPolicy::Overwrite,
     });
     assert_eq!(wait(id).state, JobState::Done);

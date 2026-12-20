@@ -101,7 +101,7 @@ fn detect_web(p: &mut Project, pkg: &V) {
 
 /// The `.xcworkspace` (or else `.xcodeproj`) in `ios/`.
 fn xcode_project(ios: &str) -> Option<String> {
-    let mut found: Vec<String> = std::fs::read_dir(ios)
+    let mut found: Vec<String> = std::fs::read_dir(super::local(ios))
         .ok()?
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())

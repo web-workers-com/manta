@@ -120,8 +120,14 @@ fn folder_label(conn: Option<u64>, archive: bool, path: &VfsPath) -> Option<Stri
     if conn.is_some() || archive {
         return None;
     }
-    let p = std::path::Path::new(path.as_str());
+    let p = path.to_local();
+    let p = p.as_path();
     if dirs::home_dir().is_some_and(|h| p == h.join(".Trash")) {
+        return Some(t!("sidebar.trash").to_string());
+    }
+    // The freedesktop Trash keeps its items in `Trash/files`.
+    #[cfg(not(target_os = "macos"))]
+    if dirs::data_dir().is_some_and(|d| p == d.join("Trash/files")) {
         return Some(t!("sidebar.trash").to_string());
     }
     manta_vfs::icloud::folder_label(p)
@@ -152,7 +158,7 @@ pub fn crumbs(loc: &Location) -> Vec<Crumb> {
     // Inside iCloud Drive the location chip stands for
     // `~/Library/Mobile Documents/com~apple~CloudDocs`: start after it.
     let skip = (loc.conn.is_none() && loc.archive.is_none())
-        .then(|| manta_vfs::icloud::crumb_base(std::path::Path::new(loc.path.as_str())))
+        .then(|| manta_vfs::icloud::crumb_base(&loc.path.to_local()))
         .flatten()
         .map_or(0, |base| base.components().count() - 1);
     let mut acc = VfsPath::root();
@@ -1917,11 +1923,7 @@ fn path_bar(
         actions.push(if tab.loc.archive.is_some() {
             Action::NavigateTo(side, tab.loc.outermost().with_path(VfsPath::root()), None)
         } else if let Some(root) = &info.place.cloud_root {
-            Action::NavigateTo(
-                side,
-                tab.loc.with_path(VfsPath::new(&root.to_string_lossy())),
-                None,
-            )
+            Action::NavigateTo(side, tab.loc.with_path(VfsPath::from_local(root)), None)
         } else {
             Action::Navigate(side, VfsPath::root())
         });
@@ -3494,6 +3496,8 @@ pub(crate) struct MenuCtx {
     single: bool,
     /// Items can go to the Trash (local, writable).
     trash: bool,
+    /// In the Trash, where it records the items' origins: "Put Back".
+    put_back: bool,
     /// "Download Now" / "Remove Download" (cloud folders).
     cloud: crate::cloud::MenuOffer,
     /// The Tags submenu (items on this Mac).
@@ -3545,6 +3549,8 @@ impl MenuCtx {
             // In the Trash itself: "Delete Immediately…".
             trash: (crate::app::can_trash(&tab.loc.fs) || tab.loc.archive.is_some())
                 && !crate::app::shows_trash(ctx, &tab.loc),
+            // macOS keeps the origins to Finder.
+            put_back: cfg!(not(target_os = "macos")) && crate::app::shows_trash(ctx, &tab.loc),
             cloud: match tab.cloud.as_deref() {
                 Some(states) => crate::cloud::menu_offer(
                     Some(states),
@@ -3574,6 +3580,8 @@ impl MenuCtx {
 
     /// The Tags submenu's state (tests).
     #[cfg(test)]
+    // Its tests (finder_ux_tests) are macOS only.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn tag_menu(&self) -> Option<&crate::tags::TagMenu> {
         self.tags.as_ref()
     }
@@ -3935,6 +3943,9 @@ pub(crate) fn context_menu(
         }
     }
     ui.separator();
+    if m.put_back {
+        menu_item_ro(ui, Cmd::PutBack, false, actions, Action::PutBack(side));
+    }
     // Local items go to the Trash; servers have none (permanent, asks).
     if m.trash {
         menu_item_ro(

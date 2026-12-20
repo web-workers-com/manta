@@ -35,13 +35,13 @@ fn connect(h: &mut H, fx: &Fixture, side: Side) {
             action,
             keychain: false,
         },
-        Ok((fs, VfsPath::new(&fx.root.join("src").to_string_lossy()))),
+        Ok((fs, VfsPath::from_local(&fx.root.join("src")))),
     );
     settle(h);
 }
 
 fn local_path(fx: &Fixture) -> VfsPath {
-    VfsPath::new(&fx.root.to_string_lossy())
+    VfsPath::from_local(&fx.root)
 }
 
 #[test]

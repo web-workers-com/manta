@@ -390,7 +390,8 @@ impl Catalog {
     /// The string for `key` in the active language; the key itself when
     /// it's missing (the checks make sure none is).
     pub fn tr(&self, key: &'static str) -> &'static str {
-        self.tr_in(lang(), key)
+        let l = lang();
+        crate::symbol_style::static_text_in(self.tr_in(l, key), l)
     }
 
     pub fn tr_in(&self, l: Lang, key: &'static str) -> &'static str {
@@ -399,7 +400,8 @@ impl Catalog {
 
     /// Look up a key built at runtime; `""` when unknown.
     pub fn tr_key(&self, key: &str) -> &'static str {
-        lookup(self.map(), lang(), key).unwrap_or("")
+        let l = lang();
+        crate::symbol_style::static_text_in(lookup(self.map(), l, key).unwrap_or(""), l)
     }
 
     pub fn has(&self, key: &str) -> bool {
@@ -408,13 +410,14 @@ impl Catalog {
 
     /// `key` with `{name}` placeholders filled in.
     pub fn fmt(&self, key: &'static str, args: &[(&str, &dyn Display)]) -> String {
-        fill(self.tr(key), args)
+        crate::symbol_style::text_owned(fill(self.tr(key), args))
     }
 
     /// [`Catalog::plural`] for a key built at runtime; `None` when unknown.
     pub fn plural_key(&self, key: &str, n: u64) -> Option<String> {
         let s = lookup_plural(self.map(), lang(), key, n);
-        (!s.is_empty()).then(|| fill(s, &[("count", &format_count(n))]))
+        (!s.is_empty())
+            .then(|| crate::symbol_style::text_owned(fill(s, &[("count", &format_count(n))])))
     }
 
     /// The plural form of `key` for `n` (see [`lookup_plural`]); `{count}`
@@ -423,7 +426,7 @@ impl Catalog {
         let count = format_count(n);
         let mut all: Vec<(&str, &dyn Display)> = vec![("count", &count)];
         all.extend_from_slice(args);
-        fill(lookup_plural(self.map(), lang(), key, n), &all)
+        crate::symbol_style::text_owned(fill(lookup_plural(self.map(), lang(), key, n), &all))
     }
 }
 

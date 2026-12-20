@@ -11,6 +11,8 @@ pub const ENTRIES: Translations = &[
     ("appearance.system", "Automático"),
     ("appearance.light", "Claro"),
     ("appearance.dark", "Oscuro"),
+    ("symbol_style.standard", "Estándar"),
+    ("symbol_style.apple", "Apple"),
     ("accent.blue", "Azul"),
     ("accent.purple", "Morado"),
     ("accent.pink", "Rosa"),

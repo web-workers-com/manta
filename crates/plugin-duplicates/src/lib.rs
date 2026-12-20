@@ -357,13 +357,7 @@ impl DuplicatesPlugin {
             if !path.exists() {
                 let _ = scan::save_settings(&path, &s);
             }
-            let r = std::process::Command::new("open")
-                .arg("-t")
-                .arg(&path)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .spawn();
+            let r = manta_plugin::desktop::edit_command(&path).spawn();
             if let Err(e) = r {
                 h.send(HostRequest::Toast {
                     level: ToastLevel::Error,
@@ -467,7 +461,7 @@ impl DuplicatesPlugin {
 
     /// "Find Duplicates Here": the selected folder, else the pane's folder.
     fn scan_selected_folder(&mut self, state: &PaneState) {
-        let first = state.selection.first().map(|p| PathBuf::from(p.as_str()));
+        let first = state.selection.first().map(|p| p.to_local());
         match first.filter(|_| state.local_path.is_some()) {
             Some(f) if lock(&self.shared).folder_selected.as_ref() == Some(&f) => {
                 self.start_scan(f)
@@ -478,7 +472,7 @@ impl DuplicatesPlugin {
 
     /// "Keep Duplicates in This Folder".
     fn keep_here(&mut self, state: &PaneState) {
-        let Some(f) = state.selection.first().map(|p| PathBuf::from(p.as_str())) else {
+        let Some(f) = state.selection.first().map(|p| p.to_local()) else {
             return;
         };
         if state.local_path.is_none() || lock(&self.shared).folder_selected.as_ref() != Some(&f) {
@@ -509,7 +503,7 @@ impl DuplicatesPlugin {
         let candidate = self
             .active_state()
             .filter(|s| s.local_path.is_some() && s.selection.len() == 1)
-            .map(|s| PathBuf::from(s.selection[0].as_str()));
+            .map(|s| s.selection[0].to_local());
         let (shared, sel_gen) = (self.shared.clone(), self.sel_gen.clone());
         let set = move |v: Option<PathBuf>| {
             let mut st = lock(&shared);
@@ -609,13 +603,10 @@ impl DuplicatesPlugin {
             if paths.is_empty() {
                 return;
             }
-            let r = std::process::Command::new("open")
-                .arg("-R")
-                .args(&paths)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .spawn();
+            let Some(mut command) = manta_plugin::desktop::reveal_command(&paths) else {
+                return;
+            };
+            let r = command.spawn();
             if let Err(e) = r {
                 h.send(HostRequest::Toast {
                     level: ToastLevel::Error,
@@ -644,10 +635,7 @@ impl DuplicatesPlugin {
         let n = paths.len();
         self.send(HostRequest::Select {
             pane: None,
-            paths: paths
-                .iter()
-                .map(|p| VfsPath::new(&p.to_string_lossy()))
-                .collect(),
+            paths: paths.iter().map(|p| VfsPath::from_local(p)).collect(),
         });
         if n < files.len() {
             self.toast(
@@ -772,7 +760,7 @@ fn run_tool(argv: &[String], timeout: Duration) -> (bool, Option<String>) {
     let Some((exe, args)) = argv.split_first() else {
         return (false, None);
     };
-    let child = std::process::Command::new(exe)
+    let child = manta_core::process::NoWindow::no_window(&mut std::process::Command::new(exe))
         .args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -840,10 +828,26 @@ fn run_trash(
     let mut errors = Vec::new();
     for batch in todo.chunks(TRASH_BATCH) {
         let paths: Vec<PathBuf> = batch.iter().map(|f| f.path.clone()).collect();
-        let argv = scan::trash_argv(settings, &paths, &which);
-        let (ok, err) = run_tool(&argv, TRASH_TIMEOUT);
-        if !ok {
-            errors.extend(err);
+        // Windows has no trash program to call: the Recycle Bin directly,
+        // unless the settings name a command.
+        #[cfg(windows)]
+        let via_command = !settings.trash_command.is_empty();
+        #[cfg(not(windows))]
+        let via_command = true;
+        if via_command {
+            let argv = scan::trash_argv(settings, &paths, &which);
+            let (ok, err) = run_tool(&argv, TRASH_TIMEOUT);
+            if !ok {
+                errors.extend(err);
+            }
+        }
+        #[cfg(windows)]
+        if !via_command {
+            for p in &paths {
+                if let Err(e) = manta_core::recycle_bin::trash(p) {
+                    errors.push(format!("{}: {e}", p.display()));
+                }
+            }
         }
         moved.extend(
             batch
@@ -1066,10 +1070,7 @@ pub fn pane_state(pane: PaneId, dir: Option<&Path>) -> PaneState {
     PaneState {
         remote: None,
         pane,
-        path: dir.map_or_else(
-            || VfsPath::new("/var/www"),
-            |d| VfsPath::new(&d.to_string_lossy()),
-        ),
+        path: dir.map_or_else(|| VfsPath::new("/var/www"), VfsPath::from_local),
         local_path: dir.map(Path::to_path_buf),
         protocol: if dir.is_some() {
             manta_core::Protocol::Local
@@ -1111,6 +1112,8 @@ mod tests {
         );
     }
 
+    // Runs Unix programs.
+    #[cfg(unix)]
     #[test]
     fn run_tool_reports_the_last_error_line() {
         let argv: Vec<String> = ["/bin/sh", "-c", "echo one >&2; echo two >&2; exit 3"]

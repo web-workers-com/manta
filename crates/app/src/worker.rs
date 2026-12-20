@@ -257,6 +257,26 @@ pub fn load_preview(fs: &SharedVfs, entry: &Entry) -> Result<PreviewContent, Str
     } else {
         TEXT_PREVIEW_LIMIT
     };
+    // The quick view where there is no Quick Look: the first page of a
+    // PDF, a frame of a video, a document's first page, as the desktop's
+    // thumbnailer draws it. Text files stay text.
+    #[cfg(target_os = "linux")]
+    if !image
+        && matches!(
+            crate::icons::file_kind(&entry.name, false),
+            crate::icons::FileKind::Pdf
+                | crate::icons::FileKind::Video
+                | crate::icons::FileKind::Document
+                | crate::icons::FileKind::Spreadsheet
+                | crate::icons::FileKind::Presentation
+        )
+    {
+        if let Some(bytes) = fs.local_path(&entry.path).and_then(|p| desktop_picture(&p)) {
+            return Ok(PreviewContent::Image {
+                bytes: bytes.into(),
+            });
+        }
+    }
     let reader = fs.open_read(&entry.path).map_err(|e| e.to_string())?;
     let mut buf = Vec::new();
     reader
@@ -275,6 +295,17 @@ pub fn load_preview(fs: &SharedVfs, entry: &Entry) -> Result<PreviewContent, Str
         text: String::from_utf8_lossy(&buf).into_owned(),
         truncated,
     })
+}
+
+/// A large thumbnail of a local file as PNG bytes, if the desktop has a
+/// thumbnailer for its type.
+#[cfg(target_os = "linux")]
+fn desktop_picture(path: &std::path::Path) -> Option<Vec<u8>> {
+    let rgba = crate::desktop_thumbs::thumbnail(path, 1024).ok()?;
+    let mut png = Vec::new();
+    rgba.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .ok()?;
+    Some(png)
 }
 
 /// Blocking: download a remote file into a temp directory and return its path.

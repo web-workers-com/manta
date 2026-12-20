@@ -10,6 +10,8 @@ pub const ENTRIES: Translations = &[
     ("settings.section.appearance", "Оформление"),
     ("settings.appearance", "Оформление"),
     ("settings.appearance.note", "«Авто» следует светлому или темному режиму системы."),
+    ("settings.symbol_style", "Стиль символов"),
+    ("settings.symbol_style.note", "«Стандартный» показывает названия клавиш, например Ctrl и Shift, и нейтральные термины. «Apple» показывает символы клавиш и термины Mac. Сами сочетания клавиш не меняются."),
     ("settings.accent", "Цвет акцента"),
     ("settings.accent.note", "Выделение, кнопки и фокус. Сейчас: {name}."),
     ("settings.section.language", "Язык"),

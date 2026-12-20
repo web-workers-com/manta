@@ -63,6 +63,8 @@ pub const ENTRIES: Translations = &[
     ("error.empty_trash_some.one", "Impossible de supprimer {count} élément de la corbeille"),
     ("error.empty_trash_some.other", "Impossible de supprimer {count} éléments de la corbeille"),
     ("error.trash.single", "Impossible de placer «\u{a0}{name}\u{a0}» dans la corbeille"),
+    ("error.put_back.exists", "Sa place est prise\u{a0}: {path} existe. Rien n’a été remplacé."),
+    ("error.put_back.unknown", "La corbeille n’indique pas où se trouvait cet élément."),
     ("error.trash.one", "Impossible de placer {count} élément dans la corbeille"),
     ("error.trash.other", "Impossible de placer {count} éléments dans la corbeille"),
     ("status.select_delete", "Sélectionnez les éléments à supprimer"),

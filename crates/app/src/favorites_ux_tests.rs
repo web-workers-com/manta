@@ -14,7 +14,7 @@ fn behaviour(fx: &Fixture) -> H {
 }
 
 fn local_path(fx: &Fixture, name: &str) -> VfsPath {
-    VfsPath::new(&fx.root.join(name).to_string_lossy())
+    VfsPath::from_local(&fx.root.join(name))
 }
 
 fn fav_names(h: &mut H) -> Vec<String> {
@@ -249,7 +249,7 @@ fn favorites_re_sort_by_dragging_and_the_order_is_saved() {
 fn a_duplicate_is_not_added_and_the_existing_one_flashes() {
     let fx = fixture();
     let mut h = behaviour(&fx);
-    let projects = VfsPath::new(&format!("{}/", fx.root.to_string_lossy()));
+    let projects = VfsPath::new(&format!("{}/", VfsPath::from_local(&fx.root)));
     let pos = between(&mut h, 2, true);
     drop_at(&mut h, pos, |h| {
         payload(h, &[(projects.clone(), true)], None)
@@ -346,7 +346,7 @@ fn remembered_passwords_live_in_the_keychain() {
         keychain: false,
     };
     let fs: manta_core::SharedVfs = std::sync::Arc::new(manta_vfs::LocalFs::new());
-    a.on_connected(request, Ok((fs, VfsPath::new(&fx.root.to_string_lossy()))));
+    a.on_connected(request, Ok((fs, VfsPath::from_local(&fx.root))));
     h.run_steps(2);
 
     let account = "sftp://deploy@staging.example.com:22";
@@ -392,7 +392,7 @@ fn remembered_passwords_live_in_the_keychain() {
         keychain: false,
     };
     let fs: manta_core::SharedVfs = std::sync::Arc::new(manta_vfs::LocalFs::new());
-    a.on_connected(request, Ok((fs, VfsPath::new(&fx.root.to_string_lossy()))));
+    a.on_connected(request, Ok((fs, VfsPath::from_local(&fx.root))));
     let json = std::fs::read_to_string(&file).unwrap();
     assert!(!json.contains("correct horse"), "{json}");
     let last = app(&mut h).favorites.items.last().cloned().unwrap();

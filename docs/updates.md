@@ -125,11 +125,17 @@ https://manta-filemanager.com/          (= the FTP account's /)
 │   ├── update.json.sig       detached Ed25519 signature of update.json
 │   ├── Manta-0.2.0.zip       one ZIP per version (immutable once uploaded)
 │   ├── Manta-0.1.3.zip       (mirrored from the old feed when the new one was seeded)
-│   └── .htaccess             (Apache) MIME types and caching, see below
+│   ├── .htaccess             (Apache) MIME types and caching, see below
+│   └── linux/                the Linux feed, see "One feed per system"
+│       ├── update.json, update.json.sig
+│       └── Manta-0.5.0-x86_64.AppImage
 └── download/
     ├── Manta-0.2.0.dmg       every published DMG
     ├── Manta.dmg             copy of the latest stable DMG (the website's button)
-    └── latest.json           {version, dmg, url, latest_url, size, sha256, published}
+    ├── latest.json           {version, dmg, url, latest_url, size, sha256, published}
+    ├── Manta-0.5.0-x86_64.AppImage   every published AppImage
+    ├── Manta-x86_64.AppImage         copy of the latest stable one (the website's button)
+    └── latest-linux.json     {version, file, url, latest_url, size, sha256, published}
 ```
 
 New entries carry an **absolute** URL (`https://manta-filemanager.com/updates/Manta-<v>.zip`).
@@ -180,6 +186,48 @@ location /updates/ {
 
 The server should support HTTP `Range` requests (all common servers do); interrupted
 downloads then resume instead of starting over.
+
+## One feed per system
+
+A release is an app bundle on macOS, an AppImage on Linux and an installer on Windows, so
+every system has its own feed. The format, the key and the checks are the same; what
+differs:
+
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| Feed | `updates/update.json` | `updates/linux/update.json` | `updates/windows/update.json` |
+| `app_id` | `com.manta-filemanager.manta` | `….manta.linux` | `….manta.windows` |
+| A release's file | `Manta-<v>.zip` (the signed app) | `Manta-<v>-x86_64.AppImage` | `Manta-<v>-x64-setup.exe` |
+| Built by | `scripts/build-release.sh` | `scripts/linux-appimage.sh` | `scripts/windows-installer.ps1` |
+| Staged by | `scripts/publish-update.sh` | `scripts/stage-update.sh linux <file>` | `scripts/stage-update.sh windows <file>` |
+| Installing | swaps the app bundle | swaps the AppImage file (`$APPIMAGE`) | runs the installer without its windows |
+| Website's button | `download/Manta.dmg` | `download/Manta-x86_64.AppImage` | `download/Manta-x64-setup.exe` |
+| Shown on the website from | `download/latest.json` | `download/latest-linux.json` | `download/latest-windows.json` |
+
+The `app_id` is part of what a release signature covers: an entry signed for one system
+does not verify on another, even though the key is the same. The feed URL a build looks at
+is compiled in by `crates/updater/build.rs` according to the target system
+(`MANTA_UPDATE_URL` at build time overrides it; empty = no feed). `min_macos` in the feed is
+ignored outside macOS.
+
+**Linux** (`crates/updater/src/linux.rs`): a build of your own can name another feed and its
+key in `~/.config/Manta/update-feed.json` (`{"feed_url": "…", "public_key": "…"}`); it
+replaces the built-in one. Only a Manta that runs as an AppImage in a folder it may write to
+updates itself.
+
+**Windows** (`crates/updater/src/windows.rs`, `packaging/windows/manta.iss`): the installer
+(Inno Setup) installs Manta for the current user, so neither installing nor updating asks
+for an administrator. For an update the app starts a hidden helper that waits until Manta
+has quit, runs the downloaded installer with
+`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RELAUNCH=1` and deletes it;
+the installer starts Manta again. Only an installed copy (one with `unins000.exe` next to
+`manta.exe`) updates itself. The installer is not code-signed: an update is trusted by its
+Ed25519 signature, and a first download from the website meets the SmartScreen warning.
+
+`.github/workflows/release.yml` runs all three: the macOS job creates the GitHub release, the
+Linux and Windows jobs add their file and their feed as `update-<system>.json`,
+`update-<system>.json.sig` and `latest-<system>.json` (a GitHub release is one flat folder).
+Copying them to the web space under the names above is the maintainer's part.
 
 ## Feed format (`update.json`, schema 1)
 

@@ -102,4 +102,7 @@ pub const ENTRIES: Translations = &[
     ("default.rsync-other", "Copia nell’altro pannello (rsync)"),
     ("default.rsync-other.confirm.one", "Copiare {count} elemento nell’altro pannello con rsync? I file esistenti con lo stesso nome verranno sovrascritti."),
     ("default.rsync-other.confirm.other", "Copiare {count} elementi nell’altro pannello con rsync? I file esistenti con lo stesso nome verranno sovrascritti."),
+    ("default.copy-other", "Copia nell’altro pannello (robocopy)"),
+    ("default.copy-other.confirm.one", "Copiare {count} elemento nell’altro pannello con robocopy? I file esistenti con lo stesso nome verranno sovrascritti."),
+    ("default.copy-other.confirm.other", "Copiare {count} elementi nell’altro pannello con robocopy? I file esistenti con lo stesso nome verranno sovrascritti."),
 ];

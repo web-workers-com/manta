@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts Manta from the AppImage. $APPIMAGE (set by the runtime) is kept:
+# the updater uses it to know which file to replace.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/bin/manta" "$@"

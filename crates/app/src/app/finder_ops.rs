@@ -369,10 +369,17 @@ impl MantaApp {
         {
             let ctx = ctx.clone();
             std::thread::spawn(move || {
+                // Programs are app bundles in /Applications on the Mac
+                // and desktop entries elsewhere.
+                let (folder, kind) = if cfg!(target_os = "macos") {
+                    ("/Applications", "app")
+                } else {
+                    ("/usr/share/applications", "desktop")
+                };
                 let dialog = rfd::AsyncFileDialog::new()
                     .set_title(t!("pane.open_with.choose"))
-                    .set_directory("/Applications")
-                    .add_filter(t!("pane.open_with.filter"), &["app"]);
+                    .set_directory(folder)
+                    .add_filter(t!("pane.open_with.filter"), &[kind]);
                 let picked = crate::settings::block_on(dialog.pick_file());
                 let _ = tx.send(picked.map(|h| h.path().to_path_buf()));
                 ctx.request_repaint();
@@ -470,7 +477,7 @@ impl MantaApp {
             Vec::new()
         };
         let change = if !local.is_empty() && local.len() == paths.len() {
-            crate::file_clipboard::write_files(&local)
+            crate::file_clipboard::write_files(&local, cut)
         } else {
             crate::file_clipboard::change_count()
         };
@@ -507,11 +514,10 @@ impl MantaApp {
                 return;
             }
             let dir = self.pane(side).tab().loc.path.clone();
+            // Cut in Explorer: pasting moves, as Explorer does.
+            let mv = mv || crate::file_clipboard::is_cut();
             if mv {
-                let paths: Vec<VfsPath> = files
-                    .iter()
-                    .map(|p| VfsPath::new(&p.to_string_lossy()))
-                    .collect();
+                let paths: Vec<VfsPath> = files.iter().map(|p| VfsPath::from_local(p)).collect();
                 if self.refuse_app_folder_paths(&paths, true) {
                     return;
                 }

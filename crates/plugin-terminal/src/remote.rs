@@ -338,7 +338,10 @@ pub fn search_path() -> Vec<PathBuf> {
     .iter()
     .map(PathBuf::from)
     .collect();
-    if let Some(h) = std::env::var_os("HOME").map(PathBuf::from) {
+    if let Some(h) = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+    {
         for d in [
             ".docker/bin",
             ".rd/bin",
@@ -359,15 +362,20 @@ pub fn search_path() -> Vec<PathBuf> {
 
 /// Full path of an installed CLI.
 pub fn find_program(program: &str) -> Option<PathBuf> {
+    // Windows: programs carry the `.exe` suffix.
+    let file = if cfg!(windows) {
+        format!("{program}.exe")
+    } else {
+        program.to_string()
+    };
     search_path()
         .into_iter()
-        .map(|d| d.join(program))
+        .map(|d| d.join(&file))
         .find(|p| is_executable(p))
 }
 
 fn is_executable(p: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    std::fs::metadata(p).is_ok_and(|m| manta_core::fsmeta::is_executable(&m))
 }
 
 /// Can a shell be opened in the target right now?
@@ -437,6 +445,7 @@ fn run_with_timeout(
     timeout: Duration,
 ) -> std::io::Result<(bool, String)> {
     let mut cmd = Command::new(exe);
+    manta_core::process::NoWindow::no_window(&mut cmd);
     cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

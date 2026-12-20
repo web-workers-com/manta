@@ -11,11 +11,22 @@ use manta_plugin_projectinfo::detect::{self, Project, Script};
 use manta_plugin_projectinfo::parsers as P;
 use manta_plugin_projectinfo::value::{self, V};
 
+/// A folder as panes name it: `/`-separated on every system (on Windows
+/// `/C:/Users/me`), which is what the plugin gets from the app.
+trait PanePath {
+    fn pane(&self) -> String;
+}
+
+impl PanePath for std::path::Path {
+    fn pane(&self) -> String {
+        manta_core::VfsPath::from_local(self).to_string()
+    }
+}
+
 fn fixtures() -> String {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
-        .to_string_lossy()
-        .into_owned()
+        .pane()
 }
 
 fn fx(rel: &str) -> String {
@@ -29,7 +40,7 @@ fn find(rel: &str) -> Vec<Project> {
 }
 
 fn find_in(dir: &Path) -> Vec<Project> {
-    let d = dir.to_string_lossy();
+    let d = dir.pane();
     with_lang(Lang::En, || {
         detect::find_projects(&d, Some(&d), "/nonexistent-home")
     })
@@ -180,15 +191,11 @@ fn copy_tree(from: &Path, to: &Path) {
 fn without_sail_and_lock() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("shop");
-    copy_tree(Path::new(&fx("acme-shop")), &root);
+    copy_tree(&detect::local(&fx("acme-shop")), &root);
     std::fs::remove_dir_all(root.join("vendor")).unwrap();
     std::fs::remove_file(root.join("composer.lock")).unwrap();
     let p = &with_lang(Lang::En, || {
-        detect::find_projects(
-            &root.to_string_lossy(),
-            Some(&tmp.path().to_string_lossy()),
-            "/x",
-        )
+        detect::find_projects(&root.pane(), Some(&tmp.path().pane()), "/x")
     })[0];
     assert!(!by_name(p, "laravel").contains_key("sail up -d"));
     assert_eq!(p.tags[0].1, "Laravel");
@@ -308,7 +315,7 @@ fn a_new_command_class_is_noticed() {
     let tmp = tempfile::tempdir().unwrap();
     artisan_app(tmp.path());
     let projects = find_in(tmp.path());
-    let d = tmp.path().to_string_lossy();
+    let d = tmp.path().pane();
     let watch = detect::watch_list(&d, &projects, Some(&d), "/x");
     let sig = detect::signature(&watch);
     std::thread::sleep(Duration::from_millis(10));
@@ -469,7 +476,7 @@ fn a_new_route_is_noticed() {
     let tmp = tempfile::tempdir().unwrap();
     routes_app(tmp.path());
     let projects = find_in(tmp.path());
-    let d = tmp.path().to_string_lossy();
+    let d = tmp.path().pane();
     let watch = detect::watch_list(&d, &projects, Some(&d), "/x");
     let sig = detect::signature(&watch);
     std::thread::sleep(Duration::from_millis(10));
@@ -489,7 +496,7 @@ fn a_new_route_is_noticed() {
 fn switched_off_sections_are_left_out() {
     let tmp = tempfile::tempdir().unwrap();
     routes_app(tmp.path());
-    let d = tmp.path().to_string_lossy();
+    let d = tmp.path().pane();
     let hidden = vec!["routes".to_string(), "laravel".to_string()];
     let p = &with_lang(Lang::En, || {
         detect::find_projects_with(&d, Some(&d), "/x", &hidden)
@@ -839,7 +846,7 @@ fn walk_stops_at_home_and_git_root() {
     write(&outer.join("Makefile"), "x:\n");
     write(&outer.join("repo/Makefile"), "y:\n");
     let n = |home: &Path| {
-        detect::find_projects(&inner.to_string_lossy(), None, &home.to_string_lossy())
+        detect::find_projects(&inner.pane(), None, &home.pane())
             .into_iter()
             .map(|p| p.name)
             .collect::<Vec<_>>()
@@ -852,11 +859,7 @@ fn walk_stops_at_home_and_git_root() {
         &outer.join("repo/.git/HEAD"),
         "ref: refs/heads/feature/login\n",
     );
-    let projects = detect::find_projects(
-        &inner.to_string_lossy(),
-        None,
-        &tmp.path().to_string_lossy(),
-    );
+    let projects = detect::find_projects(&inner.pane(), None, &tmp.path().pane());
     assert_eq!(
         projects.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
         ["repo"]
@@ -867,11 +870,7 @@ fn walk_stops_at_home_and_git_root() {
     write(&outer.join("gitdir/HEAD"), "0123456789abcdef\n");
     write(&outer.join("repo/.git"), "gitdir: ../gitdir\n");
     let projects = with_lang(Lang::En, || {
-        detect::find_projects(
-            &inner.to_string_lossy(),
-            None,
-            &tmp.path().to_string_lossy(),
-        )
+        detect::find_projects(&inner.pane(), None, &tmp.path().pane())
     });
     assert_eq!(
         projects[0].git_branch.as_deref(),
@@ -1139,12 +1138,9 @@ fn destructive_reasons_are_translated() {
 #[test]
 fn signature_changes_when_a_manifest_changes_or_appears() {
     let tmp = tempfile::tempdir().unwrap();
-    let (root, sub) = (
-        tmp.path().to_string_lossy().into_owned(),
-        tmp.path().join("src"),
-    );
+    let (root, sub) = (tmp.path().pane(), tmp.path().join("src"));
     std::fs::create_dir_all(&sub).unwrap();
-    let sub = sub.to_string_lossy().into_owned();
+    let sub = sub.pane();
     let projects = detect::find_projects(&sub, Some(&root), "/x");
     let watch = detect::watch_list(&sub, &projects, Some(&root), "/x");
     assert!(watch.contains(&format!("{root}/package.json")));
@@ -1180,8 +1176,8 @@ fn detection_is_fast_with_a_huge_node_modules() {
     for i in 0..300 {
         write(&nm.join(format!("pkg{i}/package.json")), "{}");
     }
-    let root = tmp.path().to_string_lossy().into_owned();
-    let inside = nm.join("pkg7").to_string_lossy().into_owned();
+    let root = tmp.path().pane();
+    let inside = nm.join("pkg7").pane();
     let start = Instant::now();
     for _ in 0..20 {
         detect::find_projects(&inside, Some(&root), "/x");
@@ -1216,7 +1212,7 @@ fn detection_in_german() {
 // ------------------------------------------------------------------ parsers
 
 fn read(rel: &str) -> String {
-    std::fs::read_to_string(fx(rel)).unwrap()
+    std::fs::read_to_string(detect::local(&fx(rel))).unwrap()
 }
 
 #[test]

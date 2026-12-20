@@ -71,12 +71,12 @@ fn volume_menu_actions() {
     let tabs = app(&mut h).pane(side).tabs.len();
     act(&mut h, Action::OpenLocalInNewTab(volume.clone()));
     assert_eq!(app(&mut h).pane(side).tabs.len(), tabs + 1);
-    assert_eq!(path(&mut h), VfsPath::new(&volume.to_string_lossy()));
+    assert_eq!(path(&mut h), VfsPath::from_local(&volume));
 
     // Show in Enclosing Folder: not a disk image, so the volume is selected
     // in its folder (once the folder is listed; slow under load).
     act(&mut h, Action::RevealVolume(volume.clone()));
-    let root = VfsPath::new(&fx.root.to_string_lossy());
+    let root = VfsPath::from_local(&fx.root);
     let selected = |h: &mut H| -> Vec<String> {
         app(h)
             .pane(side)

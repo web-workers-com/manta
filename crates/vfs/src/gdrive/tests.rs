@@ -482,7 +482,7 @@ fn transfer_manager_copies_local_to_drive_and_back() {
     run(Job {
         kind: JobKind::Copy,
         src_fs: local.clone(),
-        sources: vec![VfsPath::new(tree_root.to_str().unwrap())],
+        sources: vec![VfsPath::from_local(&tree_root)],
         dst_fs: Some(drive.clone()),
         dst_dir: Some(my("Docs")),
         conflict: ConflictPolicy::Overwrite,
@@ -494,7 +494,7 @@ fn transfer_manager_copies_local_to_drive_and_back() {
     assert_eq!(read_all(&*drive, &my("Docs/project/big.bin")), big);
     // mtimes were carried over (set_modified).
     let local_mtime = local
-        .stat(&VfsPath::new(tree_root.join("big.bin").to_str().unwrap()))
+        .stat(&VfsPath::from_local(&tree_root.join("big.bin")))
         .unwrap()
         .modified;
     let remote_mtime = drive.stat(&my("Docs/project/big.bin")).unwrap().modified;
@@ -509,7 +509,7 @@ fn transfer_manager_copies_local_to_drive_and_back() {
         src_fs: drive.clone(),
         sources: vec![my("Docs/project"), my("Plan.docx")],
         dst_fs: Some(local.clone()),
-        dst_dir: Some(VfsPath::new(back.path().to_str().unwrap())),
+        dst_dir: Some(VfsPath::from_local(back.path())),
         conflict: ConflictPolicy::Overwrite,
     });
     assert_eq!(

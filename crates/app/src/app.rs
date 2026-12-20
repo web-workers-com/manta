@@ -66,6 +66,9 @@ fn builtin_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(manta_plugin_quickactions::QuickActionsPlugin::new()),
         Box::new(manta_plugin_projectinfo::ProjectInfoPlugin::new()),
         Box::new(manta_plugin_duplicates::DuplicatesPlugin::new()),
+        // Image Tools is built on macOS's `sips` and `mdls`: left out
+        // elsewhere rather than shown without anything that works.
+        #[cfg(target_os = "macos")]
         Box::new(manta_plugin_imagetools::ImageToolsPlugin::new()),
         Box::new(manta_plugin_sysstats::SysStatsPlugin::new()),
     ]
@@ -154,6 +157,7 @@ pub enum Action {
     Delete(Side),
     /// ⌥⌘⌫: delete permanently (asks).
     DeletePermanently(Side),
+    PutBack(Side),
     /// Items dragged from pane `from` onto the sidebar's Trash: local ones
     /// go to the Trash, server items are deleted permanently after asking.
     DropOnTrash {
@@ -264,6 +268,7 @@ pub enum Action {
     ToggleDefaultViewer,
     /// Settings → General → Appearance, from the command palette.
     SetAppearance(crate::theme::Appearance),
+    SetSymbolStyle(manta_plugin::symbol_style::SymbolStyle),
     /// Run `plugin_id:command_id` on the active pane.
     RunPluginCommand(String),
     /// A click on a plugin's status bar item (plugin id, its action).
@@ -610,9 +615,14 @@ fn default_spotlight() -> Arc<dyn crate::search::Spotlight> {
     {
         Arc::new(crate::search::FakeSpotlight::default())
     }
-    #[cfg(not(test))]
+    #[cfg(all(not(test), target_os = "macos"))]
     {
         Arc::new(crate::search::MdFind)
+    }
+    // No Spotlight elsewhere: `locate`, or a walk through the home folder.
+    #[cfg(all(not(test), not(target_os = "macos")))]
+    {
+        Arc::new(crate::search::LocateSearch::default())
     }
 }
 
@@ -652,7 +662,7 @@ pub(crate) fn create_empty_file(
 }
 
 fn local_vfs_path(p: &std::path::Path) -> VfsPath {
-    VfsPath::new(&p.to_string_lossy())
+    VfsPath::from_local(p)
 }
 
 /// The local folders `tab` shows (its folder; in the Columns view also the
@@ -854,6 +864,10 @@ impl MantaApp {
             ctx.set_theme(prefs.appearance.preference());
         }
         crate::i18n::set_locale(prefs.language.resolve());
+        // Tests keep the catalog's own (Apple) texts unless they ask.
+        if !cfg!(test) {
+            manta_plugin::symbol_style::set(prefs.symbol_style);
+        }
         let locale = prefs.language.resolve();
         if locale == crate::i18n::Locale::Zh {
             // The fonts were set up before the language was known.
@@ -1492,8 +1506,27 @@ impl MantaApp {
         wanted.extend(trash.clone());
         // Mounted volumes ("Devices"): a disk image was opened, a drive
         // plugged in or ejected elsewhere.
-        let volumes = std::path::Path::new(sidebar::VOLUMES_DIR);
-        wanted.insert(volumes.to_path_buf());
+        let volumes = sidebar::volumes_dir();
+        let volumes = volumes.as_path();
+        // Windows has no such folder: the set of drive letters is asked
+        // for instead.
+        if !cfg!(windows) {
+            wanted.insert(volumes.to_path_buf());
+        }
+        #[cfg(windows)]
+        {
+            if sidebar::drives_changed() {
+                log::debug!("live refresh: drives changed");
+                self.worker.spawn(
+                    "discover-places",
+                    || Ok::<_, String>(sidebar::discover_places()),
+                    |result| WorkResult::Places(result.ok()),
+                );
+            }
+            self.worker
+                .ctx()
+                .request_repaint_after(sidebar::DRIVES_POLL);
+        }
         self.live.sync(wanted);
         self.live.poll(now);
         let (due, next) = self.live.due(now);
@@ -2881,6 +2914,7 @@ impl MantaApp {
                     }));
                 }
             }
+            Action::PutBack(side) => self.put_back_selected(side),
             Action::DropOnTrash { from, fs, paths } => self.drop_on_trash(from, fs, paths),
             Action::TrashExternal(paths) => self.trash_external(paths),
             Action::EmptyTrash => self.ask_empty_trash(),
@@ -3147,6 +3181,11 @@ impl MantaApp {
             Action::SetAppearance(a) => {
                 let before = self.prefs.clone();
                 self.prefs.appearance = a;
+                self.prefs_changed(ctx, before);
+            }
+            Action::SetSymbolStyle(s) => {
+                let before = self.prefs.clone();
+                self.prefs.symbol_style = s;
                 self.prefs_changed(ctx, before);
             }
             Action::ShowLogFile => match crate::logging::reveal_log_file() {
@@ -3533,6 +3572,7 @@ impl MantaApp {
             Cmd::NewFile => Action::NewFile(side),
             Cmd::MoveToTrash => Action::Delete(side),
             Cmd::DeletePermanently => Action::DeletePermanently(side),
+            Cmd::PutBack => Action::PutBack(side),
             Cmd::EmptyTrash => Action::EmptyTrash,
             Cmd::Undo => Action::Undo,
             Cmd::Redo => Action::Redo,
@@ -3571,6 +3611,12 @@ impl MantaApp {
             Cmd::AppearanceLight => Action::SetAppearance(crate::theme::Appearance::Light),
             Cmd::AppearanceDark => Action::SetAppearance(crate::theme::Appearance::Dark),
             Cmd::AppearanceSystem => Action::SetAppearance(crate::theme::Appearance::System),
+            Cmd::SymbolStyleStandard => {
+                Action::SetSymbolStyle(manta_plugin::symbol_style::SymbolStyle::Standard)
+            }
+            Cmd::SymbolStyleApple => {
+                Action::SetSymbolStyle(manta_plugin::symbol_style::SymbolStyle::Apple)
+            }
             Cmd::Compress => Action::Compress(side),
             Cmd::ExtractHere => Action::ExtractHere(side),
             Cmd::OpenWithApp => Action::OpenWithApp(side),
@@ -3631,6 +3677,7 @@ impl MantaApp {
             Cmd::PasteItems => !ro,
             Cmd::MoveToOther | Cmd::MoveToTrash | Cmd::DeletePermanently => has_sel && !ro,
             Cmd::EmptyTrash => self.trash.dir.is_some() && self.trash.status.full() != Some(false),
+            Cmd::PutBack => has_sel && self.can_put_back(),
             Cmd::Undo => self.history.can_undo(),
             Cmd::Redo => self.history.can_redo(),
             Cmd::NewFolder | Cmd::NewFile => !ro,
@@ -5309,7 +5356,9 @@ impl MantaApp {
                 id: PaletteId::Plugin(c.full_id.clone()),
                 label: c.spec.title.clone(),
                 category: c.plugin_name.clone(),
-                shortcut: c.spec.shortcut.clone().unwrap_or_default(),
+                shortcut: manta_plugin::symbol_style::text_owned(
+                    c.spec.shortcut.clone().unwrap_or_default(),
+                ),
                 icon: icons::PUZZLE_PIECE,
                 keywords: format!("plugin {}", c.plugin_id),
                 enabled: true,
@@ -5415,6 +5464,10 @@ impl MantaApp {
     /// Engine status changes: the toast after the launch check found an
     /// update, quitting once an update is installed (the helper relaunches).
     fn update_events(&mut self, ctx: &egui::Context) {
+        // Linux: copied files go on the clipboard as text (their paths).
+        if let Some(text) = crate::file_clipboard::take_text_to_copy() {
+            ctx.copy_text(text);
+        }
         let busy = self.transfers.is_busy();
         for e in self.updates.tick(chrono::Utc::now(), busy) {
             match e {
@@ -5596,6 +5649,10 @@ impl MantaApp {
         }
         if self.prefs.language != before.language {
             self.apply_language(ctx);
+        }
+        // Not in tests: the style is process-wide and they run side by side.
+        if self.prefs.symbol_style != before.symbol_style && !cfg!(test) {
+            manta_plugin::symbol_style::set(self.prefs.symbol_style);
         }
         ctx.request_repaint();
         if let Some(path) = &self.prefs_path {
@@ -6380,7 +6437,11 @@ impl MantaApp {
                     let hit = match e {
                         egui::Event::Copy => &mut c,
                         egui::Event::Cut => &mut x,
-                        egui::Event::Paste(_) | egui::Event::PasteImage(_) => &mut v,
+                        egui::Event::Paste(text) => {
+                            crate::file_clipboard::pasted_text(text);
+                            &mut v
+                        }
+                        egui::Event::PasteImage(_) => &mut v,
                         _ => return true,
                     };
                     *hit = true;
@@ -6394,7 +6455,7 @@ impl MantaApp {
             if cut {
                 actions.push(Action::CutItems(side));
             }
-            if paste {
+            if paste || crate::file_clipboard::paste_pressed_without_text() {
                 actions.push(Action::PasteItems(side, false));
             }
             if key(Modifiers::COMMAND | Modifiers::ALT, Key::V) {
@@ -6440,7 +6501,14 @@ impl MantaApp {
                 actions.push(Action::SetView(side, mode));
             }
         }
-        if key(Modifiers::CTRL | Modifiers::COMMAND, Key::T) {
+        // ⌃⌘T on the Mac. Elsewhere ⌃ and ⌘ are the same key, so it is
+        // ⌥⌘B there (see `Cmd::shortcut_apple`).
+        let (favorite_mods, favorite_key) = if cfg!(target_os = "macos") {
+            (Modifiers::CTRL | Modifiers::COMMAND, Key::T)
+        } else {
+            (Modifiers::COMMAND | Modifiers::ALT, Key::B)
+        };
+        if key(favorite_mods, favorite_key) {
             actions.push(Action::AddCurrentToFavorites);
         }
         // ⌘T: new tab (Finder). ⇧⌘T, the old shortcut, still matches it.
@@ -6999,10 +7067,7 @@ impl MantaApp {
     fn refuse_app_folder_paths(&mut self, paths: &[VfsPath], removal: bool) -> bool {
         // Apple's apps (Applications lists them, like Finder): macOS
         // protects them.
-        if let Some(p) = paths
-            .iter()
-            .find(|p| util::sip_protected(std::path::Path::new(p.as_str())))
-        {
+        if let Some(p) = paths.iter().find(|p| util::sip_protected(&p.to_local())) {
             let name = p.file_name().to_string();
             let title = if removal {
                 t!("system.cant_remove", name = name)
@@ -7018,9 +7083,9 @@ impl MantaApp {
         }
         let Some(name) = paths
             .iter()
-            .map(|p| std::path::Path::new(p.as_str()))
+            .map(|p| p.to_local())
             .find(|p| manta_vfs::icloud::is_app_library(p))
-            .and_then(manta_vfs::icloud::folder_label)
+            .and_then(|p| manta_vfs::icloud::folder_label(&p))
         else {
             return false;
         };
@@ -7239,7 +7304,9 @@ impl MantaApp {
             .map(|c| crate::pane::ContextCmd {
                 id: c.full_id.clone(),
                 title: c.spec.title.clone(),
-                shortcut: c.spec.shortcut.clone().unwrap_or_default(),
+                shortcut: manta_plugin::symbol_style::text_owned(
+                    c.spec.shortcut.clone().unwrap_or_default(),
+                ),
                 plugin: c.plugin_name.clone(),
             })
             .collect();
@@ -7847,7 +7914,11 @@ impl MantaApp {
                     &self.devices,
                     trash.as_ref(),
                     &self.cloud.locations,
-                    !self.prefs.gdrive_hint_dismissed && !self.cloud.has_google_drive(),
+                    // The hint is about Google Drive for desktop, which
+                    // exists for macOS only.
+                    cfg!(target_os = "macos")
+                        && !self.prefs.gdrive_hint_dismissed
+                        && !self.cloud.has_google_drive(),
                     &connections,
                     &current,
                     Some(&self.thumbs),

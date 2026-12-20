@@ -16,7 +16,7 @@ fn pane_state(pane: PaneId, dir: &Path) -> PaneState {
     PaneState {
         remote: None,
         pane,
-        path: VfsPath::new(&dir.to_string_lossy()),
+        path: VfsPath::from_local(dir),
         local_path: Some(dir.to_path_buf()),
         protocol: Protocol::Local,
         backend_label: "Local".into(),
@@ -27,7 +27,16 @@ fn pane_state(pane: PaneId, dir: &Path) -> PaneState {
 
 fn alive(pid: i32) -> bool {
     // Signal 0: does the process (still) exist? Reaped zombies count as gone.
-    unsafe { libc::kill(pid, 0) == 0 }
+    #[cfg(unix)]
+    unsafe {
+        libc::kill(pid, 0) == 0
+    }
+    // Windows has no such probe; the session's own state is checked instead.
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        false
+    }
 }
 
 const SF_PRO: &str = "/System/Library/Fonts/SFNS.ttf";

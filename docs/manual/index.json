@@ -2794,6 +2794,129 @@
           "участие"
         ]
       }
+    },
+    {
+      "id": "linux",
+      "number": 21,
+      "file": "21-linux.md",
+      "title": {
+        "de": "Manta unter Linux",
+        "en": "Manta on Linux",
+        "zh-Hans": "在 Linux 上使用 Manta",
+        "es": "Manta en Linux",
+        "fr": "Manta sous Linux",
+        "it": "Manta su Linux",
+        "ru": "Manta в Linux"
+      },
+      "keywords": {
+        "de": [
+          "linux",
+          "appimage",
+          "mint",
+          "ubuntu",
+          "symbolstil",
+          "apple-modus",
+          "strg",
+          "tastennamen",
+          "papierkorb zurücklegen",
+          "secret service",
+          "gvfs",
+          "bubblewrap",
+          "update-feed",
+          "desktop-eintrag"
+        ],
+        "en": [
+          "linux",
+          "appimage",
+          "mint",
+          "ubuntu",
+          "symbol style",
+          "apple mode",
+          "ctrl",
+          "key names",
+          "put back",
+          "secret service",
+          "gvfs",
+          "bubblewrap",
+          "update feed",
+          "desktop entry"
+        ],
+        "zh-Hans": [
+          "linux",
+          "appimage",
+          "mint",
+          "ubuntu",
+          "符号样式",
+          "apple 模式",
+          "ctrl",
+          "按键名称",
+          "放回原处",
+          "secret service",
+          "gvfs",
+          "bubblewrap",
+          "更新源"
+        ],
+        "es": [
+          "linux",
+          "appimage",
+          "mint",
+          "ubuntu",
+          "estilo de símbolos",
+          "modo apple",
+          "ctrl",
+          "nombres de teclas",
+          "sacar de la papelera",
+          "secret service",
+          "gvfs",
+          "bubblewrap",
+          "fuente de actualizaciones"
+        ],
+        "fr": [
+          "linux",
+          "appimage",
+          "mint",
+          "ubuntu",
+          "style des symboles",
+          "mode apple",
+          "ctrl",
+          "noms des touches",
+          "remettre",
+          "secret service",
+          "gvfs",
+          "bubblewrap",
+          "source de mises à jour"
+        ],
+        "it": [
+          "linux",
+          "appimage",
+          "mint",
+          "ubuntu",
+          "stile dei simboli",
+          "modalità apple",
+          "ctrl",
+          "nomi dei tasti",
+          "rimetti",
+          "secret service",
+          "gvfs",
+          "bubblewrap",
+          "fonte degli aggiornamenti"
+        ],
+        "ru": [
+          "linux",
+          "appimage",
+          "mint",
+          "ubuntu",
+          "стиль символов",
+          "режим apple",
+          "ctrl",
+          "названия клавиш",
+          "вернуть из корзины",
+          "secret service",
+          "gvfs",
+          "bubblewrap",
+          "источник обновлений"
+        ]
+      }
     }
   ]
 }

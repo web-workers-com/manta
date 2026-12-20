@@ -98,6 +98,10 @@ impl Disabled {
     pub fn reason(&self) -> String {
         match self {
             Disabled::NoKey => t!("update.disabled.no_key").into(),
+            // Linux: a feed of the user's own is possible too.
+            Disabled::NoFeed if cfg!(target_os = "linux") => {
+                t!("update.disabled.no_feed.linux").into()
+            }
             Disabled::NoFeed => t!("update.disabled.no_feed").into(),
             Disabled::Invalid(e) => t!("update.disabled.invalid", error = e),
         }

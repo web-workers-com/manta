@@ -36,7 +36,7 @@ fn cargo_bins(folder: &str, manifest: &V) -> Vec<String> {
             }
         }
         let bindir = pj(folder, "src/bin");
-        if let Ok(rd) = std::fs::read_dir(&bindir) {
+        if let Ok(rd) = std::fs::read_dir(super::local(&bindir)) {
             let mut names: Vec<String> = rd
                 .flatten()
                 .map(|e| e.file_name().to_string_lossy().into_owned())

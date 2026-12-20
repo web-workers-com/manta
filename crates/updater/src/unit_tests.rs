@@ -6,9 +6,9 @@ use semver::Version;
 
 use crate::bundle::{check_team_policy, parse_codesign_display, Signing};
 use crate::check::{resolve_url, select_release, signature_url, validate_url, OsVersion};
-use crate::install::{
-    admin_script, bundle_of_executable, check_location, shell_quote, LocationProblem,
-};
+#[cfg(unix)]
+use crate::install::{admin_script, shell_quote};
+use crate::install::{bundle_of_executable, check_location, LocationProblem};
 use crate::keys;
 use crate::manifest::{Channel, Manifest, Notes, Release, SCHEMA};
 use crate::schedule::{should_check, DownloadedUpdate, UpdateState};
@@ -321,6 +321,8 @@ fn os_versions() {
     assert!(OsVersion::parse("").is_none());
     assert!(OsVersion::parse("11.x").is_none());
     assert!(OsVersion::parse("-1").is_none());
+    // `sw_vers` exists on macOS only.
+    #[cfg(target_os = "macos")]
     assert!(crate::check::macos_version().is_some());
 }
 
@@ -436,6 +438,8 @@ fn location_checks() {
     assert!(!crate::install::is_read_only(&std::env::temp_dir()));
 }
 
+// The administrator prompt is a Unix shell script.
+#[cfg(unix)]
 #[test]
 fn admin_script_quotes_paths() {
     use std::path::Path;

@@ -12,17 +12,31 @@ use manta_plugin::protocol::Block;
 use manta_plugin::{PaneId, PaneState, Plugin, ToastLevel};
 use manta_plugin_quickactions::{QuickActionsPlugin, PLUGIN_ID as ID};
 
+/// The shipped terminal action that copies to the other pane, and the
+/// start of its command (the toast shows only that): rsync, on Windows a
+/// loop around robocopy.
+const COPY_OTHER: &str = if cfg!(windows) {
+    "copy-other"
+} else {
+    "rsync-other"
+};
+const COPY_TOOL: &str = if cfg!(windows) {
+    "foreach ($f in"
+} else {
+    "rsync -a --progress"
+};
+
 fn state(pane: PaneId, dir: &Path, selection: &[&str], active: bool) -> PaneState {
     PaneState {
         remote: None,
         pane,
-        path: VfsPath::new(&dir.to_string_lossy()),
+        path: VfsPath::from_local(dir),
         local_path: Some(dir.to_path_buf()),
         protocol: Protocol::Local,
         backend_label: "Local".into(),
         selection: selection
             .iter()
-            .map(|n| VfsPath::new(&dir.join(n).to_string_lossy()))
+            .map(|n| VfsPath::from_local(&dir.join(n)))
             .collect(),
         active,
     }
@@ -162,6 +176,9 @@ fn count_lines_and_friends_through_the_host() {
         _ => false,
     }
     });
+    // The command as it ran (the Unix shell's quoting; Windows runs a
+    // PowerShell command instead).
+    #[cfg(unix)]
     assert!(
         panel_json(host, "actions").contains("$ wc -l a.txt 'it'\\\"'\\\"'s b.txt'"),
         "{}",
@@ -176,7 +193,7 @@ fn count_lines_and_friends_through_the_host() {
 
     // A terminal action asks first (modal), then goes to the terminal,
     // which is off here: the host says so.
-    host.run_command(&format!("{ID}:run.rsync-other"), &active);
+    host.run_command(&format!("{ID}:run.{COPY_OTHER}"), &active);
     until(host, "confirm sheet", |h, _| {
         h.is_panel_open(ID, "confirm", None)
     });
@@ -190,13 +207,13 @@ fn count_lines_and_friends_through_the_host() {
         toast_with(ev, ToastLevel::Warning, "Terminal plugin is off").is_some()
     });
     assert!(
-        toast_with(&ev, ToastLevel::Warning, "rsync -a --progress").is_some(),
+        toast_with(&ev, ToastLevel::Warning, COPY_TOOL).is_some(),
         "{ev:?}"
     );
     assert!(!host.is_panel_open(ID, "confirm", None));
 
     // Cancel in the sheet: nothing runs.
-    host.run_command(&format!("{ID}:run.rsync-other"), &active);
+    host.run_command(&format!("{ID}:run.{COPY_OTHER}"), &active);
     until(host, "confirm sheet again", |h, _| {
         h.is_panel_open(ID, "confirm", None)
     });
@@ -206,7 +223,7 @@ fn count_lines_and_friends_through_the_host() {
     let mut ev = ev;
     ev.extend(host.poll());
     assert!(
-        toast_with(&ev, ToastLevel::Warning, "rsync").is_none(),
+        toast_with(&ev, ToastLevel::Warning, COPY_TOOL).is_none(),
         "{ev:?}"
     );
 
@@ -253,6 +270,7 @@ fn count_lines_and_friends_through_the_host() {
 }
 
 /// The processes listed in `file` (one PID per line).
+#[cfg(unix)]
 fn pids_in(file: &Path) -> Vec<String> {
     std::fs::read_to_string(file)
         .unwrap_or_default()
@@ -263,6 +281,7 @@ fn pids_in(file: &Path) -> Vec<String> {
 }
 
 /// `pid` still exists (`kill -0`).
+#[cfg(unix)]
 fn alive(pid: &str) -> bool {
     std::process::Command::new("kill")
         .args(["-0", pid])
@@ -271,6 +290,8 @@ fn alive(pid: &str) -> bool {
         .is_ok_and(|s| s.success())
 }
 
+// The slow command is a Unix shell pipeline with a background child.
+#[cfg(unix)]
 #[test]
 fn two_jobs_at_a_time_and_cancel_kills_the_group() {
     let mut s = setup();

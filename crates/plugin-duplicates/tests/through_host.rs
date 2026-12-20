@@ -17,7 +17,7 @@ fn state(pane: PaneId, dir: &Path, active: bool) -> PaneState {
     PaneState {
         remote: None,
         pane,
-        path: VfsPath::new(&dir.to_string_lossy()),
+        path: VfsPath::from_local(dir),
         local_path: Some(dir.to_path_buf()),
         protocol: Protocol::Local,
         backend_label: "Local".into(),
@@ -106,9 +106,29 @@ fn scans_selects_and_trashes_through_the_host() {
     // the files into a folder of ours.
     let data_dir = paths.data_root.join(ID);
     std::fs::create_dir_all(&data_dir).unwrap();
+    #[cfg(unix)]
     let settings = serde_json::json!({
         "trash_command": ["/bin/sh", "-c", "mkdir -p \"$0\" && mv \"$@\" \"$0\"/", trash.to_string_lossy()],
     });
+    // Windows: the same as a PowerShell script (a file, so that the paths
+    // arrive as its arguments).
+    #[cfg(windows)]
+    let settings = {
+        let script = root.join("fake-trash.ps1");
+        std::fs::write(
+            &script,
+            "$d = $args[0]\r\n\
+             New-Item -ItemType Directory -Force -Path $d | Out-Null\r\n\
+             Move-Item -LiteralPath $args[1..($args.Count - 1)] -Destination $d\r\n",
+        )
+        .unwrap();
+        serde_json::json!({
+            "trash_command": [
+                "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                script.to_string_lossy(), trash.to_string_lossy()
+            ],
+        })
+    };
     std::fs::write(data_dir.join("settings.json"), settings.to_string()).unwrap();
 
     let plugin = DuplicatesPlugin::new();
@@ -135,12 +155,12 @@ fn scans_selects_and_trashes_through_the_host() {
 
     // "Find Duplicates Here" is offered while one folder is selected.
     let mut on_folder = active.clone();
-    on_folder.selection = vec![VfsPath::new(&files.join("backup").to_string_lossy())];
+    on_folder.selection = vec![VfsPath::from_local(&files.join("backup"))];
     host.set_pane(on_folder.clone(), 1);
     until(&mut host, "folder commands", |h, _| {
         menu(h).contains(&"Find Duplicates Here".to_string())
     });
-    on_folder.selection = vec![VfsPath::new(&files.join("doc.pdf").to_string_lossy())];
+    on_folder.selection = vec![VfsPath::from_local(&files.join("doc.pdf"))];
     host.set_pane(on_folder, 1);
     until(&mut host, "not for files", |h, _| menu(h).is_empty());
     host.set_pane(active.clone(), 1);
@@ -186,7 +206,7 @@ fn scans_selects_and_trashes_through_the_host() {
     assert!(
         ev.contains(&HostEvent::Select {
             pane: PaneId::Left,
-            dir: VfsPath::new(&files.to_string_lossy()),
+            dir: VfsPath::from_local(&files),
             names: vec!["doc.pdf".into()]
         }),
         "{ev:?}"

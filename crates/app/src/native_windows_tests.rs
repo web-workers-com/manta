@@ -168,6 +168,66 @@ fn shortcuts_stay_in_their_window() {
     );
 }
 
+/// The symbol style is chosen in Settings and with two palette commands;
+/// Standard shows key names and neutral terms, Apple the Mac's.
+#[test]
+fn symbol_style_is_chosen_in_settings_and_by_command() {
+    use crate::commands::Cmd;
+    use manta_plugin::symbol_style::{with_style, SymbolStyle};
+    let fx = fixture();
+    let mut h = behaviour_harness(&fx);
+    assert_eq!(
+        app(&mut h).prefs.symbol_style,
+        SymbolStyle::default(),
+        "the platform's style until chosen"
+    );
+    app(&mut h).settings.show(Some(SettingsTab::General));
+    h.run_steps(3);
+    h.get_by_label("Apple").click();
+    h.run_steps(3);
+    assert_eq!(app(&mut h).prefs.symbol_style, SymbolStyle::Apple);
+    h.get_by_label("Standard").click();
+    h.run_steps(3);
+    assert_eq!(app(&mut h).prefs.symbol_style, SymbolStyle::Standard);
+    app(&mut h).settings.open = false;
+    h.run_steps(2);
+
+    let ctx = h.ctx.clone();
+    for (cmd, style) in [
+        (Cmd::SymbolStyleApple, SymbolStyle::Apple),
+        (Cmd::SymbolStyleStandard, SymbolStyle::Standard),
+    ] {
+        for action in app(&mut h).cmd_actions(cmd) {
+            app(&mut h).handle_action(&ctx, action);
+        }
+        assert_eq!(app(&mut h).prefs.symbol_style, style, "{cmd:?}");
+    }
+
+    // What the two styles show (the style itself is process-wide, so
+    // tests switch it for their own thread only).
+    with_style(SymbolStyle::Apple, || {
+        assert_eq!(Cmd::CommandPalette.shortcut(), "⇧⌘P");
+        assert_eq!(Cmd::CommandPalette.icon(), crate::icons::COMMAND);
+        assert_eq!(t!("palette.show_log"), "Show Log File in Finder");
+    });
+    with_style(SymbolStyle::Standard, || {
+        #[cfg(not(target_os = "macos"))]
+        {
+            assert_eq!(Cmd::CommandPalette.shortcut(), "Ctrl+Shift+P");
+            assert_eq!(Cmd::MoveToTrash.shortcut(), "Ctrl+Backspace");
+            assert_eq!(
+                t!("pane.empty_hint", shortcut = Cmd::NewFolder.shortcut()),
+                crate::i18n::with_locale(crate::i18n::Locale::En, || t!(
+                    "pane.empty_hint",
+                    shortcut = "Ctrl+Shift+N"
+                ))
+            );
+        }
+        assert_eq!(Cmd::CommandPalette.icon(), crate::icons::MAGNIFYING_GLASS);
+        assert_eq!(t!("palette.show_log"), "Show Log File in the file manager");
+    });
+}
+
 #[test]
 fn settings_changes_apply_to_the_main_window() {
     let fx = fixture();
@@ -274,7 +334,7 @@ fn render_settings_native_content() {
                     ));
                     crate::theme::install(ctx);
                 })
-                .wgpu()
+                .renderer(crate::test_gpu::renderer())
                 .build_ui_state(
                     |ui, s: &mut State| {
                         let host = s

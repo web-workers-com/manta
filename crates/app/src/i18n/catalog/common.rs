@@ -10,6 +10,8 @@ pub const ENTRIES: Entries = &[
     ("appearance.system", "Auto", "Automatisch"),
     ("appearance.light", "Light", "Hell"),
     ("appearance.dark", "Dark", "Dunkel"),
+    ("symbol_style.standard", "Standard", "Standard"),
+    ("symbol_style.apple", "Apple", "Apple"),
     ("accent.blue", "Blue", "Blau"),
     ("accent.purple", "Purple", "Lila"),
     ("accent.pink", "Pink", "Rosa"),

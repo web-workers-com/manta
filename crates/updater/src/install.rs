@@ -1,7 +1,10 @@
 //! Replacing the running app bundle and relaunching it.
 
+#[cfg(unix)]
 use std::ffi::CString;
+#[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -60,17 +63,34 @@ pub fn check_location(bundle: Option<&Path>, read_only: bool) -> Result<PathBuf,
 }
 
 /// Whether `path` lies on a read-only mount (a DMG, a locked volume).
+#[cfg(not(unix))]
+pub fn is_read_only(_path: &Path) -> bool {
+    false
+}
+
+/// Whether `path` lies on a read-only mount (a DMG, a locked volume).
+#[cfg(unix)]
 pub fn is_read_only(path: &Path) -> bool {
     let Ok(c) = CString::new(path.as_os_str().as_bytes()) else {
         return false;
     };
     // SAFETY: statfs fills the zeroed struct; c is a valid C string.
+    #[cfg(target_os = "macos")]
     unsafe {
         let mut st: libc::statfs = std::mem::zeroed();
         if libc::statfs(c.as_ptr(), &mut st) != 0 {
             return false;
         }
         st.f_flags & (libc::MNT_RDONLY as u32) != 0
+    }
+    // SAFETY: statvfs fills the zeroed struct; c is a valid C string.
+    #[cfg(not(target_os = "macos"))]
+    unsafe {
+        let mut st: libc::statvfs = std::mem::zeroed();
+        if libc::statvfs(c.as_ptr(), &mut st) != 0 {
+            return false;
+        }
+        st.f_flag & libc::ST_RDONLY != 0
     }
 }
 
@@ -144,6 +164,17 @@ pub fn install(prepared: PreparedApp, current_bundle: &Path) -> Result<InstallPl
     })
 }
 
+#[cfg(not(unix))]
+fn writable(p: &Path) -> bool {
+    std::fs::metadata(p).is_ok_and(|m| !m.permissions().readonly())
+}
+
+#[cfg(not(unix))]
+fn owned_or_writable(p: &Path) -> bool {
+    writable(p)
+}
+
+#[cfg(unix)]
 fn writable(p: &Path) -> bool {
     let Ok(c) = CString::new(p.as_os_str().as_bytes()) else {
         return false;
@@ -152,6 +183,7 @@ fn writable(p: &Path) -> bool {
     unsafe { libc::access(c.as_ptr(), libc::W_OK) == 0 }
 }
 
+#[cfg(unix)]
 fn owned_or_writable(p: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
     // SAFETY: geteuid has no preconditions.
@@ -192,12 +224,33 @@ fn ditto(src: &Path, dst: &Path) -> Result<()> {
     }
 }
 
+/// No atomic exchange of two paths on this system.
+#[cfg(not(unix))]
+fn rename_swap(_a: &Path, _b: &Path) -> std::io::Result<()> {
+    Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
+}
+
 /// Atomic exchange of two paths on the same APFS volume.
+#[cfg(unix)]
 fn rename_swap(a: &Path, b: &Path) -> std::io::Result<()> {
     let ca = CString::new(a.as_os_str().as_bytes())?;
     let cb = CString::new(b.as_os_str().as_bytes())?;
     // SAFETY: valid C strings.
-    if unsafe { libc::renamex_np(ca.as_ptr(), cb.as_ptr(), libc::RENAME_SWAP) } == 0 {
+    #[cfg(target_os = "macos")]
+    let rc = unsafe { libc::renamex_np(ca.as_ptr(), cb.as_ptr(), libc::RENAME_SWAP) };
+    // Linux: renameat2(RENAME_EXCHANGE) is the same atomic exchange.
+    // SAFETY: valid C strings.
+    #[cfg(target_os = "linux")]
+    let rc = unsafe {
+        libc::renameat2(
+            libc::AT_FDCWD,
+            ca.as_ptr(),
+            libc::AT_FDCWD,
+            cb.as_ptr(),
+            libc::RENAME_EXCHANGE,
+        )
+    };
+    if rc == 0 {
         Ok(())
     } else {
         Err(std::io::Error::last_os_error())
@@ -439,7 +492,8 @@ pub fn move_to_trash(path: &Path) -> std::io::Result<Option<PathBuf>> {
 /// Starts a detached helper that waits until process `pid` has exited (at
 /// most ~60 s), then opens `app`. Call it right before quitting.
 pub fn relaunch_after_exit(pid: u32, app: &Path) -> std::io::Result<()> {
-    Command::new("/bin/sh")
+    let mut helper = Command::new("/bin/sh");
+    helper
         .arg("-c")
         .arg(r#"i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 300 ]; do sleep 0.2; i=$((i+1)); done; exec /usr/bin/open "$2""#)
         .arg("manta-relaunch")
@@ -447,8 +501,8 @@ pub fn relaunch_after_exit(pid: u32, app: &Path) -> std::io::Result<()> {
         .arg(app)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()
-        .map(|_| ())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    helper.process_group(0);
+    helper.spawn().map(|_| ())
 }

@@ -26,3 +26,8 @@ tempfile.workspace = true
 # The standalone SDK crate for third-party Rust plugins: checked against
 # the host's types in tests/sdk_compat.rs.
 manta-plugin-protocol.workspace = true
+
+# The sandbox for external plugins on Windows (sandbox/win.rs). The
+# version the dependencies already bring in.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Threading"] }

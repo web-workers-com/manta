@@ -1,9 +1,12 @@
 //! Local file system backend on top of `std::fs`.
 //!
-//! A [`VfsPath`] maps 1:1 to an absolute OS path.
+//! A [`VfsPath`] maps 1:1 to an absolute OS path ([`VfsPath::to_local`]):
+//! the same text on Unix; on Windows `/C:/Users` is `C:\Users` and the
+//! root `/` lists the drives.
 
 use std::fs::{self, File, Metadata};
 use std::io::{self, Read, Write};
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -26,7 +29,20 @@ impl Default for LocalFs {
 }
 
 fn os_path(path: &VfsPath) -> PathBuf {
-    PathBuf::from(path.as_str())
+    path.to_local()
+}
+
+/// The Unix mode bits; `None` where there are none (Windows).
+fn mode_of(meta: &Metadata) -> Option<u32> {
+    #[cfg(unix)]
+    {
+        Some(meta.permissions().mode() & 0o7777)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = meta;
+        None
+    }
 }
 
 /// Map an `io::Error` for `path` to the matching [`VfsError`] variant.
@@ -62,9 +78,39 @@ fn has_hidden_flag(meta: &Metadata) -> bool {
     meta.st_flags() & UF_HIDDEN != 0
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows: the "hidden" file attribute.
+#[cfg(windows)]
+fn has_hidden_flag(meta: &Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+    meta.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn has_hidden_flag(_meta: &Metadata) -> bool {
     false
+}
+
+/// Windows: the drives of this PC, what the root `/` lists.
+#[cfg(windows)]
+fn drives() -> Vec<Entry> {
+    (b'A'..=b'Z')
+        .filter_map(|letter| {
+            let name = format!("{}:", letter as char);
+            let path = VfsPath::new(&name);
+            fs::metadata(os_path(&path)).ok()?;
+            Some(Entry {
+                hidden: false,
+                name,
+                path,
+                kind: EntryKind::Directory,
+                size: 0,
+                modified: None,
+                permissions: None,
+                link_target: None,
+            })
+        })
+        .collect()
 }
 
 /// Build an [`Entry`] for `path` from its `lstat` metadata. Symlinks are
@@ -97,7 +143,7 @@ fn entry_from_lstat(path: &VfsPath, name: String, lmeta: &Metadata) -> Entry {
             meta.len()
         },
         modified: meta.modified().ok().map(DateTime::<Utc>::from),
-        permissions: Some(meta.permissions().mode() & 0o7777),
+        permissions: mode_of(meta),
         link_target,
         hidden,
         kind,
@@ -331,7 +377,7 @@ fn is_icloud_top(p: &Path) -> bool {
 
 /// An app's folder in iCloud Drive can't be renamed, moved or deleted.
 fn refuse_app_library(path: &VfsPath) -> VfsResult<()> {
-    if crate::icloud::is_app_library(Path::new(path.as_str())) {
+    if crate::icloud::is_app_library(&path.to_local()) {
         return Err(VfsError::PermissionDenied(format!(
             "{path}: an app's folder in iCloud Drive can't be renamed, moved or deleted"
         )));
@@ -375,7 +421,7 @@ fn list_with_system_apps(
         }
         part(p)
     })?;
-    let system_dir = VfsPath::new(&system.to_string_lossy());
+    let system_dir = VfsPath::from_local(system);
     let mut extra = Vec::new();
     // Not there (other systems, tests): Applications as it is.
     let _ = list_dir(&system_dir, &mut |p| {
@@ -392,6 +438,11 @@ fn list_with_system_apps(
 
 /// The folder's entries, in parts (macOS: `getattrlistbulk`).
 fn list_dir(dir: &VfsPath, part: &mut dyn FnMut(Vec<Entry>)) -> VfsResult<()> {
+    #[cfg(windows)]
+    if dir.is_root() {
+        part(drives());
+        return Ok(());
+    }
     let os = os_path(dir);
     let meta = fs::metadata(&os).map_err(|e| map_io(e, dir))?;
     if !meta.is_dir() {
@@ -447,7 +498,7 @@ impl Vfs for LocalFs {
         let home = dirs::home_dir()
             .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
             .ok_or_else(|| VfsError::Other("cannot determine home directory".into()))?;
-        Ok(VfsPath::new(&home.to_string_lossy()))
+        Ok(VfsPath::from_local(&home))
     }
 
     fn list(&self, dir: &VfsPath) -> VfsResult<Vec<Entry>> {
@@ -477,7 +528,7 @@ impl Vfs for LocalFs {
             .filter(|l| !names.contains(&l.name.to_lowercase()))
             .filter_map(|l| {
                 let m = fs::symlink_metadata(&l.docs).ok()?;
-                let path = VfsPath::new(&l.docs.to_string_lossy());
+                let path = VfsPath::from_local(&l.docs);
                 Some(entry_from_lstat(&path, l.name, &m))
             })
             .collect();
@@ -488,6 +539,14 @@ impl Vfs for LocalFs {
     }
 
     fn stat(&self, path: &VfsPath) -> VfsResult<Entry> {
+        // Windows: the root is the list of drives, not a folder on a disk.
+        #[cfg(windows)]
+        if path.is_root() {
+            return Ok(Entry {
+                kind: EntryKind::Directory,
+                ..unknown_entry(path.clone(), "/".to_string())
+            });
+        }
         let m = fs::symlink_metadata(os_path(path)).map_err(|e| map_io(e, path))?;
         let name = if path.is_root() {
             "/".to_string()
@@ -524,7 +583,7 @@ impl Vfs for LocalFs {
         refuse_app_library(from)?;
         fs::rename(os_path(from), os_path(to)).map_err(|e| {
             // Attribute "not found" to the source, everything else to the target.
-            if e.kind() == io::ErrorKind::NotFound && !Path::new(from.as_str()).exists() {
+            if e.kind() == io::ErrorKind::NotFound && !&from.to_local().exists() {
                 map_io(e, from)
             } else {
                 map_io(e, to)
@@ -581,9 +640,22 @@ impl Vfs for LocalFs {
         }
     }
 
+    #[cfg(unix)]
     fn set_permissions(&self, path: &VfsPath, mode: u32) -> VfsResult<()> {
         fs::set_permissions(os_path(path), fs::Permissions::from_mode(mode & 0o7777))
             .map_err(|e| map_io(e, path))
+    }
+
+    /// Windows has no mode bits. What carries over is "read-only": set when
+    /// the mode gives nobody write access.
+    #[cfg(not(unix))]
+    fn set_permissions(&self, path: &VfsPath, mode: u32) -> VfsResult<()> {
+        let os = os_path(path);
+        let mut perms = fs::metadata(&os)
+            .map_err(|e| map_io(e, path))?
+            .permissions();
+        perms.set_readonly(mode & 0o222 == 0);
+        fs::set_permissions(os, perms).map_err(|e| map_io(e, path))
     }
 
     fn set_modified(&self, path: &VfsPath, mtime: DateTime<Utc>) -> VfsResult<()> {
@@ -621,12 +693,13 @@ mod tests {
         let td = tempfile::tempdir().expect("tempdir");
         // Canonicalize: on macOS the temp dir lives behind the /var -> /private/var symlink.
         let canon = fs::canonicalize(td.path()).expect("canonicalize");
-        let root = VfsPath::new(&canon.to_string_lossy());
+        let root = VfsPath::from_local(&canon);
         (td, root, LocalFs::new())
     }
 
     /// The bulk listing (getattrlistbulk on macOS) gives exactly what
     /// readdir + lstat give, in parts that add up to the whole folder.
+    #[cfg(unix)]
     #[test]
     fn list_parts_match_per_file_stat() {
         let (_td, root, l) = setup();
@@ -641,12 +714,16 @@ mod tests {
         write(&l, &root.join(".dotfile"), b"x");
         write(&l, &root.join("Ünïcødé ✓.md"), b"abc");
         write(&l, &root.join("flagged"), b"x");
-        let flagged = root.join("flagged");
-        assert!(std::process::Command::new("chflags")
-            .args(["hidden", flagged.as_str()])
-            .status()
-            .unwrap()
-            .success());
+        // The hidden file flag (`chflags hidden`) is a macOS thing.
+        #[cfg(target_os = "macos")]
+        {
+            let flagged = root.join("flagged");
+            assert!(std::process::Command::new("chflags")
+                .args(["hidden", flagged.as_str()])
+                .status()
+                .unwrap()
+                .success());
+        }
         fs::set_permissions(
             root.join("Ünïcødé ✓.md").as_str(),
             fs::Permissions::from_mode(0o640),
@@ -693,6 +770,7 @@ mod tests {
             assert_eq!(g.modified, w.modified, "{}", g.name);
         }
         let by = |n: &str| got.iter().find(|e| e.name == n).unwrap();
+        #[cfg(target_os = "macos")]
         assert!(by("flagged").hidden);
         assert!(by(".dotfile").hidden);
         assert_eq!(by("link-to-dir").kind, EntryKind::Directory);
@@ -734,9 +812,9 @@ mod tests {
         assert_eq!(e.size, 11);
         assert!(!e.hidden);
         assert!(e.modified.is_some());
-        assert!(e.permissions.is_some());
+        assert_eq!(e.permissions.is_some(), cfg!(unix));
         assert_eq!(e.path, p);
-        assert_eq!(l.local_path(&p), Some(PathBuf::from(p.as_str())));
+        assert_eq!(l.local_path(&p), Some(p.to_local()));
         // Truncate on rewrite.
         write(&l, &p, b"x");
         assert_eq!(read(&l, &p), b"x");
@@ -760,6 +838,7 @@ mod tests {
 
     /// Applications also lists Apple's apps, like Finder; its own items
     /// win, and a link to a system app isn't hidden.
+    #[cfg(unix)]
     #[test]
     fn applications_include_system_apps() {
         let (_td, root, l) = setup();
@@ -789,10 +868,7 @@ mod tests {
         }
 
         let mut out = Vec::new();
-        list_with_system_apps(&apps, std::path::Path::new(system.as_str()), &mut |p| {
-            out.extend(p)
-        })
-        .expect("list");
+        list_with_system_apps(&apps, &system.to_local(), &mut |p| out.extend(p)).expect("list");
         let mut names: Vec<(&str, &str, bool)> = out
             .iter()
             .map(|e| (e.name.as_str(), e.path.as_str(), e.hidden))
@@ -823,6 +899,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn symlinks() {
         let (_td, root, l) = setup();
@@ -930,6 +1007,7 @@ mod tests {
         assert!(l.open_read(&root).is_err());
     }
 
+    #[cfg(unix)]
     #[test]
     fn permissions() {
         let (_td, root, l) = setup();

@@ -39,6 +39,16 @@ getrandom = "0.3"
 # Mounted volumes (getmntinfo) for SMB connections and network volumes.
 libc = "0.2"
 
+# The desktop's password store (Secret Service) over D-Bus, see
+# secret_service.rs. The version rfd's file dialogs already bring in.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
+
+# The Credential Manager as password store (wincred.rs). The version the
+# dependencies already bring in.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_NetworkManagement_WNet", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_IO", "Win32_System_Ioctl"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 # getattrlistbulk(2) for listing very large local folders (local.rs).
 libc = "0.2"

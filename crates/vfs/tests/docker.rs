@@ -207,7 +207,7 @@ fn docker_container_end_to_end() {
     // TransferManager: Local -> container -> Local.
     let td = tempfile::tempdir().unwrap();
     let rootdir = td.path().canonicalize().unwrap();
-    let lp = |s: &str| VfsPath::new(rootdir.join(s).to_str().unwrap());
+    let lp = |s: &str| VfsPath::from_local(&rootdir.join(s));
     std::fs::create_dir_all(rootdir.join("project/src/empty")).unwrap();
     std::fs::write(rootdir.join("project/READ ME.md"), b"readme").unwrap();
     std::fs::write(rootdir.join("project/src/main.rs"), noise(300_000, 3)).unwrap();
@@ -427,7 +427,7 @@ fn resume_in_a_throwaway_container() {
     let ep = manta_ops::Endpoint::remote(&cfg);
 
     // Download interrupted after 1 MB: continues at the part file's size.
-    let down = VfsPath::new(root.join("down").to_str().unwrap());
+    let down = VfsPath::from_local(&root.join("down"));
     std::fs::create_dir_all(root.join("down")).unwrap();
     std::fs::write(root.join("down/.data.bin.manta-part"), &data[..1_000_000]).unwrap();
     let src_entry = fs.stat(&remote).unwrap();
@@ -449,7 +449,7 @@ fn resume_in_a_throwaway_container() {
     // Upload interrupted after 2 MB: continues with cat >>.
     std::fs::write(root.join("up.bin"), &data).unwrap();
     let local_entry = local
-        .stat(&VfsPath::new(root.join("up.bin").to_str().unwrap()))
+        .stat(&VfsPath::from_local(&root.join("up.bin")))
         .unwrap();
     let mut w = fs.open_write(&p("/work/.up.bin.manta-part")).unwrap();
     w.write_all(&data[..2_000_000]).unwrap();

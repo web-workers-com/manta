@@ -14,10 +14,14 @@
 
 pub mod format;
 pub mod i18n;
+#[cfg(target_os = "linux")]
+pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod mac;
 pub mod sample;
 pub mod settings;
+#[cfg(windows)]
+pub mod windows;
 
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
@@ -108,8 +112,20 @@ fn real_sampler() -> Box<dyn Sampler> {
     Box::new(mac::MacSampler::new())
 }
 
+/// Linux: the counters in `/proc`.
+#[cfg(target_os = "linux")]
+fn real_sampler() -> Box<dyn Sampler> {
+    Box::new(linux::LinuxSampler)
+}
+
+/// Windows: the kernel's counters.
+#[cfg(windows)]
+fn real_sampler() -> Box<dyn Sampler> {
+    Box::new(windows::WindowsSampler)
+}
+
 /// No counters on other systems: no items.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn real_sampler() -> Box<dyn Sampler> {
     struct Nothing;
     impl Sampler for Nothing {

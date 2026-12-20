@@ -1,6 +1,6 @@
 //! "Report an Issue…" / "Suggest an Idea…" (Help menu, palette, Settings ›
 //! About Manta): GitHub's issue forms (`.github/ISSUE_TEMPLATE/*.yml`) in
-//! the browser, the bug report prefilled with the Manta version, the macOS
+//! the browser, the bug report prefilled with the Manta version, the system's
 //! version and the architecture (GitHub fills form fields from query
 //! parameters named after their `id`). Nothing is sent by Manta itself:
 //! the user sees the form and submits it.
@@ -104,7 +104,9 @@ pub fn current_issue_url(kind: Kind) -> String {
 /// `aarch64` → "Apple silicon (arm64)", `x86_64` → "Intel (x86_64)".
 pub fn arch_label(arch: &str) -> String {
     match arch {
+        #[cfg(target_os = "macos")]
         "aarch64" => "Apple silicon (arm64)".into(),
+        #[cfg(target_os = "macos")]
         "x86_64" => "Intel (x86_64)".into(),
         other => other.into(),
     }
@@ -117,13 +119,94 @@ fn macos_version() -> String {
         let v = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
         format_macos(v.majorVersion, v.minorVersion, v.patchVersion)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
     {
-        std::env::consts::OS.to_string()
+        windows_version()
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+        os_release_name(&release).unwrap_or_else(|| std::env::consts::OS.to_string())
     }
 }
 
+/// "Windows 11 Pro 24H2 (build 26100)", from what Windows says about
+/// itself in the registry.
+#[cfg(windows)]
+fn windows_version() -> String {
+    let value = |name: &str| -> Option<String> {
+        use windows_sys::Win32::System::Registry::{
+            RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
+        };
+        let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain([0]).collect() };
+        let key = wide("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion");
+        let name = wide(name);
+        let mut buf = [0u16; 128];
+        let mut bytes = std::mem::size_of_val(&buf) as u32;
+        // SAFETY: the buffer is as long as said.
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                key.as_ptr(),
+                name.as_ptr(),
+                RRF_RT_REG_SZ,
+                std::ptr::null_mut(),
+                buf.as_mut_ptr().cast(),
+                &mut bytes,
+            )
+        };
+        if status != 0 {
+            return None;
+        }
+        let len = (bytes as usize / 2).min(buf.len());
+        let text = String::from_utf16_lossy(&buf[..len]);
+        let text = text.trim_end_matches('\0').trim().to_string();
+        (!text.is_empty()).then_some(text)
+    };
+    format_windows(
+        value("ProductName").as_deref(),
+        value("DisplayVersion").as_deref(),
+        value("CurrentBuild").as_deref(),
+    )
+}
+
+/// The registry still says "Windows 10" on Windows 11 (builds from 22000
+/// on).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn format_windows(product: Option<&str>, display: Option<&str>, build: Option<&str>) -> String {
+    let mut name = product.unwrap_or("Windows").to_string();
+    if build
+        .and_then(|b| b.parse::<u32>().ok())
+        .is_some_and(|b| b >= 22000)
+    {
+        name = name.replace("Windows 10", "Windows 11");
+    }
+    if let Some(d) = display {
+        name.push(' ');
+        name.push_str(d);
+    }
+    if let Some(b) = build {
+        name.push_str(&format!(" (build {b})"));
+    }
+    name
+}
+
+/// The distribution's name from `/etc/os-release`: `PRETTY_NAME`
+/// ("Linux Mint 22.3"), else `NAME`.
+#[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
+pub fn os_release_name(release: &str) -> Option<String> {
+    let value = |key: &str| {
+        release
+            .lines()
+            .find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+            .map(|v| v.trim().trim_matches('"').to_string())
+            .filter(|v| !v.is_empty())
+    };
+    value("PRETTY_NAME").or_else(|| value("NAME"))
+}
+
 /// "macOS 15.6" / "macOS 15.6.1" (no ".0" patch level).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn format_macos(major: isize, minor: isize, patch: isize) -> String {
     if patch > 0 {
         format!("macOS {major}.{minor}.{patch}")
@@ -200,8 +283,35 @@ mod tests {
 
     #[test]
     fn helpers() {
-        assert_eq!(arch_label("aarch64"), "Apple silicon (arm64)");
-        assert_eq!(arch_label("x86_64"), "Intel (x86_64)");
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(arch_label("aarch64"), "Apple silicon (arm64)");
+            assert_eq!(arch_label("x86_64"), "Intel (x86_64)");
+        }
+        // Elsewhere the architecture goes by its own name (an x86_64
+        // machine need not be Intel's), the system by its distribution.
+        #[cfg(not(target_os = "macos"))]
+        {
+            assert_eq!(arch_label("x86_64"), "x86_64");
+            assert_eq!(arch_label("aarch64"), "aarch64");
+        }
+        assert_eq!(
+            format_windows(Some("Windows 10 Pro"), Some("24H2"), Some("26100")),
+            "Windows 11 Pro 24H2 (build 26100)"
+        );
+        assert_eq!(
+            format_windows(Some("Windows 10 Home"), Some("22H2"), Some("19045")),
+            "Windows 10 Home 22H2 (build 19045)"
+        );
+        assert_eq!(format_windows(None, None, None), "Windows");
+        #[cfg(windows)]
+        assert!(SystemInfo::current().macos.starts_with("Windows 1"));
+        assert_eq!(
+            os_release_name("NAME=\"Linux Mint\"\nPRETTY_NAME=\"Linux Mint 22.3\"\nID=linuxmint\n"),
+            Some("Linux Mint 22.3".to_string())
+        );
+        assert_eq!(os_release_name("NAME=Debian\n"), Some("Debian".to_string()));
+        assert_eq!(os_release_name("ID=x\n"), None);
         assert_eq!(format_macos(15, 6, 0), "macOS 15.6");
         assert_eq!(format_macos(26, 0, 1), "macOS 26.0.1");
         assert_eq!(encode("a b&c=d/ü"), "a%20b%26c%3Dd%2F%C3%BC");

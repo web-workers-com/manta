@@ -69,4 +69,12 @@ pub const ENTRIES: Translations = &[
     ("update.disabled.no_key", "Она собрана без ключа подписи обновлений, поэтому не может их проверять. Загружайте новые версии с веб-сайта."),
     ("update.disabled.no_feed", "Она собрана без адреса обновлений. Загружайте новые версии с веб-сайта."),
     ("update.disabled.invalid", "Ее настройки обновлений недействительны: {error}"),
+    ("update.installing.plain", "Установка…"),
+    ("update.disabled.no_feed.linux", "В этой сборке нет источника обновлений. Загружайте новые версии с веб-сайта или укажите свой источник в ~/.config/Manta/update-feed.json."),
+    ("update.blocker.appimage", "Manta запущена не как AppImage"),
+    ("update.blocker.appimage.fix", "Обновления заменяют файл AppImage. Запускайте Manta из её AppImage; сборка для разработки или распакованная копия не может обновить себя сама."),
+    ("update.blocker.folder", "Папка с AppImage недоступна для записи"),
+    ("update.blocker.folder.fix", "Переместите AppImage в свою папку, например ~/Applications, и запускайте оттуда — тогда программа сможет обновлять себя сама."),
+    ("update.blocker.installer", "Manta установлена не своим установщиком"),
+    ("update.blocker.installer.fix", "Обновления запускают установщик Manta. Установите Manta с помощью установщика с веб-сайта; сборка для разработки или скопированная папка не может обновлять себя."),
 ];

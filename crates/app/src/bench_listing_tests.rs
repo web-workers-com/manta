@@ -410,7 +410,7 @@ fn measure_pane(h: &mut H, r: &mut Report, local: bool) {
 fn bench_local(n: usize, r: &mut Report) {
     let fx = local_fixture(n);
     let big = fx.root.join("big");
-    let vbig = VfsPath::new(&big.to_string_lossy());
+    let vbig = VfsPath::from_local(&big);
     let fs = manta_vfs::local::LocalFs::new();
     let mut t: Vec<f64> = (0..3)
         .map(|_| time(|| fs.list(&vbig).unwrap().len()).0)

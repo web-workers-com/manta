@@ -39,7 +39,7 @@ fn path_of(h: &mut H, side: Side) -> String {
 }
 
 fn sub(fx: &Fixture, name: &str) -> VfsPath {
-    VfsPath::new(&fx.root.join(name).to_string_lossy())
+    VfsPath::from_local(&fx.root.join(name))
 }
 
 /// Four panes: [Projects, src, photos, Design] with ids [0, 2, 3, 1].
@@ -328,7 +328,7 @@ fn the_copy_picker_marks_targets_that_cant_take_the_items() {
     let mut h = four_panes(&fx);
     // Pane 2 shows the same folder as the source: picked by default, but
     // the dialog opens because other panes can take the items.
-    app(&mut h).navigate_path(PaneId(2), VfsPath::new(&fx.root.to_string_lossy()));
+    app(&mut h).navigate_path(PaneId(2), VfsPath::from_local(&fx.root));
     settle(&mut h);
     app(&mut h).activate(PaneId(2));
     app(&mut h).activate(Side::LEFT);
@@ -356,7 +356,7 @@ fn drag_and_drop_onto_the_third_pane() {
     let mut h = four_panes(&fx);
     app(&mut h).activate(Side::LEFT);
     let fs = app(&mut h).pane(Side::LEFT).tab().loc.fs.clone();
-    let paths = vec![VfsPath::new(&fx.root.join("notes.txt").to_string_lossy())];
+    let paths = vec![VfsPath::from_local(&fx.root.join("notes.txt"))];
     let target = app(&mut h).pane_rects[2];
     assert_eq!(target.0, PaneId(3));
     // A drag from pane 1 is in flight; the pointer is released over pane 3.
@@ -916,7 +916,7 @@ fn drag_onto_a_path_bar_folder() {
     app(&mut h).navigate_path(Side::LEFT, sub(&fx, "src"));
     settle(&mut h);
     let fs = app(&mut h).pane(Side::LEFT).tab().loc.fs.clone();
-    let lib = VfsPath::new(&fx.root.join("src/lib.rs").to_string_lossy());
+    let lib = VfsPath::from_local(&fx.root.join("src/lib.rs"));
     let ctx = h.ctx.clone();
     egui::DragAndDrop::set_payload(
         &ctx,
@@ -925,7 +925,7 @@ fn drag_onto_a_path_bar_folder() {
     let c = app(&mut h).pane_rects[0].1.center();
     h.hover_at(c);
     h.step();
-    let root = VfsPath::new(&fx.root.to_string_lossy());
+    let root = VfsPath::from_local(&fx.root);
     let at = crate::pane::folder_targets(&ctx, Side::LEFT)
         .into_iter()
         .find(|(_, p)| *p == root)

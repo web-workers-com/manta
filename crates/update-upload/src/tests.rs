@@ -94,7 +94,7 @@ impl Vfs for Picky {
 }
 
 fn vpath(p: &std::path::Path) -> VfsPath {
-    VfsPath::new(p.to_str().unwrap())
+    VfsPath::from_local(p)
 }
 
 fn release_files(dir: &std::path::Path) -> Vec<PathBuf> {
@@ -277,6 +277,7 @@ fn collect_tree_excludes_and_puts_pages_last() {
     assert!(collect_tree(&src.path().join("nope"), &[]).is_err());
 }
 
+#[cfg(unix)]
 #[test]
 fn collect_tree_refuses_symlinks_and_partial_names() {
     let src = tempfile::tempdir().unwrap();

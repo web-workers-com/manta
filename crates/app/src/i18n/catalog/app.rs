@@ -69,6 +69,8 @@ pub const ENTRIES: Entries = &[
     ("error.empty_trash_some.one", "{count} item in the Trash couldn't be deleted", "{count} Objekt im Papierkorb konnte nicht gelöscht werden"),
     ("error.empty_trash_some.other", "{count} items in the Trash couldn't be deleted", "{count} Objekte im Papierkorb konnten nicht gelöscht werden"),
     ("error.trash.single", "Couldn't move “{name}” to the Trash", "„{name}“ konnte nicht in den Papierkorb gelegt werden"),
+    ("error.put_back.exists", "Its place is taken: {path} exists. Nothing was replaced.", "Der Platz ist belegt: {path} existiert. Es wurde nichts ersetzt."),
+    ("error.put_back.unknown", "The Trash doesn't record where this item was.", "Der Papierkorb weiß nicht, wo dieses Objekt lag."),
     ("error.trash.one", "Couldn't move {count} item to the Trash", "{count} Objekt konnte nicht in den Papierkorb gelegt werden"),
     ("error.trash.other", "Couldn't move {count} items to the Trash", "{count} Objekte konnten nicht in den Papierkorb gelegt werden"),
     ("status.select_delete", "Select the items you want to delete", "Wähle die Objekte aus, die du löschen möchtest"),

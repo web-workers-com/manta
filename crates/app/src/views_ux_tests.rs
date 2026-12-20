@@ -193,7 +193,7 @@ pub(super) fn photos(fx: &Fixture) -> PathBuf {
 }
 
 pub(super) fn goto(h: &mut H, side: Side, dir: &Path) {
-    app(h).navigate_path(side, VfsPath::new(&dir.to_string_lossy()));
+    app(h).navigate_path(side, VfsPath::from_local(dir));
     settle(h);
 }
 
@@ -398,7 +398,7 @@ fn columns_navigation_path() {
     goto(&mut h, Side::LEFT, &dir);
     act(&mut h, Action::SetView(Side::LEFT, ViewMode::Columns));
     h.run_steps(3);
-    let root = VfsPath::new(&dir.to_string_lossy());
+    let root = VfsPath::from_local(&dir);
     assert_eq!(
         app(&mut h).pane(Side::LEFT).tab().view_state.cols.root,
         Some(root.clone())
@@ -486,7 +486,7 @@ fn columns_navigation_path() {
             .root
             .as_ref()
             .map(|p| p.to_string()),
-        Some(fx.root.to_string_lossy().into_owned())
+        Some(VfsPath::from_local(&fx.root).to_string())
     );
     assert_eq!(cursor_name(&mut h, Side::LEFT).as_deref(), Some("Fotos"));
 }
@@ -594,11 +594,7 @@ fn views_are_saved_with_the_session() {
     // A new start restores them.
     let ctx = egui::Context::default();
     let local: manta_core::SharedVfs = std::sync::Arc::new(manta_vfs::LocalFs::new());
-    let home = crate::pane::Location::new(
-        local.clone(),
-        None,
-        VfsPath::new(&fx.root.to_string_lossy()),
-    );
+    let home = crate::pane::Location::new(local.clone(), None, VfsPath::from_local(&fx.root));
     let mut next = 1;
     let (panes, _, _) = MantaApp::restore_panes(Some(&s), &home, &local, &mut next);
     let _ = ctx;

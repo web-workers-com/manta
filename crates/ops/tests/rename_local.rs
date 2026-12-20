@@ -34,7 +34,7 @@ fn pairs(v: &[(&str, &str)]) -> Vec<(String, String)> {
 fn swaps_cycles_and_case_only_renames() {
     let td = tempfile::tempdir().unwrap();
     let root = td.path().canonicalize().unwrap();
-    let dir = VfsPath::new(&root.to_string_lossy());
+    let dir = VfsPath::from_local(&root);
     let fs = LocalFs::new();
     for (n, body) in [
         ("a", "A"),
@@ -85,7 +85,7 @@ fn swaps_cycles_and_case_only_renames() {
 fn refuses_collisions_without_touching_anything() {
     let td = tempfile::tempdir().unwrap();
     let root = td.path().canonicalize().unwrap();
-    let dir = VfsPath::new(&root.to_string_lossy());
+    let dir = VfsPath::from_local(&root);
     let fs = LocalFs::new();
     for n in ["one.txt", "two.txt", "keep.txt"] {
         write(&root, n, n);
@@ -110,7 +110,7 @@ fn refuses_collisions_without_touching_anything() {
 fn case_sensitivity_probe_matches_the_volume() {
     let td = tempfile::tempdir().unwrap();
     let root = td.path().canonicalize().unwrap();
-    let dir = VfsPath::new(&root.to_string_lossy());
+    let dir = VfsPath::from_local(&root);
     write(&root, "Probe.txt", "");
     let fs = LocalFs::new();
     let ci = is_case_insensitive(&fs, &dir, &["Probe.txt".to_string()]);

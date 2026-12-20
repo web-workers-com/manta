@@ -10,8 +10,13 @@
 //! docs/updates.md). Set `MANTA_UPDATE_URL=` (empty) to compile without a feed.
 use std::path::PathBuf;
 
-/// The feed the official builds look at.
+/// The feeds the official builds look at: one per system, because a release
+/// is an app bundle on macOS, an AppImage on Linux and an installer on
+/// Windows. Each feed has its own `app_id`, so an entry signed for one
+/// system never verifies on another.
 const DEFAULT_FEED_URL: &str = "https://manta-filemanager.com/updates/update.json";
+const DEFAULT_FEED_URL_LINUX: &str = "https://manta-filemanager.com/updates/linux/update.json";
+const DEFAULT_FEED_URL_WINDOWS: &str = "https://manta-filemanager.com/updates/windows/update.json";
 
 /// `MANTA_<name>`; rebuilds when it changes.
 fn env_var(name: &str) -> Option<String> {
@@ -42,6 +47,11 @@ fn main() {
         "cargo:rustc-env=MANTA_UPDATE_PUBKEY_EMBEDDED={}",
         key.unwrap_or_default()
     );
-    let url = env_var("UPDATE_URL").unwrap_or_else(|| DEFAULT_FEED_URL.to_string());
+    let default = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("linux") => DEFAULT_FEED_URL_LINUX,
+        Ok("windows") => DEFAULT_FEED_URL_WINDOWS,
+        _ => DEFAULT_FEED_URL,
+    };
+    let url = env_var("UPDATE_URL").unwrap_or_else(|| default.to_string());
     println!("cargo:rustc-env=MANTA_UPDATE_URL_EMBEDDED={}", url.trim());
 }

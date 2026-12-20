@@ -102,4 +102,7 @@ pub const ENTRIES: Translations = &[
     ("default.rsync-other", "Copier dans l’autre sous-fenêtre (rsync)"),
     ("default.rsync-other.confirm.one", "Copier {count} élément dans l’autre sous-fenêtre avec rsync\u{a0}? Les fichiers existants portant le même nom seront écrasés."),
     ("default.rsync-other.confirm.other", "Copier {count} éléments dans l’autre sous-fenêtre avec rsync\u{a0}? Les fichiers existants portant le même nom seront écrasés."),
+    ("default.copy-other", "Copier dans l’autre sous-fenêtre (robocopy)"),
+    ("default.copy-other.confirm.one", "Copier {count} élément dans l’autre sous-fenêtre avec robocopy\u{a0}? Les fichiers existants portant le même nom seront écrasés."),
+    ("default.copy-other.confirm.other", "Copier {count} éléments dans l’autre sous-fenêtre avec robocopy\u{a0}? Les fichiers existants portant le même nom seront écrasés."),
 ];

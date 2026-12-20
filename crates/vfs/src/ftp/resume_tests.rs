@@ -132,7 +132,7 @@ fn download_resumes_after_a_drop_with_rest() {
     let fs = secure(&server);
     let td = tempfile::tempdir().unwrap();
     let local: SharedVfs = Arc::new(crate::LocalFs::new());
-    let dst = VfsPath::new(&td.path().to_string_lossy());
+    let dst = VfsPath::from_local(td.path());
 
     // The download is cut after 1 MB and the server stays unreachable for a
     // moment, so the first reconnect fails too.
@@ -180,7 +180,7 @@ fn upload_resumes_after_a_drop_with_appe() {
     let content = body(2_500_000);
     std::fs::write(td.path().join("up.bin"), &content).unwrap();
     let local: SharedVfs = Arc::new(crate::LocalFs::new());
-    let src = VfsPath::new(&td.path().join("up.bin").to_string_lossy());
+    let src = VfsPath::from_local(&td.path().join("up.bin"));
 
     *server.faults.cut_upload.lock().unwrap() = Some(700_000);
     let tm = manager();

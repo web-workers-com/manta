@@ -3,8 +3,6 @@
 //!
 //! The bytes are still fed to the emulator unchanged; this only observes.
 
-use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
 use std::path::PathBuf;
 
 const MAX_OSC: usize = 8192;
@@ -195,7 +193,7 @@ pub fn cwd_from_osc7(url: &str, remote: Option<&str>) -> Option<PathBuf> {
         Some(id) if host != id => return None,
         Some(_) => {
             let bytes = percent_decode(path.as_bytes()).unwrap_or_else(|| path.as_bytes().to_vec());
-            return Some(PathBuf::from(OsString::from_vec(bytes)));
+            return Some(path_from_bytes(bytes, false));
         }
         None => {}
     }
@@ -204,7 +202,30 @@ pub fn cwd_from_osc7(url: &str, remote: Option<&str>) -> Option<PathBuf> {
     if bytes.first() != Some(&b'/') {
         return None;
     }
-    Some(PathBuf::from(OsString::from_vec(bytes)))
+    Some(path_from_bytes(bytes, true))
+}
+
+/// The path a shell reported, from its bytes. `local`: a path on this
+/// computer (Windows writes it `C:\…`, the shell reports `/C:/…`); remote
+/// paths stay as the server wrote them.
+fn path_from_bytes(bytes: Vec<u8>, local: bool) -> PathBuf {
+    #[cfg(unix)]
+    {
+        let _ = local;
+        let path: std::ffi::OsString = std::os::unix::ffi::OsStringExt::from_vec(bytes);
+        PathBuf::from(path)
+    }
+    #[cfg(windows)]
+    {
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        let drive = text.as_bytes().get(1).is_some_and(u8::is_ascii_alphabetic)
+            && text.as_bytes().get(2) == Some(&b':');
+        if local && drive {
+            PathBuf::from(text[1..].replace('/', "\\"))
+        } else {
+            PathBuf::from(text)
+        }
+    }
 }
 
 fn percent_decode(s: &[u8]) -> Option<Vec<u8>> {
@@ -237,6 +258,12 @@ fn is_local_host(host: &str) -> bool {
     a == b || a.split('.').next() == b.split('.').next() && !a.is_empty()
 }
 
+#[cfg(windows)]
+pub fn local_hostname() -> String {
+    std::env::var("COMPUTERNAME").unwrap_or_default()
+}
+
+#[cfg(unix)]
 pub fn local_hostname() -> String {
     let mut buf = [0u8; 256];
     // SAFETY: buf is valid for buf.len() bytes; gethostname NUL-terminates

@@ -216,7 +216,7 @@ fn screens(fx: &Fixture) -> Vec<(&'static str, Go)> {
             Box::new(move |h: &mut H| {
                 let a = app(h);
                 let fs = a.local.clone();
-                let paths = vec![VfsPath::new(&root.join("README.md").to_string_lossy())];
+                let paths = vec![VfsPath::from_local(&root.join("README.md"))];
                 a.dialog = Some(Dialog::Delete(DeleteForm {
                     side: Side::Left,
                     fs,
@@ -535,7 +535,9 @@ fn file_rows_say_name_kind_size_and_selection() {
         .query_all_by_role(Role::Table)
         .find(|t| t.accesskit_node().label().as_deref() == Some("Files in Projects"))
         .expect("file table");
-    assert_eq!(table.accesskit_node().data().row_count(), Some(13));
+    // The fixture's symlink exists on Unix only.
+    let rows = if cfg!(unix) { 13 } else { 12 };
+    assert_eq!(table.accesskit_node().data().row_count(), Some(rows));
     crate::i18n::set_thread_locale(None);
 }
 
@@ -757,7 +759,7 @@ fn delete_dialog_buttons_are_reachable_by_tab() {
     a.dialog = Some(Dialog::Delete(DeleteForm {
         side: Side::Left,
         fs,
-        paths: vec![VfsPath::new(&fx.root.join("README.md").to_string_lossy())],
+        paths: vec![VfsPath::from_local(&fx.root.join("README.md"))],
         folders: Vec::new(),
         no_trash: false,
         in_trash: false,

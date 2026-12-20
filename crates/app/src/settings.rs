@@ -1901,6 +1901,22 @@ fn general_ui(
         ui.add_space(space::SM);
         setting_row_w(
             ui,
+            t!("settings.symbol_style"),
+            t!("settings.symbol_style.note"),
+            250.0,
+            |ui| {
+                use manta_plugin::symbol_style::SymbolStyle;
+                let options: Vec<(SymbolStyle, &str)> = SymbolStyle::ALL
+                    .iter()
+                    .map(|&s| (s, crate::i18n::tr(s.key())))
+                    .collect();
+                changed |=
+                    widgets::segmented(ui, "symbol_style", &mut prefs.symbol_style, &options);
+            },
+        );
+        ui.add_space(space::SM);
+        setting_row_w(
+            ui,
             t!("settings.accent"),
             &t!(
                 "settings.accent.note",
@@ -1941,7 +1957,9 @@ fn general_ui(
             },
         );
     });
-    if let Some(v) = viewer {
+    // Standing in for Finder is a macOS feature (elsewhere a desktop entry
+    // makes Manta the default file manager, see packaging/linux).
+    if let Some(v) = viewer.filter(|_| cfg!(target_os = "macos")) {
         ui.add_space(space::MD);
         section_header(
             ui,
@@ -2062,7 +2080,7 @@ fn general_ui(
                 }
             },
         );
-        if cfg!(target_os = "macos") {
+        if cfg!(any(target_os = "macos", windows)) {
             ui.add_space(space::SM);
             setting_row(
                 ui,
@@ -2180,7 +2198,10 @@ fn cloud_section(
         "16-einstellungen.md#cloud",
     );
     setting_card(ui, |ui| {
-        if c.drive_accounts.is_empty() {
+        // Google Drive for desktop exists for macOS only; elsewhere the
+        // connection through Google's API (below) is the way.
+        if c.drive_accounts.is_empty() && cfg!(not(target_os = "macos")) {
+        } else if c.drive_accounts.is_empty() {
             setting_row_w(
                 ui,
                 t!("settings.cloud.gdrive"),
@@ -2350,27 +2371,31 @@ fn about_section(ui: &mut egui::Ui, open_link: &mut Option<String>) {
                 }
             },
         );
-        ui.add_space(space::SM);
-        setting_row(
-            ui,
-            t!("settings.about.feedback"),
-            t!("settings.about.feedback.note"),
-            |ui| {
-                if link_button(
-                    ui,
-                    icons::BUG,
-                    t!("settings.about.feedback.report"),
-                    p.accent_text,
-                )
-                .on_hover_text(crate::feedback::CHOOSE_URL)
-                .clicked()
-                {
-                    *open_link = Some(crate::feedback::current_issue_url(
-                        crate::feedback::Kind::Bug,
-                    ));
-                }
-            },
-        );
+        // The issue forms are the macOS app's project's: not for reports
+        // about the Linux port.
+        if cfg!(target_os = "macos") {
+            ui.add_space(space::SM);
+            setting_row(
+                ui,
+                t!("settings.about.feedback"),
+                t!("settings.about.feedback.note"),
+                |ui| {
+                    if link_button(
+                        ui,
+                        icons::BUG,
+                        t!("settings.about.feedback.report"),
+                        p.accent_text,
+                    )
+                    .on_hover_text(crate::feedback::CHOOSE_URL)
+                    .clicked()
+                    {
+                        *open_link = Some(crate::feedback::current_issue_url(
+                            crate::feedback::Kind::Bug,
+                        ));
+                    }
+                },
+            );
+        }
         ui.add_space(space::SM);
         setting_row(
             ui,

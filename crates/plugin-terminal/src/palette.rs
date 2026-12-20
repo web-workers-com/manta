@@ -57,6 +57,11 @@ pub struct Theme {
     pub cursor: Color32,
     pub selection: Color32,
     pub ansi: [Color32; 16],
+    /// Bold text in one of the eight normal colours is drawn in the bright
+    /// one.
+    pub bold_bright: bool,
+    /// Colour of bold text that has no colour of its own.
+    pub bold: Option<Color32>,
 }
 
 impl Theme {
@@ -68,6 +73,8 @@ impl Theme {
             cursor: rgb(64, 156, 255),
             selection: Color32::from_rgba_unmultiplied(64, 140, 255, 90),
             ansi: DARK_ANSI,
+            bold_bright: true,
+            bold: None,
         }
     }
 
@@ -79,6 +86,8 @@ impl Theme {
             cursor: rgb(0, 122, 255),
             selection: Color32::from_rgba_unmultiplied(0, 110, 255, 60),
             ansi: LIGHT_ANSI,
+            bold_bright: true,
+            bold: None,
         }
     }
 

@@ -15,9 +15,56 @@ pub fn disk_space(path: &Path) -> Option<Space> {
     if let Some(s) = native::important_capacity(path) {
         return Some(s);
     }
-    statvfs(path)
+    #[cfg(unix)]
+    {
+        statvfs(path)
+    }
+    #[cfg(windows)]
+    {
+        windows::disk_space(path)
+    }
 }
 
+/// `GetDiskFreeSpaceExW`: what the user may still write, and the size of
+/// the volume.
+#[cfg(windows)]
+mod windows {
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::Path;
+
+    use manta_core::Space;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetDiskFreeSpaceExW(
+            directory: *const u16,
+            free_to_caller: *mut u64,
+            total: *mut u64,
+            total_free: *mut u64,
+        ) -> i32;
+    }
+
+    pub fn disk_space(path: &Path) -> Option<Space> {
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        let (mut available, mut total) = (0u64, 0u64);
+        // SAFETY: a NUL-terminated wide string and two valid out pointers;
+        // the third number is not asked for (null is allowed).
+        let ok = unsafe {
+            GetDiskFreeSpaceExW(
+                wide.as_ptr(),
+                &mut available,
+                &mut total,
+                std::ptr::null_mut(),
+            )
+        };
+        (ok != 0).then_some(Space {
+            available,
+            total: Some(total).filter(|t| *t > 0),
+        })
+    }
+}
+
+#[cfg(unix)]
 fn statvfs(path: &Path) -> Option<Space> {
     use std::os::unix::ffi::OsStrExt;
     let c = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;

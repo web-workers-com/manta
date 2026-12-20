@@ -51,7 +51,7 @@ fn pane(dir: &Path) -> PaneState {
     PaneState {
         remote: None,
         pane: PaneId::Left,
-        path: VfsPath::new(&dir.to_string_lossy()),
+        path: VfsPath::from_local(dir),
         local_path: Some(dir.to_path_buf()),
         protocol: Protocol::Local,
         backend_label: "Local".into(),
@@ -98,7 +98,7 @@ fn run(theme: egui::Theme, name: &str) {
         .with_theme(theme)
         .allow_missing_glyphs()
         .with_context_setup(install_fonts)
-        .wgpu()
+        .renderer(gpu_renderer())
         .build_ui(move |ui| {
             let mut s = st.borrow_mut();
             let (plugin, pane, enabled) = &mut *s;
@@ -165,7 +165,7 @@ fn gpu_ok() -> bool {
         let mut h = Harness::builder()
             .with_size(egui::vec2(10.0, 10.0))
             .with_context_setup(install_fonts)
-            .wgpu()
+            .renderer(gpu_renderer())
             .build_ui(|ui| {
                 ui.label("x");
             });
@@ -189,4 +189,13 @@ fn render_rprompt_across_widths() {
     }
     run(egui::Theme::Dark, "dark");
     run(egui::Theme::Light, "light");
+}
+
+/// A GPU renderer for a harness, in place of `.wgpu()`. Devices are created
+/// one at a time: creating several at the same moment crashes the test
+/// process on Windows now and then.
+fn gpu_renderer() -> egui_kittest::wgpu::WgpuTestRenderer {
+    static CREATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one_at_a_time = CREATE.lock().unwrap_or_else(|e| e.into_inner());
+    egui_kittest::wgpu::WgpuTestRenderer::new()
 }

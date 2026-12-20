@@ -228,7 +228,7 @@ fn opening_a_plugin_file_shows_the_install_sheet() {
     assert_eq!(r.source, file);
     let a = app(&mut h);
     assert!(a.settings.open && a.settings.tab == SettingsTab::Plugins);
-    let src = VfsPath::new(&fx.root.join("src").to_string_lossy());
+    let src = VfsPath::from_local(&fx.root.join("src"));
     assert!(
         a.pane(Side::Left).tabs.iter().any(|t| t.loc.path == src),
         "the folder opened as usual"

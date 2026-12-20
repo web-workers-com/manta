@@ -3,6 +3,9 @@
 //! internal-sftp). Skipped when `sshd` / `ssh-keygen` aren't installed or
 //! the server doesn't come up.
 
+// The servers and file modes this needs are Unix ones.
+#![cfg(unix)]
+
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -53,8 +56,17 @@ impl Drop for Sshd {
                 .args(["-KILL", &pid.to_string()])
                 .status();
         }
+        // procps' kill (Linux) needs "--" before a process group: without
+        // it, it took "-<pgid>" for an option and signalled every process
+        // of the user, this test included.
+        #[cfg(target_os = "macos")]
         let _ = Command::new("kill")
             .args(["-KILL", &format!("-{}", self.child.id())])
+            .status();
+        #[cfg(not(target_os = "macos"))]
+        let _ = Command::new("kill")
+            .args(["-KILL", "--", &format!("-{}", self.child.id())])
+            .stderr(Stdio::null())
             .status();
         let _ = self.child.wait();
     }
@@ -207,7 +219,7 @@ impl Setup {
 }
 
 fn vp(p: &Path) -> VfsPath {
-    VfsPath::new(p.to_str().unwrap())
+    VfsPath::from_local(p)
 }
 
 fn noise(len: usize) -> Vec<u8> {

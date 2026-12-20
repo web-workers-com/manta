@@ -819,7 +819,13 @@ impl Plugin for ProjectInfoPlugin {
                     .ok()
                     .filter(|h| !h.is_empty())
             })
-            .or_else(|| std::env::var("HOME").ok())
+            .or_else(|| std::env::var("HOME").ok().filter(|h| !h.is_empty()))
+            // Windows has no HOME: the profile folder, as panes name it.
+            .or_else(|| {
+                std::env::var_os("USERPROFILE")
+                    .filter(|h| !h.is_empty())
+                    .map(|h| VfsPath::from_local(std::path::Path::new(&h)).to_string())
+            })
             .unwrap_or_default();
         {
             let mut st = self.shared.lock();
@@ -1008,16 +1014,7 @@ impl Plugin for ProjectInfoPlugin {
             }
             ["open", kind, root] => open_thing(&self.shared, kind, root),
             ["url", url] => {
-                let opener = if cfg!(target_os = "macos") {
-                    "open"
-                } else {
-                    "xdg-open"
-                };
-                spawn(
-                    &self.shared,
-                    vec![opener.into(), url.to_string()],
-                    url.to_string(),
-                );
+                spawn(&self.shared, open_argv(url), url.to_string());
             }
             ["edit", file, line] => edit_at(&self.shared, file, line),
             ["up", root] => {
@@ -1262,7 +1259,9 @@ fn detect(shared: &SharedState, pane: PaneId) {
     let folder = state
         .as_ref()
         .and_then(|s| s.local_path.as_ref())
-        .map(|p| p.to_string_lossy().into_owned());
+        // As panes name it (`/`-separated on every system), which is what
+        // the detection works with.
+        .map(|p| manta_core::VfsPath::from_local(p).to_string());
     let det = match &folder {
         None => Det {
             remote: state.is_some(),
@@ -1298,11 +1297,16 @@ fn find_docker() -> Option<String> {
         format!("{home}/.orbstack/bin"),
         "/Applications/Docker.app/Contents/Resources/bin".to_string(),
     ];
-    path.split(':')
-        .map(str::to_string)
+    let name = if cfg!(windows) {
+        "docker.exe"
+    } else {
+        "docker"
+    };
+    std::env::split_paths(&path)
+        .map(|d| d.to_string_lossy().into_owned())
         .chain(extra)
         .filter(|d| !d.is_empty())
-        .map(|d| std::path::Path::new(&d).join("docker"))
+        .map(|d| std::path::Path::new(&d).join(name))
         .find(|c| c.is_file() && is_executable(c))
         .map(|c| c.to_string_lossy().into_owned())
 }
@@ -1362,9 +1366,9 @@ fn docker_status(root: &str) -> Status {
         None => Status::NoDocker,
         Some(docker) => {
             let out = run_with_timeout(
-                std::process::Command::new(docker)
+                manta_core::process::NoWindow::no_window(&mut std::process::Command::new(docker))
                     .args(["compose", "ps", "--format", "json"])
-                    .current_dir(root),
+                    .current_dir(detect::local(root)),
                 Duration::from_secs(5),
             );
             match out {
@@ -1486,7 +1490,7 @@ fn update_show_scripts(shared: &SharedState) {
             .map(|s| s.selection[0].as_str().to_string())
     };
     let show = sel.is_some_and(|p| {
-        detect::manifests().any(|m| m == detect::basename(&p)) && std::path::Path::new(&p).is_file()
+        detect::manifests().any(|m| m == detect::basename(&p)) && detect::local(&p).is_file()
     });
     let changed = {
         let mut st = shared.lock();
@@ -1499,21 +1503,49 @@ fn update_show_scripts(shared: &SharedState) {
 
 /// VS Code's `code` command, if installed.
 fn find_code() -> Option<String> {
-    let path = std::env::var("PATH").unwrap_or_default();
-    for d in path
-        .split(':')
-        .chain(["/opt/homebrew/bin", "/usr/local/bin"])
-    {
-        if d.is_empty() {
+    // On Windows the command line launcher is the script `code.cmd`.
+    let name = if cfg!(windows) { "code.cmd" } else { "code" };
+    let mut dirs: Vec<std::path::PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    if cfg!(windows) {
+        // Where the installers put it (for the user, for everyone).
+        for (var, rest) in [
+            ("LOCALAPPDATA", r"Programs\Microsoft VS Code\bin"),
+            ("ProgramFiles", r"Microsoft VS Code\bin"),
+        ] {
+            if let Some(base) = std::env::var_os(var) {
+                dirs.push(std::path::Path::new(&base).join(rest));
+            }
+        }
+    } else {
+        dirs.extend(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
+    }
+    for d in dirs {
+        if d.as_os_str().is_empty() {
             continue;
         }
-        let c = std::path::Path::new(d).join("code");
+        let c = d.join(name);
         if c.is_file() && is_executable(&c) {
             return Some(c.to_string_lossy().into_owned());
         }
     }
     let app = "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code";
-    std::path::Path::new(app).is_file().then(|| app.to_string())
+    (cfg!(target_os = "macos") && std::path::Path::new(app).is_file()).then(|| app.to_string())
+}
+
+/// Program and arguments that open `target` (a path of the disk or an
+/// address) with its default program.
+fn open_argv(target: &str) -> Vec<String> {
+    let (program, args) = manta_plugin::desktop::open_argv(std::ffi::OsStr::new(target));
+    let mut argv = vec![program.to_string()];
+    argv.extend(args.iter().map(|a| a.to_string_lossy().into_owned()));
+    argv
+}
+
+/// A pane's path as other programs expect it (`C:\…` on Windows).
+fn local_text(path: &str) -> String {
+    detect::local(path).to_string_lossy().into_owned()
 }
 
 fn is_executable(p: &std::path::Path) -> bool {
@@ -1535,12 +1567,13 @@ fn spawn(shared: &Arc<SharedState>, argv: Vec<String>, what: String) {
         .name("pi-open".into())
         .spawn(move || {
             let _lang = shared.ui_lang();
-            let out = std::process::Command::new(&argv[0])
-                .args(&argv[1..])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::piped())
-                .output();
+            let out =
+                manta_core::process::NoWindow::no_window(&mut std::process::Command::new(&argv[0]))
+                    .args(&argv[1..])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::piped())
+                    .output();
             match out {
                 Err(e) => shared.toast(
                     ToastLevel::Error,
@@ -1570,17 +1603,10 @@ fn edit_at(shared: &Arc<SharedState>, file: &str, line: &str) {
             match find_code() {
                 Some(code) => spawn(
                     &shared2,
-                    vec![code, "-g".into(), format!("{file}:{line}")],
+                    vec![code, "-g".into(), format!("{}:{line}", local_text(&file))],
                     name,
                 ),
-                None => {
-                    let opener = if cfg!(target_os = "macos") {
-                        "open"
-                    } else {
-                        "xdg-open"
-                    };
-                    spawn(&shared2, vec![opener.into(), file], name);
-                }
+                None => spawn(&shared2, open_argv(&local_text(&file)), name),
             }
         });
 }
@@ -1595,7 +1621,7 @@ fn open_thing(shared: &Arc<SharedState>, kind: &str, root: &str) {
             let _lang = shared2.ui_lang();
             match kind.as_str() {
                 "code" => match find_code() {
-                    Some(code) => spawn(&shared2, vec![code, root], "VS Code".into()),
+                    Some(code) => spawn(&shared2, vec![code, local_text(&root)], "VS Code".into()),
                     None if mac => spawn(
                         &shared2,
                         vec![
@@ -1608,17 +1634,14 @@ fn open_thing(shared: &Arc<SharedState>, kind: &str, root: &str) {
                     ),
                     None => shared2.toast(ToastLevel::Error, tr!("toast.no_code").into()),
                 },
-                "finder" => {
-                    let opener = if mac { "open" } else { "xdg-open" };
-                    spawn(
-                        &shared2,
-                        vec![opener.into(), root],
-                        tr!("what.folder").into(),
-                    );
-                }
+                "finder" => spawn(
+                    &shared2,
+                    open_argv(&local_text(&root)),
+                    tr!("what.folder").into(),
+                ),
                 "env" => {
                     let env = detect::pj(&root, ".env");
-                    if !std::path::Path::new(&env).is_file() {
+                    if !detect::local(&env).is_file() {
                         let home = shared2.lock().home.clone();
                         shared2.toast(
                             ToastLevel::Warning,
@@ -1626,11 +1649,9 @@ fn open_thing(shared: &Arc<SharedState>, kind: &str, root: &str) {
                         );
                         return;
                     }
-                    let argv = if mac {
-                        vec!["open".into(), "-t".into(), env]
-                    } else {
-                        vec!["xdg-open".into(), env]
-                    };
+                    let (program, args) = manta_plugin::desktop::edit_argv(&detect::local(&env));
+                    let mut argv = vec![program.to_string()];
+                    argv.extend(args.iter().map(|a| a.to_string_lossy().into_owned()));
                     spawn(&shared2, argv, ".env".into());
                 }
                 _ => {}

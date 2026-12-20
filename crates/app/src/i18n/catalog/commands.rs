@@ -42,6 +42,7 @@ pub const ENTRIES: Entries = &[
         "Sofort löschen …",
     ),
     ("cmd.empty_trash", "Empty Trash…", "Papierkorb entleeren …"),
+    ("cmd.put_back", "Put Back", "Zurücklegen"),
     ("cmd.undo", "Undo", "Widerrufen"),
     ("cmd.redo", "Redo", "Wiederholen"),
     ("cmd.select_all", "Select All", "Alles auswählen"),
@@ -128,6 +129,16 @@ pub const ENTRIES: Entries = &[
         "cmd.appearance_system",
         "Appearance: Auto (System)",
         "Erscheinungsbild: Automatisch (System)",
+    ),
+    (
+        "cmd.symbol_style_standard",
+        "Symbol Style: Standard",
+        "Symbolstil: Standard",
+    ),
+    (
+        "cmd.symbol_style_apple",
+        "Symbol Style: Apple",
+        "Symbolstil: Apple",
     ),
     ("cmd.shortcut.space", "Space", "Leertaste"),
     // Categories
@@ -321,8 +332,18 @@ pub const ENTRIES: Entries = &[
         "docker kubectl kubernetes pod exec terminal sh bash",
     ),
     (
+        "cmd.kw.put_back",
+        "restore undelete trash recover",
+        "restore undelete trash recover wiederherstellen papierkorb zurück",
+    ),
+    (
         "cmd.kw.appearance",
         "theme dark light mode night day",
         "theme dark light mode night day thema dunkel hell modus nacht tag",
+    ),
+    (
+        "cmd.kw.symbol_style",
+        "symbols icons keys shortcuts apple mac ctrl command linux",
+        "symbols icons keys shortcuts apple mac ctrl command linux symbole tasten kürzel strg",
     ),
 ];

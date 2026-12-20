@@ -18,6 +18,13 @@
 //! ⌘C / ⌘V). Clicking an item queues the command ([`take_commands`]); the
 //! app runs it like the command palette.
 
+// Linux port: parts of this module are only used by the macOS code paths.
+// Their Linux counterparts come with docs/linux-port.md, package 5.
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, unused_imports, unused_variables, unused_mut)
+)]
+
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static SETTINGS_REQUESTED: AtomicBool = AtomicBool::new(false);
@@ -207,6 +214,7 @@ pub fn command_menus() -> Vec<MenuDef> {
                 None,
                 c(MoveToTrash),
                 c(DeletePermanently),
+                c(PutBack),
                 c(EmptyTrash),
             ],
         ),
@@ -246,6 +254,9 @@ pub fn command_menus() -> Vec<MenuDef> {
                 c(AppearanceLight),
                 c(AppearanceDark),
                 c(AppearanceSystem),
+                None,
+                c(SymbolStyleStandard),
+                c(SymbolStyleApple),
             ],
         ),
         m(
@@ -300,7 +311,7 @@ pub mod mods {
 /// mask), from its shortcut as shown in the app (`⇧⌘N`, `F2`, `⌥⌘←` …).
 /// `None` for commands without a shortcut.
 pub fn key_equivalent(cmd: Cmd) -> Option<(String, u64)> {
-    let sc = cmd.shortcut();
+    let sc = cmd.shortcut_apple();
     if sc.is_empty() {
         return None;
     }
@@ -1126,7 +1137,10 @@ mod tests {
         assert_eq!(k(Cmd::EmptyTrash), ("\u{8}".into(), SHIFT | COMMAND));
         assert_eq!(k(Cmd::Undo), ("z".into(), COMMAND));
         assert_eq!(k(Cmd::Redo), ("z".into(), SHIFT | COMMAND));
+        #[cfg(target_os = "macos")]
         assert_eq!(k(Cmd::AddToFavorites), ("t".into(), CONTROL | COMMAND));
+        #[cfg(not(target_os = "macos"))]
+        assert_eq!(k(Cmd::AddToFavorites), ("b".into(), OPTION | COMMAND));
         assert_eq!(k(Cmd::ToggleHidden), (".".into(), SHIFT | COMMAND));
         assert_eq!(k(Cmd::Rename), ("\u{F705}".into(), 0), "F2");
         assert_eq!(k(Cmd::CopyToOther), ("\u{F708}".into(), 0), "F5");

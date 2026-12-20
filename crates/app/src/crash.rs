@@ -19,11 +19,18 @@
 //! `dist/` when `KEEP_DSYM=1`; it is never shipped) a frame is symbolicated
 //! with `atos`, as the report itself explains.
 //!
+//! Linux and Windows write the same report next to their log file. Linux
+//! names the binary's build ID and its frames as offsets for `addr2line`;
+//! on Windows a fatal exception (an access violation, say) takes the
+//! place of the signal, and the frames are offsets into `manta.exe` for
+//! the release's PDB.
+//!
 //! A panic doesn't always end the app: workers, plugins and the aux windows
 //! catch them. A panic report is therefore provisional until the next
 //! frame: when the main loop draws again ([`survived`]), the app went on
 //! and the report is deleted again.
 
+#[cfg(unix)]
 use std::ffi::CStr;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -89,7 +96,7 @@ pub fn scrub(text: &str, home: Option<&str>, sensitive: &[String]) -> String {
             s = s.replace(x.as_str(), "<redacted>");
         }
     }
-    if let Some(home) = home.map(|h| h.trim_end_matches('/')) {
+    if let Some(home) = home.map(|h| h.trim_end_matches(['/', '\\'])) {
         if home.len() > 1 {
             s = s.replace(home, "~");
         }
@@ -99,18 +106,25 @@ pub fn scrub(text: &str, home: Option<&str>, sensitive: &[String]) -> String {
     scrub_user_at_host(&s)
 }
 
-/// `/Users/name/…` → `/Users/<user>/…` (`/Users/Shared` stays).
+/// `/Users/name/…` → `/Users/<user>/…` (`/Users/Shared` stays); the same
+/// for Linux's `/home/name` and Windows' `\Users\name` (`Public` stays).
 fn scrub_users_dirs(s: &str) -> String {
+    let s = scrub_dirs_below(s, "/Users/");
+    let s = scrub_dirs_below(&s, "/home/");
+    scrub_dirs_below(&s, "\\Users\\")
+}
+
+fn scrub_dirs_below(s: &str, root: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
-    while let Some(i) = rest.find("/Users/") {
-        out.push_str(&rest[..i + 7]);
-        rest = &rest[i + 7..];
+    while let Some(i) = rest.find(root) {
+        out.push_str(&rest[..i + root.len()]);
+        rest = &rest[i + root.len()..];
         let end = rest
-            .find(|c: char| c == '/' || c.is_whitespace() || c == '"' || c == '\'')
+            .find(|c: char| matches!(c, '/' | '\\' | '"' | '\'') || c.is_whitespace())
             .unwrap_or(rest.len());
         let name = &rest[..end];
-        if name.is_empty() || name == "Shared" || name == "<user>" {
+        if name.is_empty() || matches!(name, "Shared" | "Public" | "<user>") {
             out.push_str(name);
         } else {
             out.push_str("<user>");
@@ -207,11 +221,12 @@ pub struct Frame {
     pub symbol: Option<String>,
 }
 
-/// The main binary, to symbolicate with its dSYM.
+/// The main binary, to symbolicate with its dSYM (macOS), an unstripped
+/// build (Linux) or its PDB (Windows).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Image {
     pub name: String,
-    /// `LC_UUID`, e.g. `2F9C…-…`.
+    /// `LC_UUID`, e.g. `2F9C…-…`; on Linux the GNU build ID.
     pub uuid: Option<String>,
     /// Load address (the Mach-O header in memory).
     pub base: usize,
@@ -242,7 +257,13 @@ pub fn report_text(info: &SystemInfo, image: Option<&Image>, when: i64, c: &Cras
     let mut s = String::new();
     s.push_str("Manta crash report\n==================\n\n");
     s.push_str(&format!("Manta: {}\n", info.manta));
-    s.push_str(&format!("macOS: {}\n", info.macos));
+    // The field holds the system's name and version everywhere.
+    let system = if cfg!(target_os = "macos") {
+        "macOS"
+    } else {
+        "System"
+    };
+    s.push_str(&format!("{system}: {}\n", info.macos));
     s.push_str(&format!("Architecture: {}\n", info.arch));
     s.push_str(&format!("Time: {} UTC\n", utc_stamp(when, true)));
     s.push_str(&format!("Kind: {}\n", c.kind));
@@ -252,12 +273,15 @@ pub fn report_text(info: &SystemInfo, image: Option<&Image>, when: i64, c: &Cras
         s.push_str(&format!("Location: {l}\n"));
     }
     if let Some(img) = image {
-        s.push_str(&format!(
-            "\nBinary: {}\nUUID: {}\nLoad address: {:#x}\n",
-            img.name,
-            img.uuid.as_deref().unwrap_or("unknown"),
-            img.base
-        ));
+        s.push_str(&format!("\nBinary: {}\n", img.name));
+        // Windows binaries have no such id: the version names the build.
+        if !cfg!(windows) {
+            s.push_str(&format!(
+                "{ID_LABEL}: {}\n",
+                img.uuid.as_deref().unwrap_or("unknown")
+            ));
+        }
+        s.push_str(&format!("Load address: {:#x}\n", img.base));
     }
     s.push_str("\nBacktrace:\n");
     for (i, f) in c.frames.iter().enumerate() {
@@ -265,26 +289,63 @@ pub fn report_text(info: &SystemInfo, image: Option<&Image>, when: i64, c: &Cras
         s.push('\n');
     }
     if let Some(img) = image {
-        let own: Vec<String> = c
+        let own: Vec<usize> = c
             .frames
             .iter()
             .filter(|f| f.image.as_deref() == Some(img.name.as_str()))
-            .map(|f| format!("{:#x}", f.addr))
+            .map(|f| f.addr)
             .collect();
         if !own.is_empty() {
-            s.push_str(&format!(
-                "\nSymbolicate the {} frames with the dSYM of this release (same UUID):\n  \
-                 atos -arch {} -o {}.dSYM/Contents/Resources/DWARF/{} -l {:#x} {}\n",
-                img.name,
-                atos_arch(),
-                img.name,
-                img.name,
-                img.base,
-                own.join(" ")
-            ));
+            s.push_str(&symbolicate_hint(img, &own));
         }
     }
     s
+}
+
+/// What the binary's id is called in the report.
+const ID_LABEL: &str = if cfg!(target_os = "macos") {
+    "UUID"
+} else {
+    "Build ID"
+};
+
+/// How the binary's own frames (`addrs`) get their names back.
+fn symbolicate_hint(img: &Image, addrs: &[usize]) -> String {
+    let list = |f: &dyn Fn(usize) -> usize| -> String {
+        addrs
+            .iter()
+            .map(|a| format!("{:#x}", f(*a)))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let offset = |a: usize| a.wrapping_sub(img.base);
+    if cfg!(target_os = "macos") {
+        format!(
+            "\nSymbolicate the {} frames with the dSYM of this release (same UUID):\n  \
+             atos -arch {} -o {}.dSYM/Contents/Resources/DWARF/{} -l {:#x} {}\n",
+            img.name,
+            atos_arch(),
+            img.name,
+            img.name,
+            img.base,
+            list(&|a| a)
+        )
+    } else if cfg!(windows) {
+        format!(
+            "\nThe {} frames are offsets into the binary; the PDB of this release \
+             names them:\n  {}\n",
+            img.name,
+            list(&offset)
+        )
+    } else {
+        format!(
+            "\nSymbolicate the {} frames with an unstripped build of this release \
+             (same build ID):\n  addr2line -f -C -e {} {}\n",
+            img.name,
+            img.name,
+            list(&offset)
+        )
+    }
 }
 
 fn format_frame(i: usize, f: &Frame) -> String {
@@ -435,7 +496,7 @@ pub fn mark_seen(dir: &Path, report: &Path) {
 /// (kind, message, location) and the first frames.
 pub fn summary(report: &str) -> String {
     let mut out = Vec::new();
-    for key in ["Kind:", "Message:", "Location:", "UUID:"] {
+    for key in ["Kind:", "Message:", "Location:", "UUID:", "Build ID:"] {
         if let Some(l) = report.lines().find(|l| l.starts_with(key)) {
             out.push(l.to_string());
         }
@@ -590,17 +651,61 @@ pub fn notice_ui(
 
 /// Raw return addresses of the current stack.
 fn capture_addrs(buf: &mut [*mut libc::c_void; MAX_FRAMES]) -> usize {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", all(target_os = "linux", target_env = "gnu")))]
     {
         // SAFETY: `buf` holds MAX_FRAMES pointers.
         let n = unsafe { libc::backtrace(buf.as_mut_ptr(), MAX_FRAMES as libc::c_int) };
         n.max(0) as usize
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace;
+        // SAFETY: `buf` holds MAX_FRAMES pointers.
+        let n = unsafe {
+            RtlCaptureStackBackTrace(
+                0,
+                MAX_FRAMES as u32,
+                buf.as_mut_ptr().cast(),
+                std::ptr::null_mut(),
+            )
+        };
+        n as usize
+    }
+    #[cfg(not(any(
+        target_os = "macos",
+        all(target_os = "linux", target_env = "gnu"),
+        windows
+    )))]
     {
         let _ = buf;
         0
     }
+}
+
+/// Windows: the module `addr` lies in (its file name and base address).
+#[cfg(windows)]
+fn module_of(addr: usize) -> Option<(String, usize)> {
+    use windows_sys::Win32::System::LibraryLoader::{
+        GetModuleFileNameW, GetModuleHandleExW, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+    };
+    let mut module = std::ptr::null_mut();
+    let mut name = [0u16; 512];
+    // SAFETY: the address is only looked up; the buffer is as long as said.
+    let len = unsafe {
+        if GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            addr as *const u16,
+            &mut module,
+        ) == 0
+        {
+            return None;
+        }
+        GetModuleFileNameW(module, name.as_mut_ptr(), name.len() as u32) as usize
+    };
+    let path = String::from_utf16_lossy(&name[..len.min(name.len())]);
+    let file = path.rsplit(['\\', '/']).next().unwrap_or("").to_string();
+    (!file.is_empty()).then_some((file, module as usize))
 }
 
 /// Image, offset and symbol of each address (not signal-safe).
@@ -614,7 +719,15 @@ fn resolve(addrs: &[*mut libc::c_void], home: Option<&str>, sens: &[String]) -> 
                 offset: None,
                 symbol: None,
             };
-            #[cfg(target_os = "macos")]
+            #[cfg(windows)]
+            {
+                let _ = (home, sens);
+                if let Some((file, base)) = module_of(a as usize) {
+                    f.image = Some(file);
+                    f.offset = Some((a as usize).wrapping_sub(base));
+                }
+            }
+            #[cfg(unix)]
             {
                 let mut info = libc::Dl_info {
                     dli_fname: std::ptr::null(),
@@ -647,7 +760,8 @@ fn resolve(addrs: &[*mut libc::c_void], home: Option<&str>, sens: &[String]) -> 
         .collect()
 }
 
-/// The main executable's name, UUID, load address and `__TEXT` size.
+/// The main executable's name, UUID, load address and `__TEXT` size
+/// (Linux and Windows: the size of the whole image in memory).
 fn main_image() -> Option<Image> {
     #[cfg(target_os = "macos")]
     {
@@ -678,10 +792,128 @@ fn main_image() -> Option<Image> {
             text_size,
         })
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let mut info = libc::Dl_info {
+            dli_fname: std::ptr::null(),
+            dli_fbase: std::ptr::null_mut(),
+            dli_sname: std::ptr::null(),
+            dli_saddr: std::ptr::null_mut(),
+        };
+        let here = main_image as *const () as *const libc::c_void;
+        // SAFETY: dladdr only reads the loader's tables.
+        if unsafe { libc::dladdr(here, &mut info) } == 0 || info.dli_fbase.is_null() {
+            return None;
+        }
+        let header = info.dli_fbase as *const u8;
+        // SAFETY: the mapped ELF header of this executable.
+        let (uuid, text_size) = unsafe { parse_elf(header) };
+        Some(Image {
+            name: exe_name(),
+            uuid,
+            base: header as usize,
+            text_size,
+        })
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+        // SAFETY: null asks for the executable itself.
+        let base = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
+        if base == 0 {
+            return None;
+        }
+        // SAFETY: the mapped PE header of this executable: `e_lfanew` at
+        // 0x3c leads to "PE\0\0", the optional header's SizeOfImage lies
+        // 0x50 after it.
+        let text_size = unsafe {
+            let at = |off: usize| ((base + off) as *const u32).read_unaligned();
+            let nt = at(0x3c) as usize;
+            if at(nt) != 0x0000_4550 {
+                return None;
+            }
+            at(nt + 0x50) as usize
+        };
+        Some(Image {
+            name: exe_name(),
+            uuid: None,
+            base,
+            text_size,
+        })
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         None
     }
+}
+
+/// The running program's file name.
+#[cfg(not(target_os = "macos"))]
+fn exe_name() -> String {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .unwrap_or_else(|| "manta".into())
+}
+
+/// The GNU build ID (the `NT_GNU_BUILD_ID` note the linker writes) and
+/// the size of the image in memory, from a mapped ELF header.
+///
+/// # Safety
+/// `header` points to the mapped ELF header of a loaded image.
+#[cfg(all(unix, not(target_os = "macos")))]
+unsafe fn parse_elf(header: *const u8) -> (Option<String>, usize) {
+    const PT_LOAD: u32 = 1;
+    const PT_NOTE: u32 = 4;
+    const ET_DYN: u16 = 3;
+    const NT_GNU_BUILD_ID: u32 = 3;
+    // SAFETY (for every read): the caller vouches for the image.
+    let u16_at = |p: *const u8| unsafe { (p as *const u16).read_unaligned() };
+    let u32_at = |p: *const u8| unsafe { (p as *const u32).read_unaligned() };
+    let u64_at = |p: *const u8| unsafe { (p as *const u64).read_unaligned() as usize };
+    let ident = unsafe { std::slice::from_raw_parts(header, 5) };
+    // 64-bit, position independent (its addresses count from the header).
+    if ident != [0x7f, b'E', b'L', b'F', 2] || u16_at(unsafe { header.add(0x10) }) != ET_DYN {
+        return (None, 0);
+    }
+    let phoff = u64_at(unsafe { header.add(0x20) });
+    let phentsize = u16_at(unsafe { header.add(0x36) }) as usize;
+    let phnum = u16_at(unsafe { header.add(0x38) }) as usize;
+    let mut id = None;
+    let mut size = 0usize;
+    for i in 0..phnum.min(64) {
+        let ph = unsafe { header.add(phoff + i * phentsize) };
+        let kind = u32_at(ph);
+        let vaddr = u64_at(unsafe { ph.add(16) });
+        let memsz = u64_at(unsafe { ph.add(40) });
+        if kind == PT_LOAD {
+            size = size.max(vaddr.saturating_add(memsz));
+        }
+        if kind != PT_NOTE || id.is_some() {
+            continue;
+        }
+        // Notes: name size, description size, type, then both padded to 4.
+        let mut off = 0usize;
+        while off + 12 <= memsz {
+            let note = unsafe { header.add(vaddr + off) };
+            let namesz = u32_at(note) as usize;
+            let descsz = u32_at(unsafe { note.add(4) }) as usize;
+            let desc_at = 12 + namesz.next_multiple_of(4);
+            if desc_at + descsz > memsz - off {
+                break;
+            }
+            if u32_at(unsafe { note.add(8) }) == NT_GNU_BUILD_ID
+                && namesz == 4
+                && unsafe { std::slice::from_raw_parts(note.add(12), 4) } == b"GNU\0"
+            {
+                let desc = unsafe { std::slice::from_raw_parts(note.add(desc_at), descsz) };
+                id = Some(desc.iter().map(|b| format!("{b:02x}")).collect());
+                break;
+            }
+            off += desc_at + descsz.next_multiple_of(4);
+        }
+    }
+    (id, size)
 }
 
 /// `LC_UUID` and the `__TEXT` segment size from a mapped Mach-O header.
@@ -722,6 +954,7 @@ unsafe fn parse_load_commands(header: *const u8) -> (Option<String>, usize) {
 }
 
 /// `2F9C3A1E-…` like `dwarfdump --uuid` prints it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn format_uuid(b: &[u8]) -> String {
     let hex: Vec<String> = b.iter().map(|x| format!("{x:02X}")).collect();
     let h = hex.concat();
@@ -745,9 +978,12 @@ struct Config {
     image: Option<Image>,
     /// Signal reports: the path prefix (`<dir>/crash-`) and the fixed
     /// header, prepared here because the handler can't allocate.
+    #[cfg_attr(not(unix), allow(dead_code))]
     sig_prefix: Vec<u8>,
+    #[cfg_attr(not(unix), allow(dead_code))]
     sig_header: Vec<u8>,
     /// The "Binary / UUID / Load address" block.
+    #[cfg_attr(not(unix), allow(dead_code))]
     sig_binary: Vec<u8>,
 }
 
@@ -823,16 +1059,12 @@ fn on_panic(p: &std::panic::PanicHookInfo<'_>) {
         .unwrap_or_else(|| "(non-string panic payload)".into());
     // A panic that can't unwind (e.g. out of a winit callback) panics
     // again with this message right before aborting: one report is enough.
-    #[cfg(unix)]
-    // SAFETY: always safe.
-    let me = unsafe { libc::pthread_self() } as usize;
-    #[cfg(unix)]
+    let me = thread_id();
     if message.starts_with("panic in a function that cannot unwind")
         && PANIC_THREAD.load(Ordering::SeqCst) == me
     {
         return;
     }
-    #[cfg(unix)]
     PANIC_THREAD.store(me, Ordering::SeqCst);
     let location = p.location().map(|l| {
         scrub(
@@ -886,6 +1118,24 @@ pub fn survived() {
     }
 }
 
+/// A number for the calling thread (never 0).
+fn thread_id() -> usize {
+    #[cfg(unix)]
+    // SAFETY: always safe.
+    unsafe {
+        libc::pthread_self() as usize
+    }
+    #[cfg(windows)]
+    // SAFETY: always safe.
+    unsafe {
+        windows_sys::Win32::System::Threading::GetCurrentThreadId() as usize
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        1
+    }
+}
+
 fn now_secs() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -893,7 +1143,7 @@ fn now_secs() -> i64 {
         .unwrap_or(0)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 const SIGNALS: [(libc::c_int, &str); 5] = [
     (libc::SIGSEGV, "SIGSEGV"),
     (libc::SIGBUS, "SIGBUS"),
@@ -904,23 +1154,38 @@ const SIGNALS: [(libc::c_int, &str); 5] = [
 
 /// The handlers that were installed before ours (Rust's stack overflow
 /// handler for SIGSEGV / SIGBUS), restored before the signal goes on.
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 static mut PREVIOUS: [std::mem::MaybeUninit<libc::sigaction>; 5] =
     [const { std::mem::MaybeUninit::uninit() }; 5];
 
 fn install_signal_handlers() {
-    #[cfg(target_os = "macos")]
+    #[cfg(windows)]
+    // SAFETY: the filter is a plain function that lives as long as the
+    // program.
+    unsafe {
+        windows_sys::Win32::System::Diagnostics::Debug::SetUnhandledExceptionFilter(Some(
+            on_exception,
+        ));
+    }
+    #[cfg(unix)]
     {
         // Load the unwinder now: its first use may allocate.
         let mut warm = [std::ptr::null_mut(); MAX_FRAMES];
         capture_addrs(&mut warm);
+        #[cfg(not(target_os = "macos"))]
+        roomy_signal_stack();
         for (i, (sig, _)) in SIGNALS.iter().enumerate() {
+            // The signal stack is what a stack overflow needs (SIGSEGV,
+            // SIGBUS). Linux's is small (8 kB on a thread Rust started):
+            // the other signals stay on the thread's own stack there.
+            let on_stack =
+                cfg!(target_os = "macos") || matches!(*sig, libc::SIGSEGV | libc::SIGBUS);
             // SAFETY: plain sigaction calls; PREVIOUS is written here, once,
             // before the handler can run.
             unsafe {
                 let mut act: libc::sigaction = std::mem::zeroed();
                 act.sa_sigaction = on_signal as *const () as usize;
-                act.sa_flags = libc::SA_ONSTACK;
+                act.sa_flags = if on_stack { libc::SA_ONSTACK } else { 0 };
                 libc::sigemptyset(&mut act.sa_mask);
                 let prev = &raw mut PREVIOUS;
                 libc::sigaction(*sig, &act, (*prev)[i].as_mut_ptr());
@@ -929,14 +1194,75 @@ fn install_signal_handlers() {
     }
 }
 
+/// This many bytes of signal stack are enough to walk the stack on.
+#[cfg(all(unix, not(target_os = "macos")))]
+const ROOMY: usize = 64 * 1024;
+
+/// Linux: a signal stack for the calling thread (the main thread, where
+/// the app runs) with room to walk the stack on.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn roomy_signal_stack() {
+    // SAFETY: a fresh mapping that is never freed becomes the thread's
+    // signal stack.
+    unsafe {
+        let at = libc::mmap(
+            std::ptr::null_mut(),
+            2 * ROOMY,
+            libc::PROT_READ | libc::PROT_WRITE,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+            -1,
+            0,
+        );
+        if at == libc::MAP_FAILED {
+            return;
+        }
+        let stack = libc::stack_t {
+            ss_sp: at,
+            ss_flags: 0,
+            ss_size: 2 * ROOMY,
+        };
+        libc::sigaltstack(&stack, std::ptr::null_mut());
+    }
+}
+
+/// Whether the handler runs where walking the stack is safe: on the
+/// thread's own stack or on a roomy signal stack.
+#[cfg(unix)]
+fn room_to_unwind() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        true
+    }
+    #[cfg(not(target_os = "macos"))]
+    // SAFETY: only asks for the current signal stack (async-signal-safe).
+    unsafe {
+        let mut now: libc::stack_t = std::mem::zeroed();
+        libc::sigaltstack(std::ptr::null(), &mut now) != 0
+            || now.ss_flags & libc::SS_ONSTACK == 0
+            || now.ss_size >= ROOMY
+    }
+}
+
+/// The handler's two buffers: not on its stack, which may be small.
+#[cfg(unix)]
+static mut SIG_PATH: SigBuf = SigBuf {
+    data: [0; 8192],
+    len: 0,
+};
+#[cfg(unix)]
+static mut SIG_TEXT: SigBuf = SigBuf {
+    data: [0; 8192],
+    len: 0,
+};
+
 /// A fixed buffer the signal handler formats into (no allocation).
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 struct SigBuf {
     data: [u8; 8192],
     len: usize,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 impl SigBuf {
     fn push(&mut self, b: &[u8]) {
         let n = b.len().min(self.data.len() - self.len);
@@ -985,7 +1311,7 @@ impl SigBuf {
 
 /// Write a minimal report with only async-signal-safe calls, then let the
 /// signal go on to the previous handler (or the default: the process ends).
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 extern "C" fn on_signal(sig: libc::c_int) {
     let idx = SIGNALS.iter().position(|(s, _)| *s == sig);
     // SAFETY: async-signal-safe calls only (time, open, write, close,
@@ -1008,14 +1334,17 @@ extern "C" fn on_signal(sig: libc::c_int) {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 unsafe fn write_signal_report(cfg: &Config, name: &str) {
     let secs = unsafe { libc::time(std::ptr::null_mut()) } as i64;
     let mut stamp = [0u8; 19];
-    let mut path = SigBuf {
-        data: [0; 8192],
-        len: 0,
+    // SAFETY: a fatal signal is handled once; nothing else uses these.
+    let (path, b) = unsafe {
+        let (path, text) = (&raw mut SIG_PATH, &raw mut SIG_TEXT);
+        (&mut *path, &mut *text)
     };
+    path.len = 0;
+    b.len = 0;
     path.push(&cfg.sig_prefix);
     let n = write_stamp(&mut stamp, secs, false);
     path.push(&stamp[..n]);
@@ -1030,10 +1359,6 @@ unsafe fn write_signal_report(cfg: &Config, name: &str) {
     if fd < 0 {
         return;
     }
-    let mut b = SigBuf {
-        data: [0; 8192],
-        len: 0,
-    };
     b.push(&cfg.sig_header);
     b.push(b"Time: ");
     let n = write_stamp(&mut stamp, secs, true);
@@ -1045,10 +1370,14 @@ unsafe fn write_signal_report(cfg: &Config, name: &str) {
     b.push(b"\n");
     b.push(&cfg.sig_binary);
     let mut addrs = [std::ptr::null_mut(); MAX_FRAMES];
-    let count = capture_addrs(&mut addrs);
+    let count = if room_to_unwind() {
+        capture_addrs(&mut addrs)
+    } else {
+        0
+    };
     b.push(b"\nBacktrace:\n");
     if count == 0 {
-        // Some macOS versions can't unwind from a signal handler.
+        // Some systems can't unwind from a signal handler.
         b.push(b"  (no frames available)\n");
     }
     for (i, a) in addrs[..count].iter().enumerate() {
@@ -1074,6 +1403,7 @@ unsafe fn write_signal_report(cfg: &Config, name: &str) {
         }
         b.push(b"\n");
     }
+    #[cfg(target_os = "macos")]
     if let Some(img) = &cfg.image {
         b.push(b"\nSymbolicate the ");
         b.push(img.name.as_bytes());
@@ -1087,10 +1417,87 @@ unsafe fn write_signal_report(cfg: &Config, name: &str) {
         b.hex(img.base);
         b.push(b" <address> ...\n");
     }
+    #[cfg(not(target_os = "macos"))]
+    if let Some(img) = &cfg.image {
+        b.push(b"\nSymbolicate the ");
+        b.push(img.name.as_bytes());
+        b.push(b" frames with an unstripped build of this release (same build ID):\n");
+        b.push(b"  addr2line -f -C -e ");
+        b.push(img.name.as_bytes());
+        b.push(b" <offset> ...\n");
+    }
     unsafe {
         libc::write(fd, b.data.as_ptr() as *const libc::c_void, b.len);
         libc::close(fd);
     }
+}
+
+/// Windows: an exception nobody handled (an access violation, an illegal
+/// instruction, …) is about to end the program. Write the report, then
+/// let Windows go on with it.
+#[cfg(windows)]
+unsafe extern "system" fn on_exception(
+    info: *const windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS,
+) -> i32 {
+    static ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    /// `EXCEPTION_CONTINUE_SEARCH`.
+    const GO_ON: i32 = 0;
+    if ONCE.swap(true, Ordering::SeqCst) {
+        return GO_ON;
+    }
+    let Some(cfg) = CONFIG.get() else {
+        return GO_ON;
+    };
+    // SAFETY: Windows hands over a valid record (or nothing).
+    let (code, at) = unsafe {
+        match info.as_ref().and_then(|i| i.ExceptionRecord.as_ref()) {
+            Some(r) => (r.ExceptionCode as u32, r.ExceptionAddress as usize),
+            None => (0, 0),
+        }
+    };
+    let kind = format!("exception {}", exception_name(code));
+    let mut addrs = [std::ptr::null_mut(); MAX_FRAMES];
+    let n = capture_addrs(&mut addrs);
+    // Where it happened first, then the stack that led to this function.
+    let mut all: Vec<*mut libc::c_void> = Vec::with_capacity(n + 1);
+    if at != 0 {
+        all.push(at as *mut libc::c_void);
+    }
+    all.extend_from_slice(&addrs[..n]);
+    let frames = resolve(&all, cfg.home.as_deref(), &[]);
+    let text = report_text(
+        &cfg.info,
+        cfg.image.as_ref(),
+        now_secs(),
+        &Crash {
+            kind: &kind,
+            thread: "(exception)",
+            message: &format!("fatal {kind}"),
+            location: None,
+            frames: &frames,
+        },
+    );
+    let name = format!("{PREFIX}{}-signal.txt", utc_stamp(now_secs(), false));
+    let _ = std::fs::write(cfg.dir.join(name), text);
+    GO_ON
+}
+
+/// `0xc0000005 (ACCESS_VIOLATION)`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn exception_name(code: u32) -> String {
+    let name = match code {
+        0xC000_0005 => "ACCESS_VIOLATION",
+        0xC000_0006 => "IN_PAGE_ERROR",
+        0xC000_001D => "ILLEGAL_INSTRUCTION",
+        0xC000_008C => "ARRAY_BOUNDS_EXCEEDED",
+        0xC000_0094 => "INT_DIVIDE_BY_ZERO",
+        0xC000_00FD => "STACK_OVERFLOW",
+        0xC000_0374 => "HEAP_CORRUPTION",
+        0xC000_0409 => "STACK_BUFFER_OVERRUN",
+        0x8000_0003 => "BREAKPOINT",
+        _ => return format!("{code:#010x}"),
+    };
+    format!("{code:#010x} ({name})")
 }
 
 #[cfg(test)]

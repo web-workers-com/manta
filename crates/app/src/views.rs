@@ -697,7 +697,18 @@ impl<'a> RowIcons<'a> {
                 fs.local_path(&e.path)
                     .map(|p| (Source::Local(p), Method::AppIcon))
             })
-        } else if !e.is_dir() && cfg!(target_os = "macos") {
+        } else if cfg!(windows)
+            && !e.is_dir()
+            && matches!(icons::extension(&e.name).as_str(), "exe" | "lnk")
+        {
+            // A program and a shortcut: their own icon, like in Explorer.
+            let fs = self.local.as_ref()?;
+            let key = ThumbKey::for_entry("", e, px);
+            thumbs.get_any(&key, || {
+                fs.local_path(&e.path)
+                    .map(|p| (Source::Local(p), Method::AppIcon))
+            })
+        } else if !e.is_dir() && cfg!(any(target_os = "macos", windows)) {
             let ext = icons::extension(&e.name);
             thumbs.get_any(&thumbs::type_key(&ext, px), || {
                 Some((Source::Type(ext.clone()), Method::TypeIcon))

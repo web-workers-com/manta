@@ -106,7 +106,7 @@ fn render_manual_images() {
         let order = app(&mut h).pane_order();
         let middle = order[1];
         app(&mut h).activate(middle);
-        let src = VfsPath::new(&fx.root.join("src").to_string_lossy());
+        let src = VfsPath::from_local(&fx.root.join("src"));
         app(&mut h).navigate_path(order[2], src);
         settle(&mut h);
         app(&mut h).activate(middle);
@@ -121,7 +121,7 @@ fn render_manual_images() {
         let left = app(&mut h).pane_order()[0];
         app(&mut h).activate(left);
         let middle = app(&mut h).pane_order()[1];
-        let photos = VfsPath::new(&fx.root.join("photos").to_string_lossy());
+        let photos = VfsPath::from_local(&fx.root.join("photos"));
         app(&mut h).navigate_path(middle, photos);
         settle(&mut h);
         app(&mut h).activate(left);
@@ -261,7 +261,7 @@ fn render_manual_images() {
 
         // 06: the built-in preview window with a text file.
         let mut h = light(&fx, locale);
-        let path = VfsPath::new(&fx.root.join("README.md").to_string_lossy());
+        let path = VfsPath::from_local(&fx.root.join("README.md"));
         let entry = manta_core::Entry {
             name: "README.md".into(),
             path,

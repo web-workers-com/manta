@@ -222,7 +222,8 @@ fn table() -> &'static Table {
 /// The string for `key` in the active locale. Unknown keys return the key
 /// itself (tests make sure there are none).
 pub fn tr(key: &'static str) -> &'static str {
-    tr_in(locale(), key)
+    let l = locale();
+    manta_plugin::symbol_style::static_text_in(tr_in(l, key), l)
 }
 
 pub fn tr_in(l: Locale, key: &'static str) -> &'static str {
@@ -231,7 +232,7 @@ pub fn tr_in(l: Locale, key: &'static str) -> &'static str {
 
 /// `key` with `{name}` placeholders filled in.
 pub fn tr_fmt(key: &'static str, args: &[(&str, &dyn Display)]) -> String {
-    fill(tr(key), args)
+    manta_plugin::symbol_style::text_owned(fill(tr(key), args))
 }
 
 /// Plural: the CLDR form of `key` for `n` in the active locale
@@ -246,14 +247,15 @@ pub fn tr_plural_dyn(key: &str, n: u64, args: &[(&str, &dyn Display)]) -> String
     let count = format_count(n);
     let mut all: Vec<(&str, &dyn Display)> = vec![("count", &count)];
     all.extend_from_slice(args);
-    fill(lookup_plural(table(), locale(), key, n), &all)
+    manta_plugin::symbol_style::text_owned(fill(lookup_plural(table(), locale(), key, n), &all))
 }
 
 /// Look up a key that isn't a literal (e.g. built at runtime). Unknown keys
 /// give `""`.
 #[allow(dead_code)]
 pub fn tr_key(key: &str) -> &'static str {
-    lookup(table(), locale(), key).unwrap_or("")
+    let l = locale();
+    manta_plugin::symbol_style::static_text_in(lookup(table(), l, key).unwrap_or(""), l)
 }
 
 fn fill(s: &str, args: &[(&str, &dyn Display)]) -> String {

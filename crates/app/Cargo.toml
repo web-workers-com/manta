@@ -61,6 +61,25 @@ objc2-quick-look-thumbnailing = { version = "0.3.2", default-features = false, f
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGBitmapContext", "CGContext", "CGImage", "CGColorSpace"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
 
+# The desktop's text fonts where there is no SF (theme.rs); the version
+# egui_system_font_provider already brings in.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+fontique = "0.11"
+
+# Drag out to other programs on X11 (native_drag/x11.rs): the XDND source
+# side on a connection of our own. The version winit already brings in.
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = "0.13"
+
+[target.'cfg(windows)'.dependencies]
+# Thumbnails and icons from the shell (thumbs_win.rs) and dragging files
+# to other programs (native_drag/win.rs), which are COM interfaces. The
+# version the dependencies already bring in.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+# Files on the clipboard (file_clipboard_win.rs). The version the
+# dependencies already bring in.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse"] }
+
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot", "eframe"] }
 egui-wgpu = "0.37"

@@ -221,9 +221,9 @@ fn scenario(hermetic: bool) {
         1,
         PaneId::Left,
         FileActionKind::Copy,
-        vec![VfsPath::new(&env.cwd.join("x.txt").to_string_lossy())],
+        vec![VfsPath::from_local(&env.cwd.join("x.txt"))],
     );
-    a.destination = Some(VfsPath::new(&other.to_string_lossy()));
+    a.destination = Some(VfsPath::from_local(&other));
     a.phase = FileActionPhase::Finished {
         ok: true,
         files: 1,

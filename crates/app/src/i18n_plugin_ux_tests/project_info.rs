@@ -22,13 +22,10 @@ fn german_harness(fx: &Fixture, theme: Theme, config: &Path) -> H {
         }),
     );
     i18n::set_locale(Locale::De);
-    app(&mut h).navigate_path(
-        Side::Left,
-        VfsPath::new(&fx.root.join("acme-shop").to_string_lossy()),
-    );
+    app(&mut h).navigate_path(Side::Left, VfsPath::from_local(&fx.root.join("acme-shop")));
     app(&mut h).navigate_path(
         Side::Right,
-        VfsPath::new(&fx.root.join("storefront-ui").to_string_lossy()),
+        VfsPath::from_local(&fx.root.join("storefront-ui")),
     );
     settle(&mut h);
     wait_until(&mut h, "project chips", |h| {

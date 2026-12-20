@@ -170,7 +170,7 @@ fn run(theme: egui::Theme, tag: &str, web: &Ctr, stopped: &Ctr) {
         .with_theme(theme)
         .allow_missing_glyphs()
         .with_context_setup(install_fonts)
-        .wgpu()
+        .renderer(gpu_renderer())
         .build_ui(move |ui| {
             let mut g = s2.borrow_mut();
             let (plugin, pane) = &mut *g;
@@ -272,7 +272,7 @@ fn gpu_ok() -> bool {
         let mut h = Harness::builder()
             .with_size(egui::vec2(10.0, 10.0))
             .with_context_setup(install_fonts)
-            .wgpu()
+            .renderer(gpu_renderer())
             .build_ui(|ui| {
                 ui.label("x");
             });
@@ -307,4 +307,13 @@ fn containers_opted_in() -> bool {
         eprintln!("skipped: set MANTA_TEST_CONTAINERS=1 to run tests against docker/kubectl");
     }
     ok
+}
+
+/// A GPU renderer for a harness, in place of `.wgpu()`. Devices are created
+/// one at a time: creating several at the same moment crashes the test
+/// process on Windows now and then.
+fn gpu_renderer() -> egui_kittest::wgpu::WgpuTestRenderer {
+    static CREATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one_at_a_time = CREATE.lock().unwrap_or_else(|e| e.into_inner());
+    egui_kittest::wgpu::WgpuTestRenderer::new()
 }

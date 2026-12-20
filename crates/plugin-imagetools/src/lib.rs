@@ -516,10 +516,7 @@ pub fn pane_state(pane: PaneId, dir: Option<&Path>, selection: &[PathBuf]) -> Pa
     PaneState {
         remote: None,
         pane,
-        path: dir.map_or_else(
-            || VfsPath::new("/var/www"),
-            |d| VfsPath::new(&d.to_string_lossy()),
-        ),
+        path: dir.map_or_else(|| VfsPath::new("/var/www"), VfsPath::from_local),
         local_path: dir.map(Path::to_path_buf),
         protocol: if dir.is_some() {
             manta_core::Protocol::Local
@@ -531,10 +528,7 @@ pub fn pane_state(pane: PaneId, dir: Option<&Path>, selection: &[PathBuf]) -> Pa
         } else {
             "deploy@web-01 (SFTP)".into()
         },
-        selection: selection
-            .iter()
-            .map(|p| VfsPath::new(&p.to_string_lossy()))
-            .collect(),
+        selection: selection.iter().map(|p| VfsPath::from_local(p)).collect(),
         active: true,
     }
 }

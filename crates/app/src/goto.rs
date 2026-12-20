@@ -79,6 +79,15 @@ pub fn resolve_path(raw: &str, base: &VfsPath, home: Option<&VfsPath>) -> Result
         let home = home.ok_or(t!("goto.err.no_home"))?;
         return Ok(VfsPath::new(&format!("{}/{}", home, &s[1..])));
     }
+    // Windows: `C:\Users\me` as Explorer and the terminal write it.
+    #[cfg(windows)]
+    let s = {
+        let b = s.as_bytes();
+        if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
+            return Ok(VfsPath::from_local(std::path::Path::new(&s)));
+        }
+        s.replace('\\', "/")
+    };
     if s.starts_with('/') {
         Ok(VfsPath::new(&s))
     } else {
@@ -841,7 +850,7 @@ mod tests {
         std::fs::create_dir(root.join("sub")).unwrap();
         std::fs::write(root.join("sub/file.txt"), "x").unwrap();
         let fs: SharedVfs = std::sync::Arc::new(manta_vfs::LocalFs::new());
-        let base = VfsPath::new(&root.to_string_lossy());
+        let base = VfsPath::from_local(root);
         let t = check_target(&fs, "sub/", &base).unwrap();
         assert_eq!(t.dir, base.join("sub"));
         assert_eq!(t.select, None);

@@ -32,13 +32,13 @@ fn state(pane: PaneId, dir: &Path, selection: &[&str], active: bool) -> PaneStat
     PaneState {
         remote: None,
         pane,
-        path: VfsPath::new(&dir.to_string_lossy()),
+        path: VfsPath::from_local(dir),
         local_path: Some(dir.to_path_buf()),
         protocol: Protocol::Local,
         backend_label: "Local".into(),
         selection: selection
             .iter()
-            .map(|n| VfsPath::new(&dir.join(n).to_string_lossy()))
+            .map(|n| VfsPath::from_local(&dir.join(n)))
             .collect(),
         active,
     }
@@ -211,14 +211,17 @@ fn crashing_plugin_is_restarted_then_given_up() {
     let paths = HostPaths::under(tmp.path());
     let dir = paths.plugins_dir.join("crasher");
     std::fs::create_dir_all(&dir).unwrap();
+    // Writes to stderr and exits with 3, in the system's own shell.
+    let crash = if cfg!(windows) {
+        r#"["cmd", "/c", "echo something broke 1>&2 & exit 3"]"#
+    } else {
+        r#"["/bin/sh", "-c", "echo 'something broke' >&2; exit 3"]"#
+    };
     std::fs::write(
         dir.join("plugin.toml"),
-        r#"id = "crasher"
-name = "Crasher"
-version = "1"
-api_version = 1
-command = ["/bin/sh", "-c", "echo 'something broke' >&2; exit 3"]
-"#,
+        format!(
+            "id = \"crasher\"\nname = \"Crasher\"\nversion = \"1\"\napi_version = 1\ncommand = {crash}\n"
+        ),
     )
     .unwrap();
     let mut host = PluginHost::new(egui::Context::default(), Vec::new(), Some(paths));

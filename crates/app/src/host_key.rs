@@ -284,7 +284,8 @@ mod tests {
     fn remove_commands() {
         let home = dirs::home_dir()
             .unwrap()
-            .join(".ssh/known_hosts")
+            .join(".ssh")
+            .join("known_hosts")
             .display()
             .to_string();
         assert_eq!(

@@ -219,7 +219,7 @@ fn harness(state: State, theme: Theme, size: [f32; 2], gpu: bool) -> Harness<'st
         .with_theme(theme)
         .allow_missing_glyphs()
         .with_context_setup(setup_ctx);
-    let b = if gpu { b.wgpu() } else { b };
+    let b = if gpu { b.renderer(gpu_renderer()) } else { b };
     b.build_ui_state(
         |ui, s: &mut State| {
             let rect = ui.max_rect();
@@ -392,9 +392,8 @@ fn fixture_renders_every_element() {
     for s in &slugs {
         assert!(v.anchor_y.contains_key(*s), "{s} drawn");
     }
-    let shot = crate::links::ImageSource::File(VfsPath::new(
-        &root.join("images/screenshot.png").to_string_lossy(),
-    ));
+    let shot =
+        crate::links::ImageSource::File(VfsPath::from_local(&root.join("images/screenshot.png")));
     assert!(
         matches!(v.images.get(&shot), Some(ImageState::Ready { .. })),
         "{:?}",
@@ -420,7 +419,7 @@ fn links_navigate_and_go_back() {
     let mut h = harness(state, Theme::Light, [460.0, 900.0], false);
     let _rx = start(&mut h, data.path());
     wait(&mut h, "readme", |s| doc_of(s).is_some());
-    let guide = VfsPath::new(&root.join("docs/guide.md").to_string_lossy());
+    let guide = VfsPath::from_local(&root.join("docs/guide.md"));
     h.state_mut().plugin.open_markdown(guide.clone(), None);
     wait(&mut h, "guide", |s| {
         doc_of(s).is_some_and(|d| d.headings[0].text == "Guide")
@@ -433,10 +432,7 @@ fn links_navigate_and_go_back() {
     let crate::links::Target::Markdown { path, anchor } = back else {
         panic!("{back:?}")
     };
-    assert_eq!(
-        path,
-        VfsPath::new(&root.join("README.md").to_string_lossy())
-    );
+    assert_eq!(path, VfsPath::from_local(&root.join("README.md")));
     assert_eq!(anchor.as_deref(), Some("features"));
     h.state_mut().plugin.go_back();
     wait(&mut h, "readme again", |s| {
@@ -505,7 +501,7 @@ fn remote_pane_reads_through_the_host() {
     h.run_steps(2);
     // The plugin asks the host for the bytes …
     let reqs: Vec<HostRequest> = rx.try_iter().map(|(_, r)| r).collect();
-    let path = VfsPath::new(&root.join("README.md").to_string_lossy());
+    let path = VfsPath::from_local(&root.join("README.md"));
     assert!(
         reqs.iter().any(|r| matches!(r, HostRequest::ReadFile { pane: PaneId::Right, path: p, .. } if *p == path)),
         "{reqs:?}"
@@ -684,4 +680,13 @@ fn render_markdown_de() {
         h.state_mut().plugin.disable();
     }
     set_thread_lang(None);
+}
+
+/// A GPU renderer for a harness, in place of `.wgpu()`. Devices are created
+/// one at a time: creating several at the same moment crashes the test
+/// process on Windows now and then.
+fn gpu_renderer() -> egui_kittest::wgpu::WgpuTestRenderer {
+    static CREATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one_at_a_time = CREATE.lock().unwrap_or_else(|e| e.into_inner());
+    egui_kittest::wgpu::WgpuTestRenderer::new()
 }

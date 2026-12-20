@@ -89,7 +89,7 @@ fn step_until(h: &mut H, what: &str, mut f: impl FnMut(&mut H) -> bool) {
 }
 
 fn local(p: &std::path::Path) -> VfsPath {
-    VfsPath::new(&p.to_string_lossy())
+    VfsPath::from_local(p)
 }
 
 fn pane_rect(h: &mut H, side: Side) -> Rect {

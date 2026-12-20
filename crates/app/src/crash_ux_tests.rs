@@ -49,6 +49,11 @@ fn no_report_no_notice() {
 }
 
 #[test]
+// Linux port: hidden outside macOS (docs/linux-port.md, package 5i).
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "the crash notice has no report button outside macOS"
+)]
 fn a_report_shows_the_notice_once_and_reports_on_github() {
     let fx = fixture();
     let tmp = tempfile::tempdir().unwrap();

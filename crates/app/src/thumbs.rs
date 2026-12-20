@@ -186,6 +186,11 @@ pub fn method_for(e: &Entry) -> Option<Method> {
     if is_app_bundle(e) {
         return cfg!(target_os = "macos").then_some(Method::AppIcon);
     }
+    // Windows: a program and a shortcut show their own icon, like in
+    // Explorer.
+    if cfg!(windows) && !e.is_dir() && matches!(icons::extension(&e.name).as_str(), "exe" | "lnk") {
+        return Some(Method::AppIcon);
+    }
     if e.is_dir() || e.size == 0 {
         return None;
     }
@@ -201,7 +206,20 @@ pub fn method_for(e: &Entry) -> Option<Method> {
             | FileKind::Spreadsheet
             | FileKind::Presentation
     );
-    (ql && cfg!(target_os = "macos")).then_some(Method::QuickLook)
+    if !ql {
+        return None;
+    }
+    // On Linux "Quick Look" is the desktop's thumbnailer for the file's
+    // type, where one is installed (`desktop_thumbs.rs`).
+    #[cfg(target_os = "linux")]
+    if !crate::desktop_thumbs::can_thumbnail(std::path::Path::new(&e.name)) {
+        return None;
+    }
+    // Nothing draws these on other systems.
+    if cfg!(not(any(target_os = "macos", target_os = "linux", windows))) {
+        return None;
+    }
+    Some(Method::QuickLook)
 }
 
 /// Where the file's bytes come from.
@@ -818,9 +836,26 @@ fn quicklook(path: &Path, px: u32, icon: bool) -> Result<image::RgbaImage, Strin
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows: what Explorer shows, from the shell (`thumbs_win.rs`).
+#[cfg(windows)]
+fn quicklook(path: &Path, px: u32, icon: bool) -> Result<image::RgbaImage, String> {
+    crate::thumbs_win::shell_image(path, px, icon)
+}
+
+/// No thumbnail service on this system.
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn quicklook(_path: &Path, _px: u32, _icon: bool) -> Result<image::RgbaImage, String> {
-    Err("Quick Look is macOS only".into())
+    Err("no thumbnail service on this system".into())
+}
+
+/// Linux: the desktop's thumbnailers. Icons of apps and file types are a
+/// Quick Look service without a counterpart; Manta's own symbols stay.
+#[cfg(target_os = "linux")]
+fn quicklook(path: &Path, px: u32, icon: bool) -> Result<image::RgbaImage, String> {
+    if icon {
+        return Err("system icons are macOS only".into());
+    }
+    crate::desktop_thumbs::thumbnail(path, px)
 }
 
 /// Draw a CGImage into an RGBA buffer (un-premultiplied for `image`).
@@ -1103,7 +1138,7 @@ mod tests {
         let pic = dir.path().join("wide.png");
         write_png(&pic, 400, 200);
         let e = Entry {
-            path: VfsPath::new(&pic.to_string_lossy()),
+            path: VfsPath::from_local(&pic),
             ..entry("wide.png", std::fs::metadata(&pic).unwrap().len(), 1)
         };
         let ctx = egui::Context::default();

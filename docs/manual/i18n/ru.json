@@ -388,6 +388,24 @@
         "обратная связь",
         "участие"
       ]
+    },
+    "linux": {
+      "title": "Manta в Linux",
+      "keywords": [
+        "linux",
+        "appimage",
+        "mint",
+        "ubuntu",
+        "стиль символов",
+        "режим apple",
+        "ctrl",
+        "названия клавиш",
+        "вернуть из корзины",
+        "secret service",
+        "gvfs",
+        "bubblewrap",
+        "источник обновлений"
+      ]
     }
   }
 }

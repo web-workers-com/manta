@@ -105,7 +105,7 @@ fn sizes_for_subfolders_cache_and_invalidate() {
         FileActionKind::Copy,
         vec![VfsPath::new("/elsewhere/more.bin")],
     );
-    a.destination = Some(VfsPath::new(&root.join("big/x").to_string_lossy()));
+    a.destination = Some(VfsPath::from_local(&root.join("big/x")));
     a.phase = FileActionPhase::Finished {
         ok: true,
         files: 1,
@@ -140,7 +140,7 @@ fn on_demand_mode_measures_only_when_asked() {
         !collect_for(&rx, &mut sizes, Duration::from_millis(600)),
         "nothing measured automatically"
     );
-    s.selection = vec![VfsPath::new(&root.join("two").to_string_lossy())];
+    s.selection = vec![VfsPath::from_local(&root.join("two"))];
     p.run_command(CALCULATE_CMD, &s);
     assert!(collect(&rx, &mut sizes, |m| m
         .get("two")
@@ -192,7 +192,7 @@ fn moving_away_cancels_stale_work() {
     )));
     // Results for the new folder come; whatever arrives for the old folder
     // is addressed to it (the host drops it as stale).
-    let other_v = VfsPath::new(&other.to_string_lossy());
+    let other_v = VfsPath::from_local(&other);
     let t = Instant::now();
     let mut got_tiny = false;
     while t.elapsed() < Duration::from_secs(10) && !got_tiny {

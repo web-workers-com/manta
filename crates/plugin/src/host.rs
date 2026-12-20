@@ -3963,12 +3963,31 @@ echo '{"type":"run_in_terminal","command":"ls"}'
 while read -r line; do
   case "$line" in *dir_listing*) echo "answer: $line" >&2 ;; esac
 done"#;
+        // The same in PowerShell, where there is no `sh`.
+        let ps = r#"[Console]::Out.WriteLine('{"type":"list_dir","pane":"left","dir":"/"}')
+[Console]::Out.WriteLine('{"type":"run_in_terminal","command":"ls"}')
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+  if ($line -like '*dir_listing*') { [Console]::Error.WriteLine("answer: $line") }
+}"#;
+        let command = if cfg!(windows) {
+            // (PowerShell needs these two to start in the sandbox; the
+            // test is about the other ones.)
+            format!(
+                "[\"powershell\", \"-NoProfile\", \"-Command\", {}]\n\
+                 permissions = [\"write_files\", \"run_programs\"]",
+                toml::Value::String(ps.into())
+            )
+        } else {
+            format!(
+                "[\"/bin/sh\", \"-c\", {}]",
+                toml::Value::String(script.into())
+            )
+        };
         std::fs::write(
             dir.join("plugin.toml"),
             format!(
                 "id = \"asker\"\nname = \"Asker\"\nversion = \"1\"\napi_version = 1\n\
-                 command = [\"/bin/sh\", \"-c\", {}]\n",
-                toml::Value::String(script.into())
+                 command = {command}\n"
             ),
         )
         .unwrap();

@@ -516,7 +516,7 @@ mod tests {
         let c = tmp.path().join("bad.zip");
         zip_file(&c, &[("p/plugin.toml", b"id = \"Bad Id\"", 0o644)]);
         let e = prepare(&c, &tmp.path().join(".review-c")).unwrap_err();
-        assert!(e.starts_with("p/plugin.toml"), "{e}");
+        assert!(e.replace('\\', "/").starts_with("p/plugin.toml"), "{e}");
 
         let d = tmp.path().join("not.zip");
         std::fs::write(&d, b"not a zip").unwrap();

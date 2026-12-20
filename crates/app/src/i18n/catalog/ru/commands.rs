@@ -22,6 +22,7 @@ pub const ENTRIES: Translations = &[
     ("cmd.move_to_trash", "Переместить в Корзину"),
     ("cmd.delete_permanently", "Удалить немедленно…"),
     ("cmd.empty_trash", "Очистить Корзину…"),
+    ("cmd.put_back", "Вернуть"),
     ("cmd.undo", "Отменить"),
     ("cmd.redo", "Повторить"),
     ("cmd.select_all", "Выбрать все"),
@@ -53,6 +54,8 @@ pub const ENTRIES: Translations = &[
     ("cmd.appearance_light", "Оформление: светлое"),
     ("cmd.appearance_dark", "Оформление: темное"),
     ("cmd.appearance_system", "Оформление: авто (системное)"),
+    ("cmd.symbol_style_standard", "Стиль символов: стандартный"),
+    ("cmd.symbol_style_apple", "Стиль символов: Apple"),
     ("cmd.shortcut.space", "Пробел"),
     ("cmd.cat.navigate", "Навигация"),
     ("cmd.cat.file", "Файл"),
@@ -107,4 +110,6 @@ pub const ENTRIES: Translations = &[
     ("cmd.kw.open_with_app", "launch default application finder программа по умолчанию открыть"),
     ("cmd.kw.open_shell_in_container", "docker kubectl kubernetes pod exec terminal sh bash терминал оболочка контейнер"),
     ("cmd.kw.appearance", "theme dark light mode night day тема темное светлое оформление режим ночь день"),
+    ("cmd.kw.put_back", "restore undelete trash recover восстановить вернуть корзина"),
+    ("cmd.kw.symbol_style", "symbols icons keys shortcuts apple mac ctrl command linux символы значки клавиши сочетания"),
 ];

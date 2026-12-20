@@ -336,7 +336,11 @@ fn footer(ui: &mut egui::Ui, u: &mut Updates, r: &Release) {
                 let msg = if u.view == View::Installed {
                     t!("update.relaunching")
                 } else {
-                    t!("update.installing")
+                    if cfg!(target_os = "macos") {
+                        t!("update.installing")
+                    } else {
+                        t!("update.installing.plain")
+                    }
                 };
                 ui.label(RichText::new(msg).color(p.text_secondary));
             });
@@ -387,6 +391,19 @@ fn note_line(ui: &mut egui::Ui, _p: &Palette, glyph: &str, color: Color32, msg: 
 /// What to do about a location that keeps Manta from replacing itself.
 pub fn blocker_text(b: &LocationProblem) -> (&'static str, &'static str) {
     match b {
+        // Windows: an update runs the installer (`manta_updater::windows`).
+        _ if cfg!(windows) => (
+            t!("update.blocker.installer"),
+            t!("update.blocker.installer.fix"),
+        ),
+        // On Linux the app is an AppImage file (`manta_updater::linux`).
+        LocationProblem::NotBundled if cfg!(not(target_os = "macos")) => (
+            t!("update.blocker.appimage"),
+            t!("update.blocker.appimage.fix"),
+        ),
+        _ if cfg!(not(target_os = "macos")) => {
+            (t!("update.blocker.folder"), t!("update.blocker.folder.fix"))
+        }
         LocationProblem::ReadOnlyVolume => (t!("update.blocker.dmg"), t!("update.blocker.dmg.fix")),
         LocationProblem::Translocated => (
             t!("update.blocker.translocated"),

@@ -22,6 +22,7 @@ pub const ENTRIES: Translations = &[
     ("cmd.move_to_trash", "Sposta nel Cestino"),
     ("cmd.delete_permanently", "Elimina immediatamente…"),
     ("cmd.empty_trash", "Svuota il Cestino…"),
+    ("cmd.put_back", "Rimetti"),
     ("cmd.undo", "Annulla"),
     ("cmd.redo", "Ripeti"),
     ("cmd.select_all", "Seleziona tutto"),
@@ -53,6 +54,8 @@ pub const ENTRIES: Translations = &[
     ("cmd.appearance_light", "Aspetto: Chiaro"),
     ("cmd.appearance_dark", "Aspetto: Scuro"),
     ("cmd.appearance_system", "Aspetto: Automatico (Sistema)"),
+    ("cmd.symbol_style_standard", "Stile dei simboli: Standard"),
+    ("cmd.symbol_style_apple", "Stile dei simboli: Apple"),
     ("cmd.shortcut.space", "Spazio"),
     ("cmd.cat.navigate", "Naviga"),
     ("cmd.cat.file", "File"),
@@ -107,4 +110,6 @@ pub const ENTRIES: Translations = &[
     ("cmd.kw.open_with_app", "launch default application finder avvia predefinita applicazione app"),
     ("cmd.kw.open_shell_in_container", "docker kubectl kubernetes pod exec terminal sh bash terminale"),
     ("cmd.kw.appearance", "theme dark light mode night day tema scuro chiaro modalità notte giorno aspetto"),
+    ("cmd.kw.put_back", "restore undelete trash recover ripristina recupera cestino rimetti"),
+    ("cmd.kw.symbol_style", "symbols icons keys shortcuts apple mac ctrl command linux simboli icone tasti abbreviazioni"),
 ];

@@ -146,6 +146,9 @@ const ENTRIES: Entries = &[
     ("default.rsync-other", "Copy to Other Pane (rsync)", "Per rsync in anderen Bereich"),
     ("default.rsync-other.confirm.one", "Copy {count} item to the other pane with rsync? Existing files with the same names are overwritten.", "{count} Objekt mit rsync in den anderen Bereich kopieren? Vorhandene Dateien mit gleichem Namen werden überschrieben."),
     ("default.rsync-other.confirm.other", "Copy {count} items to the other pane with rsync? Existing files with the same names are overwritten.", "{count} Objekte mit rsync in den anderen Bereich kopieren? Vorhandene Dateien mit gleichem Namen werden überschrieben."),
+    ("default.copy-other", "Copy to Other Pane (robocopy)", "Per robocopy in anderen Bereich"),
+    ("default.copy-other.confirm.one", "Copy {count} item to the other pane with robocopy? Existing files with the same names are overwritten.", "{count} Objekt mit robocopy in den anderen Bereich kopieren? Vorhandene Dateien mit gleichem Namen werden überschrieben."),
+    ("default.copy-other.confirm.other", "Copy {count} items to the other pane with robocopy? Existing files with the same names are overwritten.", "{count} Objekte mit robocopy in den anderen Bereich kopieren? Vorhandene Dateien mit gleichem Namen werden überschrieben."),
 ];
 
 #[cfg(test)]

@@ -5,7 +5,6 @@
 
 use std::collections::HashMap;
 use std::io::Read as _;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -79,11 +78,9 @@ pub fn which(name: &str) -> Option<PathBuf> {
             dirs.push(extra.into());
         }
     }
-    dirs.into_iter().map(|d| d.join(name)).find(|p| {
-        std::fs::metadata(p).is_ok_and(|m| {
-            m.is_file() && std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o111 != 0
-        })
-    })
+    dirs.into_iter()
+        .map(|d| d.join(name))
+        .find(|p| std::fs::metadata(p).is_ok_and(|m| manta_core::fsmeta::is_executable(&m)))
 }
 
 /// Run a tool and wait (at most `timeout`); (exit code, stdout, stderr).
@@ -111,7 +108,7 @@ fn run_cancellable(
         .path(exe)
         .cloned()
         .unwrap_or_else(|| PathBuf::from(exe));
-    let child = Command::new(exe)
+    let child = manta_core::process::NoWindow::no_window(&mut Command::new(exe))
         .args(args)
         .stdin(if input.is_some() {
             Stdio::piped()
@@ -325,12 +322,8 @@ pub enum Msg {
 
 fn stat(p: &Path) -> Option<(i128, u64)> {
     let m = std::fs::metadata(p).ok()?;
-    m.is_file().then(|| {
-        (
-            m.mtime() as i128 * 1_000_000_000 + m.mtime_nsec() as i128,
-            m.len(),
-        )
-    })
+    m.is_file()
+        .then(|| (manta_core::fsmeta::mtime_ns(&m), m.len()))
 }
 
 /// {path: info} for files without a header parser (HEIC, TIFF…), via
@@ -493,7 +486,7 @@ pub fn selected_images(state: Option<&PaneState>, limit: usize) -> Vec<PathBuf> 
     s.selection
         .iter()
         .take(limit)
-        .map(|p| PathBuf::from(p.as_str()))
+        .map(|p| p.to_local())
         .filter(|p| meta::is_image(&path_str(p)) && p.is_file())
         .collect()
 }
@@ -803,7 +796,41 @@ fn temp_for(out: &Path) -> PathBuf {
     out.with_file_name(format!(".{stem}.rl-{}{ext}", std::process::id()))
 }
 
+/// Move `path` to the Recycle Bin; true if it worked.
+#[cfg(windows)]
+fn move_to_trash(path: &Path) -> bool {
+    match manta_core::recycle_bin::trash(path) {
+        Ok(()) => true,
+        Err(e) => {
+            log::info!(
+                "image tools: couldn't move {} to the Recycle Bin: {e}",
+                path.display()
+            );
+            false
+        }
+    }
+}
+
+/// Move `path` to the desktop's Trash with `gio trash`; true if it worked.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn move_to_trash(path: &Path) -> bool {
+    let ok = std::process::Command::new("gio")
+        .arg("trash")
+        .arg("--")
+        .arg(path)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    if !ok {
+        log::info!("image tools: couldn't move {} to the Trash", path.display());
+    }
+    ok
+}
+
 /// Move `path` into ~/.Trash (same volume only); true if it worked.
+#[cfg(target_os = "macos")]
 fn move_to_trash(path: &Path) -> bool {
     let Some(trash) = dirs_home().map(|h| h.join(".Trash")) else {
         return false;
@@ -824,6 +851,7 @@ fn move_to_trash(path: &Path) -> bool {
     false
 }
 
+#[cfg(target_os = "macos")]
 fn dirs_home() -> Option<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from)
 }
@@ -1251,6 +1279,8 @@ mod tests {
         assert!(n.starts_with(".photo.rl-") && n.ends_with(".jpg"), "{n}");
     }
 
+    // Runs Unix programs.
+    #[cfg(unix)]
     #[test]
     fn run_passes_argv_untouched() {
         let tools = Tools::default();

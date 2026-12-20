@@ -111,15 +111,28 @@ fn search_path() -> Vec<PathBuf> {
 
 /// Full path of an installed CLI, if any.
 pub fn find_program(program: &str) -> Option<PathBuf> {
+    // Windows: programs carry the `.exe` suffix.
+    let file = if cfg!(windows) {
+        format!("{program}.exe")
+    } else {
+        program.to_string()
+    };
     search_path()
         .into_iter()
-        .map(|d| d.join(program))
+        .map(|d| d.join(&file))
         .find(|p| is_executable(p))
 }
 
+#[cfg(unix)]
 fn is_executable(p: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}
+
+/// Windows has no executable bit: any file with the program's name counts.
+#[cfg(not(unix))]
+fn is_executable(p: &Path) -> bool {
+    std::fs::metadata(p).is_ok_and(|m| m.is_file())
 }
 
 /// Set by [`block_cli_for_tests`]: [`CliRunner`] refuses to start anything.
@@ -168,6 +181,7 @@ impl CliRunner {
             io::Error::new(io::ErrorKind::NotFound, format!("{program} not found"))
         })?;
         let mut cmd = Command::new(exe);
+        manta_core::process::NoWindow::no_window(&mut cmd);
         cmd.args(args);
         if let Ok(path) = std::env::join_paths(search_path()) {
             cmd.env("PATH", path);

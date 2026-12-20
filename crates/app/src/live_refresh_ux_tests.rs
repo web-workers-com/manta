@@ -151,10 +151,7 @@ fn background_tabs_catch_up_when_shown() {
     let mut h = live(&fx);
     // Left pane: tab 0 shows the root, tab 1 shows Design/ ...
     act(&mut h, Action::NewTab(Side::Left));
-    app(&mut h).navigate_path(
-        Side::Left,
-        VfsPath::new(&fx.root.join("Design").to_string_lossy()),
-    );
+    app(&mut h).navigate_path(Side::Left, VfsPath::from_local(&fx.root.join("Design")));
     settle(&mut h);
     // ... and tab 0 is the one shown.
     act(&mut h, Action::SwitchTab(Side::Left, 0));
@@ -203,7 +200,7 @@ fn columns_parents_are_refreshed() {
         Action::SetView(Side::Left, crate::views::ViewMode::Columns),
     );
     h.run_steps(3);
-    let root = VfsPath::new(&fx.root.to_string_lossy());
+    let root = VfsPath::from_local(&fx.root);
     assert_eq!(
         app(&mut h).pane(Side::Left).tab().view_state.cols.root,
         Some(root.clone())

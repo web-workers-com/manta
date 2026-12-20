@@ -19,7 +19,6 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::os::unix::fs::{FileTypeExt as _, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -313,7 +312,7 @@ pub fn skip_dir(name: &str, s: &Settings) -> Option<String> {
 }
 
 fn mtime_ns(m: &std::fs::Metadata) -> i128 {
-    m.mtime() as i128 * 1_000_000_000 + m.mtime_nsec() as i128
+    manta_core::fsmeta::mtime_ns(m)
 }
 
 /// Regular files under `root` (recursively), without following symlinks or
@@ -326,7 +325,9 @@ pub fn walk(
     stats: &mut Stats,
 ) -> Result<Vec<FileInfo>, Cancelled> {
     let min_size = s.min_size.max(1);
-    let root_dev = std::fs::symlink_metadata(root).ok().map(|m| m.dev());
+    let root_dev = std::fs::symlink_metadata(root)
+        .ok()
+        .map(|m| manta_core::fsmeta::device(&m));
     let mut out = Vec::new();
     let mut stack = vec![(String::new(), root.to_path_buf())];
     while let Some((rel_dir, path)) = stack.pop() {
@@ -355,7 +356,8 @@ pub fn walk(
             };
             let ft = m.file_type();
             if ft.is_dir() {
-                if skip_dir(&name, s).is_some() || Some(m.dev()) != root_dev {
+                if skip_dir(&name, s).is_some() || Some(manta_core::fsmeta::device(&m)) != root_dev
+                {
                     stats.skipped_dirs.push(rel);
                     continue;
                 }
@@ -374,17 +376,12 @@ pub fn walk(
                     rel,
                     size: m.len(),
                     mtime_ns: mtime_ns(&m),
-                    dev: m.dev(),
-                    ino: m.ino(),
+                    dev: manta_core::fsmeta::device(&m),
+                    ino: manta_core::fsmeta::inode(&m),
                 });
-            } else if ft.is_symlink()
-                || ft.is_socket()
-                || ft.is_fifo()
-                || ft.is_block_device()
-                || ft.is_char_device()
-            {
-                // never followed, never reported
             }
+            // Anything else (symlinks, sockets, pipes, devices) is never
+            // followed and never reported.
         }
         progress(Phase::Listing, out.len(), 0);
     }
@@ -730,11 +727,9 @@ pub fn which(name: &str) -> Option<PathBuf> {
             dirs.push(extra.into());
         }
     }
-    dirs.into_iter().map(|d| d.join(name)).find(|p| {
-        std::fs::metadata(p).is_ok_and(|m| {
-            m.is_file() && std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o111 != 0
-        })
-    })
+    dirs.into_iter()
+        .map(|d| d.join(name))
+        .find(|p| std::fs::metadata(p).is_ok_and(|m| manta_core::fsmeta::is_executable(&m)))
 }
 
 /// The command that moves `paths` to the Trash: the settings'
@@ -751,6 +746,15 @@ pub fn trash_argv(
     }
     if let Some(tool) = which("trash") {
         return std::iter::once(tool.to_string_lossy().into_owned())
+            .chain(paths)
+            .collect();
+    }
+    // No Finder elsewhere: `gio trash` puts items into the desktop's
+    // Trash (the freedesktop one, with "Restore" in the file manager).
+    if cfg!(not(target_os = "macos")) {
+        let gio = which("gio").map_or("gio".to_string(), |p| p.to_string_lossy().into_owned());
+        return [gio, "trash".to_string()]
+            .into_iter()
             .chain(paths)
             .collect();
     }
@@ -951,6 +955,8 @@ mod tests {
             .is_empty());
     }
 
+    // Windows gives no file number yet (`fsmeta::inode`).
+    #[cfg(unix)]
     #[test]
     fn hard_links_count_once() {
         let t = Tree::new();
@@ -970,6 +976,7 @@ mod tests {
         assert!(groups[0].files.iter().any(|f| f.rel == "copy.dat"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn symlinks_are_skipped() {
         let t = Tree::new();
@@ -1246,6 +1253,15 @@ mod tests {
             vec!["/usr/bin/trash", "/a b/c.txt", "/d.txt"]
         );
         let argv = trash_argv(&Settings::default(), &paths, |_| None);
+        assert_eq!(
+            &argv[argv.len() - 2..],
+            ["/a b/c.txt", "/d.txt"],
+            "paths go in as arguments, never into the script"
+        );
+        if cfg!(not(target_os = "macos")) {
+            assert_eq!(&argv[..2], ["gio", "trash"]);
+            return;
+        }
         assert_eq!(argv[0], "osascript");
         assert_eq!(
             &argv[argv.len() - 2..],

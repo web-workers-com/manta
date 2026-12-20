@@ -40,13 +40,7 @@ const NARROW: [f32; 2] = [900.0, 600.0];
 fn wgpu_available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
     *AVAILABLE.get_or_init(|| {
-        let ok = std::panic::catch_unwind(|| {
-            egui_kittest::wgpu::create_render_state(
-                egui_kittest::wgpu::default_wgpu_setup(),
-                egui_wgpu::RendererOptions::PREDICTABLE,
-            )
-        })
-        .is_ok();
+        let ok = std::panic::catch_unwind(crate::test_gpu::render_state).is_ok();
         if !ok {
             eprintln!("ux_tests: no wgpu adapter available, skipping renders");
         }
@@ -94,10 +88,20 @@ fn write(path: &Path, text: &str, mtime: SystemTime) {
 
 fn mkdir(path: &Path, mtime: SystemTime) {
     std::fs::create_dir_all(path).unwrap();
-    std::fs::File::open(path)
-        .unwrap()
-        .set_modified(mtime)
-        .unwrap();
+    #[cfg(not(windows))]
+    let dir = std::fs::File::open(path).unwrap();
+    // Windows opens a folder only with FILE_FLAG_BACKUP_SEMANTICS, and
+    // changing its date needs write access.
+    #[cfg(windows)]
+    let dir = {
+        use std::os::windows::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(0x0200_0000)
+            .open(path)
+            .unwrap()
+    };
+    dir.set_modified(mtime).unwrap();
 }
 
 const README: &str = "# Projects\n\nA small fixture tree used by the Manta render tests.\n\n\
@@ -191,7 +195,8 @@ fn favorites(root: &Path) -> Favorites {
     let mut items = vec![
         Favorite::Local {
             name: "Projects".into(),
-            path: root.display().to_string(),
+            // As the app stores it: the pane's path.
+            path: VfsPath::from_local(root).to_string(),
         },
         Favorite::Connection {
             config: cfg.clone(),
@@ -323,11 +328,15 @@ fn harness_init_ppp(
             ));
             crate::theme::install(ctx);
         });
-    let builder = if gpu { builder.wgpu() } else { builder };
+    let builder = if gpu {
+        builder.renderer(crate::test_gpu::renderer())
+    } else {
+        builder
+    };
     let mut h = builder.build_eframe(move |cc| MantaApp::with_init(&cc.egui_ctx, init));
     settle(&mut h);
     // Right pane shows a sub folder so the two panes differ.
-    let design = VfsPath::new(&fx.root.join("Design").to_string_lossy());
+    let design = VfsPath::from_local(&fx.root.join("Design"));
     app(&mut h).navigate_path(Side::Right, design);
     settle(&mut h);
     h
@@ -450,7 +459,7 @@ fn render_dialogs() {
         .into_iter()
         .map(|e| e.path)
         .collect();
-    let folders = vec![VfsPath::new(&fx.root.join("src").to_string_lossy())];
+    let folders = vec![VfsPath::from_local(&fx.root.join("src"))];
     a.dialog = Some(Dialog::Delete(DeleteForm {
         side: Side::Left,
         fs: fs.clone(),
@@ -671,7 +680,7 @@ fn render_preview() {
     require_gpu!();
     let fx = fixture();
     let mut h = harness(&fx, WIDE, Theme::Light);
-    let path = VfsPath::new(&fx.root.join("README.md").to_string_lossy());
+    let path = VfsPath::from_local(&fx.root.join("README.md"));
     let entry = Entry {
         name: "README.md".into(),
         path,
@@ -699,10 +708,10 @@ fn render_pane_states() {
     for (theme, tname) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
         let mut h = harness(&fx, WIDE, theme);
         // Left: empty folder. Right: error.
-        let empty = VfsPath::new(&fx.root.join("Archive 2025").to_string_lossy());
+        let empty = VfsPath::from_local(&fx.root.join("Archive 2025"));
         app(&mut h).navigate_path(Side::Left, empty);
         settle(&mut h);
-        let bad = VfsPath::new(&fx.root.join("does-not-exist").to_string_lossy());
+        let bad = VfsPath::from_local(&fx.root.join("does-not-exist"));
         app(&mut h).navigate_path(Side::Right, bad);
         settle(&mut h);
         save(&mut h, &format!("empty_and_error_{tname}"));
@@ -751,13 +760,13 @@ fn render_tabs_and_first_launch() {
     a.handle_action(&ctx, super::Action::NewTab(Side::Left));
     settle(&mut h);
     let a = app(&mut h);
-    let src = VfsPath::new(&fx.root.join("src").to_string_lossy());
+    let src = VfsPath::from_local(&fx.root.join("src"));
     a.navigate_path(Side::Left, src);
     a.pane_mut(Side::Right).tab_mut().show_hidden = true;
     a.pane_mut(Side::Right).tab_mut().rebuild_view();
     a.active = Side::Right;
     settle(&mut h);
-    let root = VfsPath::new(&fx.root.to_string_lossy());
+    let root = VfsPath::from_local(&fx.root);
     app(&mut h).navigate_path(Side::Right, root);
     settle(&mut h);
     app(&mut h).pane_mut(Side::Right).tab_mut().show_hidden = true;
@@ -848,7 +857,7 @@ fn goto_path_behaviour() {
         2,
         "opened in a new tab"
     );
-    let design = VfsPath::new(&fx.root.join("Design").to_string_lossy());
+    let design = VfsPath::from_local(&fx.root.join("Design"));
     assert_eq!(app(&mut h).pane(Side::Left).tab().loc.path, design);
 
     // A file: its folder in the current tab (⌘Enter), file selected.
@@ -860,7 +869,7 @@ fn goto_path_behaviour() {
     settle_goto(&mut h);
     assert_eq!(app(&mut h).pane(Side::Left).tabs.len(), 2, "no new tab");
     let tab = app(&mut h).pane(Side::Left).tab();
-    assert_eq!(tab.loc.path, VfsPath::new(&fx.root.to_string_lossy()));
+    assert_eq!(tab.loc.path, VfsPath::from_local(&fx.root));
     assert!(tab.selected.contains("README.md"), "file selected");
 
     // Missing folder: inline error, popup stays open.
@@ -907,12 +916,9 @@ fn render_goto_path() {
         let ctx = h.ctx.clone();
         let a = app(&mut h);
         a.goto_recent = vec![
-            (None, VfsPath::new(&fx.root.join("src").to_string_lossy())),
+            (None, VfsPath::from_local(&fx.root.join("src"))),
             (None, VfsPath::new("/usr/local/bin")),
-            (
-                None,
-                VfsPath::new(&fx.root.join("photos").to_string_lossy()),
-            ),
+            (None, VfsPath::from_local(&fx.root.join("photos"))),
         ];
         a.handle_action(&ctx, super::Action::GoToPath(Side::Left));
         h.run_steps(2);
@@ -1467,7 +1473,7 @@ fn render_plugin_decorations_and_panels() {
     for (theme, tname) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
         let mut h = plugin_harness(&fx, theme, false);
         // Show the project root in both panes (hidden files on the right).
-        let root = VfsPath::new(&fx.root.to_string_lossy());
+        let root = VfsPath::from_local(&fx.root);
         app(&mut h).navigate_path(Side::Right, root);
         settle(&mut h);
         select(&mut h, Side::Left, &["report-q3.pdf"]);
@@ -1676,8 +1682,8 @@ fn file_actions_are_reported_to_plugins() {
     );
     std::fs::write(fx.root.join("copy-me.txt"), vec![b'x'; 1234]).unwrap();
     std::fs::write(fx.root.join("and-me.txt"), vec![b'y'; 66]).unwrap();
-    let src = |n: &str| VfsPath::new(&fx.root.join(n).to_string_lossy());
-    let dest = VfsPath::new(&fx.root.join("Design").to_string_lossy());
+    let src = |n: &str| VfsPath::from_local(&fx.root.join(n));
+    let dest = VfsPath::from_local(&fx.root.join("Design"));
     let wait = |h: &mut H, n: usize| {
         let start = Instant::now();
         while log.lock().unwrap().len() < n && start.elapsed() < crate::test_support::wait() {
@@ -1898,7 +1904,7 @@ fn folder_sizes_show_and_sort() {
     );
 
     // Another folder drops the sizes.
-    let design = VfsPath::new(&fx.root.join("Design").to_string_lossy());
+    let design = VfsPath::from_local(&fx.root.join("Design"));
     app(&mut h).navigate_path(Side::Left, design);
     settle(&mut h);
     assert!(app(&mut h).pane(Side::Left).tab().dir_sizes.is_empty());
@@ -2283,7 +2289,7 @@ fn rename_with_a_single_pane() {
         h.run_steps(2);
         assert_eq!(app(&mut h).panes.len(), 1);
         let side = app(&mut h).panes[0].id;
-        app(&mut h).navigate_path(side, VfsPath::new(&fx.root.to_string_lossy()));
+        app(&mut h).navigate_path(side, VfsPath::from_local(&fx.root));
         settle(&mut h);
         select(&mut h, side, &["README.md"]);
         h.key_press(egui::Key::F2);
@@ -2345,7 +2351,7 @@ fn context_menu_creates_inside_the_clicked_folder() {
         assert!(app(&mut h).dialog.is_none());
         assert_eq!(
             app(&mut h).pane(Side::Left).tab().loc.path.as_str(),
-            fx.root.to_str().unwrap(),
+            VfsPath::from_local(&fx.root).as_str(),
             "the pane stays"
         );
     }
@@ -2967,13 +2973,10 @@ fn project_info_harness(fx: &Fixture, theme: Theme, config: &Path) -> H {
         true,
         Box::new(move |ctx: &egui::Context| pi_host(ctx, &config)),
     );
-    app(&mut h).navigate_path(
-        Side::Left,
-        VfsPath::new(&fx.root.join("acme-shop").to_string_lossy()),
-    );
+    app(&mut h).navigate_path(Side::Left, VfsPath::from_local(&fx.root.join("acme-shop")));
     app(&mut h).navigate_path(
         Side::Right,
-        VfsPath::new(&fx.root.join("storefront-ui").to_string_lossy()),
+        VfsPath::from_local(&fx.root.join("storefront-ui")),
     );
     settle(&mut h);
     wait_until(&mut h, "project chips", |h| {
@@ -3138,7 +3141,7 @@ fn render_path_bar_chips_narrow() {
                 true,
                 Box::new(move |ctx: &egui::Context| plugin_host(ctx, chip_plugins())),
             );
-            let root = VfsPath::new(&fx.root.to_string_lossy());
+            let root = VfsPath::from_local(&fx.root);
             app(&mut h).navigate_path(Side::Right, root);
             settle(&mut h);
             wait_until(&mut h, "chips", |h| {
@@ -3468,7 +3471,7 @@ fn type_to_select_scrolls_into_view() {
     std::fs::write(dir.join("zebra.txt"), b"z").unwrap();
     let mut h = harness_with(&fx, WIDE, Theme::Light, false);
     app(&mut h).active = Side::Left;
-    app(&mut h).navigate_path(Side::Left, VfsPath::new(&dir.to_string_lossy()));
+    app(&mut h).navigate_path(Side::Left, VfsPath::from_local(&dir));
     settle(&mut h);
     assert_eq!(app(&mut h).pane(Side::Left).tab().scroll_offset, 0.0);
     h.event(egui::Event::Text("z".into()));
@@ -3525,7 +3528,7 @@ fn repro_type_ahead_with_terminal() {
         Box::new(|ctx: &egui::Context| plugin_host(ctx, super::builtin_plugins())),
     );
     app(&mut h).active = Side::Left;
-    app(&mut h).navigate_path(Side::Left, VfsPath::new(&dir.to_string_lossy()));
+    app(&mut h).navigate_path(Side::Left, VfsPath::from_local(&dir));
     settle(&mut h);
     for _ in 0..40 {
         h.step();
@@ -3564,7 +3567,7 @@ fn list_rows_line_up_with_the_terminal_open() {
         Box::new(|ctx: &egui::Context| plugin_host(ctx, super::builtin_plugins())),
     );
     app(&mut h).active = Side::Left;
-    app(&mut h).navigate_path(Side::Left, VfsPath::new(&dir.to_string_lossy()));
+    app(&mut h).navigate_path(Side::Left, VfsPath::from_local(&dir));
     settle(&mut h);
     h.run_steps(6);
     let t = app(&mut h).pane(Side::Left).tab();
@@ -3715,7 +3718,7 @@ fn render_project_info_panel_and_container_sheet() {
     let fx = fixture();
     let shop = fx.root.join("shop");
     laravel_project(&shop);
-    let root = VfsPath::new(&shop.to_string_lossy());
+    let root = VfsPath::from_local(&shop);
     for (size, sname) in [
         (NARROW, "narrow"),
         (WIDE, "wide"),

@@ -11,6 +11,13 @@
 //!   per connection instead of once per favorite at every start.
 //! - Tests use [`MemorySecrets`]; nothing here logs or prints a secret.
 
+// Linux port: parts of this module are only used by the macOS code paths.
+// Their Linux counterparts come with docs/linux-port.md, package 5.
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, unused_imports, unused_variables, unused_mut)
+)]
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -100,16 +107,61 @@ impl SecretStore for Keychain {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows: the Credential Manager (`manta_vfs::wincred`), with the same
+/// service and account names.
+#[cfg(windows)]
+impl SecretStore for Keychain {
+    fn get(&self, account: &str) -> Result<Option<String>, String> {
+        manta_vfs::wincred::get(&self.service, account)
+    }
+    fn set(&self, account: &str, secret: &str) -> Result<(), String> {
+        manta_vfs::wincred::set(&self.service, account, secret)
+    }
+    fn delete(&self, account: &str) -> Result<(), String> {
+        manta_vfs::wincred::delete(&self.service, account)
+    }
+}
+
+/// No password store on this system.
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 impl SecretStore for Keychain {
     fn get(&self, _: &str) -> Result<Option<String>, String> {
-        Err("no Keychain on this platform".into())
+        Err("no password store on this platform".into())
     }
     fn set(&self, _: &str, _: &str) -> Result<(), String> {
-        Err("no Keychain on this platform".into())
+        Err("no password store on this platform".into())
     }
     fn delete(&self, _: &str) -> Result<(), String> {
-        Err("no Keychain on this platform".into())
+        Err("no password store on this platform".into())
+    }
+}
+
+/// Linux: the desktop's password store, the Secret Service
+/// (`manta_vfs::secret_service`: GNOME Keyring, KWallet …), with the same
+/// service and account names. Without a running one nothing is stored
+/// anywhere else: reading finds nothing (Manta asks for the password),
+/// saving reports why.
+#[cfg(target_os = "linux")]
+impl SecretStore for Keychain {
+    fn get(&self, account: &str) -> Result<Option<String>, String> {
+        use manta_vfs::secret_service::{get, Error};
+        match get(&self.service, account) {
+            Ok(secret) => Ok(secret),
+            Err(Error::Unavailable(_)) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+    fn set(&self, account: &str, secret: &str) -> Result<(), String> {
+        let label = format!("Manta: {account}");
+        manta_vfs::secret_service::set(&self.service, account, &label, secret)
+            .map_err(|e| e.to_string())
+    }
+    fn delete(&self, account: &str) -> Result<(), String> {
+        use manta_vfs::secret_service::{delete, Error};
+        match delete(&self.service, account) {
+            Ok(()) | Err(Error::Unavailable(_)) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        }
     }
 }
 

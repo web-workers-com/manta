@@ -348,7 +348,7 @@ impl Shared {
 /// A directory inside a container or on a server: normalized, never
 /// canonicalized locally.
 pub fn remote_dir(p: &Path) -> Dir {
-    let v = manta_core::VfsPath::new(&p.to_string_lossy());
+    let v = manta_core::VfsPath::from_local(p);
     Dir::same(v.as_str())
 }
 
@@ -430,12 +430,50 @@ pub struct RemoteSpawn {
     pub start_dir: String,
 }
 
-/// The user's login shell: `$SHELL`, else `/bin/zsh`.
+/// Windows: PowerShell 7 (`pwsh.exe`) if it is installed, else the
+/// Windows PowerShell every Windows has.
+#[cfg(windows)]
+pub fn default_shell() -> PathBuf {
+    if let Some(path) = std::env::var_os("PATH") {
+        if let Some(pwsh) = std::env::split_paths(&path)
+            .map(|d| d.join("pwsh.exe"))
+            .find(|p| p.is_file())
+        {
+            return pwsh;
+        }
+    }
+    let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+    PathBuf::from(root).join("System32\\WindowsPowerShell\\v1.0\\powershell.exe")
+}
+
+/// The user's login shell: `$SHELL`, else `/bin/zsh` on macOS (its
+/// default) and the first of bash, zsh and sh that exists elsewhere.
+#[cfg(not(windows))]
 pub fn default_shell() -> PathBuf {
     std::env::var_os("SHELL")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute() && p.exists())
-        .unwrap_or_else(|| PathBuf::from("/bin/zsh"))
+        .unwrap_or_else(fallback_shell)
+}
+
+#[cfg(target_os = "macos")]
+fn fallback_shell() -> PathBuf {
+    PathBuf::from("/bin/zsh")
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn fallback_shell() -> PathBuf {
+    [
+        "/bin/bash",
+        "/usr/bin/bash",
+        "/bin/zsh",
+        "/usr/bin/zsh",
+        "/bin/sh",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .find(|p| p.exists())
+    .unwrap_or_else(|| PathBuf::from("/bin/sh"))
 }
 
 /// How long we wait for the first prompt marker before treating the shell
@@ -534,6 +572,7 @@ impl Session {
                 c.args(&r.args);
                 c.cwd(
                     std::env::var_os("HOME")
+                        .or_else(|| std::env::var_os("USERPROFILE"))
                         .map(PathBuf::from)
                         .unwrap_or_else(|| PathBuf::from("/")),
                 );
@@ -613,6 +652,17 @@ impl Session {
                 cmd.arg("--rcfile");
                 cmd.arg(&paths.bash_rc);
                 cmd.arg("-i");
+            }
+            // PowerShell loads the user's profile itself, then runs the
+            // integration and stays. It travels as an argument, not as a
+            // file: Windows' default policy doesn't run script files.
+            (ShellKind::PowerShell, _) if remote.is_none() => {
+                cmd.arg("-NoLogo");
+                cmd.arg("-NoExit");
+                cmd.arg("-EncodedCommand");
+                cmd.arg(manta_plugin::desktop::powershell_encoded(
+                    &shim::powershell_shim(),
+                ));
             }
             _ if remote.is_some() => {}
             _ => {
@@ -901,8 +951,16 @@ impl Session {
     }
 
     /// The foreground process group of the PTY.
+    /// Windows has no process groups: always `None` there.
     pub fn foreground_pgid(&self) -> Option<i32> {
-        self.master.as_ref()?.process_group_leader()
+        #[cfg(unix)]
+        {
+            self.master.as_ref()?.process_group_leader()
+        }
+        #[cfg(not(unix))]
+        {
+            None
+        }
     }
 
     /// True if the shell itself is in the foreground and sitting at its
@@ -914,9 +972,12 @@ impl Session {
         let Some(pid) = self.pid else { return false };
         // Remote: the foreground process is always the docker/kubectl/ssh
         // client; only the prompt marks tell whether the shell is idle.
-        if !self.remote && self.foreground_pgid() != Some(pid) {
+        // Windows has no foreground process group to ask: the prompt
+        // marks alone tell.
+        if cfg!(unix) && !self.remote && self.foreground_pgid() != Some(pid) {
             return false;
         }
+        let _ = pid;
         let s = self.lock();
         match s.integration {
             Some(Integration::Push | Integration::Basic) => s.at_prompt,
@@ -1230,15 +1291,22 @@ impl Session {
             return;
         }
         if let Some(pid) = self.pid {
-            let fg = self.foreground_pgid();
-            // SAFETY: plain signal syscalls on pids we spawned; the waiter
-            // thread has not reaped `pid` yet (has_exited is false).
-            unsafe {
-                if let Some(pg) = fg.filter(|&pg| pg > 0 && pg != pid) {
-                    libc::kill(-pg, libc::SIGHUP);
+            #[cfg(unix)]
+            {
+                let fg = self.foreground_pgid();
+                // SAFETY: plain signal syscalls on pids we spawned; the waiter
+                // thread has not reaped `pid` yet (has_exited is false).
+                unsafe {
+                    if let Some(pg) = fg.filter(|&pg| pg > 0 && pg != pid) {
+                        libc::kill(-pg, libc::SIGHUP);
+                    }
+                    libc::kill(pid, libc::SIGHUP);
                 }
-                libc::kill(pid, libc::SIGHUP);
             }
+            // Windows has no hangup signal: the shell and what it started
+            // are ended.
+            #[cfg(windows)]
+            end_process_tree(pid);
         }
     }
 
@@ -1248,10 +1316,13 @@ impl Session {
         }
         if let Some(pid) = self.pid {
             // SAFETY: see `hangup`.
+            #[cfg(unix)]
             unsafe {
                 libc::kill(-pid, libc::SIGKILL);
                 libc::kill(pid, libc::SIGKILL);
             }
+            #[cfg(windows)]
+            end_process_tree(pid);
         }
     }
 
@@ -1318,9 +1389,12 @@ impl Drop for Session {
             }
             if let (false, Some(pid)) = (flag.load(Ordering::SeqCst), pid) {
                 // SAFETY: the waiter thread has not reaped pid yet.
+                #[cfg(unix)]
                 unsafe {
                     libc::kill(pid, libc::SIGKILL);
                 }
+                #[cfg(windows)]
+                end_process_tree(pid);
             }
         });
     }
@@ -1384,4 +1458,15 @@ impl Shared {
         }
         out
     }
+}
+
+/// Windows: end a process and everything it started (`taskkill /T /F`).
+#[cfg(windows)]
+fn end_process_tree(pid: i32) {
+    let _ = manta_core::process::NoWindow::no_window(&mut std::process::Command::new("taskkill"))
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
 }

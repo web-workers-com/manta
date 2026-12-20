@@ -249,7 +249,10 @@ mod tests {
     #[test]
     fn uris_round_trip_and_decode_applies_the_size_cap() {
         let tmp = tempfile::tempdir().unwrap();
-        let path = tmp.path().join("a b?.png");
+        // Windows has no `?` in file names.
+        let path = tmp
+            .path()
+            .join(if cfg!(windows) { "a b.png" } else { "a b?.png" });
         image::RgbImage::new(2048, 1024)
             .save_with_format(&path, image::ImageFormat::Png)
             .unwrap();

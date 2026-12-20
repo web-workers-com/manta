@@ -19,10 +19,14 @@ pub mod download;
 pub mod error;
 pub mod install;
 pub mod keys;
+#[cfg(target_os = "linux")]
+pub mod linux;
 pub mod manifest;
 pub mod prepare;
 pub mod schedule;
 pub mod updater;
+#[cfg(windows)]
+pub mod windows;
 
 pub use check::{
     check, check_with, fetch_manifest, select_release, validate_url, CheckOptions, OsVersion,

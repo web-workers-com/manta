@@ -32,7 +32,7 @@ fn copy_move_delete_and_sync_on_local_fs() {
     std::fs::write(src.join("sub/b.bin"), vec![42u8; 1_000_000]).unwrap();
 
     let fs: SharedVfs = Arc::new(LocalFs::new());
-    let p = |s: &str| VfsPath::new(root.join(s).to_str().unwrap());
+    let p = |s: &str| VfsPath::from_local(&root.join(s));
     let tm = TransferManager::new(2);
 
     // Copy src -> dst

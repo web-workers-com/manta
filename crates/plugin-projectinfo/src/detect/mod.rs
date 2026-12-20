@@ -384,16 +384,27 @@ pub fn relpath(path: &str, start: &str) -> String {
     }
 }
 
+/// The path of the disk for `p`. Panes name folders with `/` on every
+/// system; on Windows a drive is `/C:/Users/me` there and `C:/Users/me`
+/// for the system.
+pub fn local(p: &str) -> std::path::PathBuf {
+    let b = p.as_bytes();
+    if cfg!(windows) && b.len() >= 3 && b[0] == b'/' && b[1].is_ascii_alphabetic() && b[2] == b':' {
+        return Path::new(&p[1..]).to_path_buf();
+    }
+    Path::new(p).to_path_buf()
+}
+
 fn is_file(p: &str) -> bool {
-    Path::new(p).is_file()
+    local(p).is_file()
 }
 
 fn is_dir(p: &str) -> bool {
-    Path::new(p).is_dir()
+    local(p).is_dir()
 }
 
 fn exists(p: &str) -> bool {
-    Path::new(p).exists()
+    local(p).exists()
 }
 
 /// Python's `shlex.quote`.
@@ -428,7 +439,7 @@ pub fn is_skipped(path: &str) -> bool {
 /// (macOS file systems ignore case, so a plain check for "makefile" would
 /// find "Makefile").
 pub fn has_any(folder: &str, names: &[&str]) -> Option<String> {
-    let entries: HashSet<String> = std::fs::read_dir(folder)
+    let entries: HashSet<String> = std::fs::read_dir(local(folder))
         .ok()?
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
@@ -456,6 +467,12 @@ pub fn short_path(p: &str, home: &str, limit: usize) -> String {
     if p.chars().count() > limit {
         let parts: Vec<&str> = p.trim_end_matches('/').split('/').collect();
         p = format!("…/{}", parts[parts.len().saturating_sub(2)..].join("/"));
+    }
+    // Windows: a drive as the system writes it (`C:\Users\me`), not as
+    // panes name it (`/C:/Users/me`).
+    let b = p.as_bytes();
+    if cfg!(windows) && b.len() >= 3 && b[0] == b'/' && b[1].is_ascii_alphabetic() && b[2] == b':' {
+        p = p[1..].replace('/', "\\");
     }
     p
 }
@@ -511,7 +528,7 @@ pub fn fnmatch(name: &str, pat: &str) -> bool {
 type Sig = (i128, u64);
 
 fn stat(path: &str) -> Option<Sig> {
-    let md = std::fs::metadata(path).ok()?;
+    let md = std::fs::metadata(local(path)).ok()?;
     let mtime = md
         .modified()
         .ok()
@@ -564,7 +581,7 @@ fn read_cached<T: Send + Sync + 'static>(
     }
     // Only regular files (a symlink to /dev/zero or a FIFO in a cloned repo
     // would never end or block), and never more than `limit` bytes.
-    let regular = std::fs::metadata(path).is_ok_and(|m| m.is_file());
+    let regular = std::fs::metadata(local(path)).is_ok_and(|m| m.is_file());
     let value: Result<Arc<T>, ReadErr> = if sig.1 > limit || !regular {
         Err(ReadErr::Missing)
     } else {
@@ -589,7 +606,7 @@ const MB: u64 = 1024 * 1024;
 fn read_at_most(path: &str, limit: u64) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
     let mut bytes = Vec::new();
-    std::fs::File::open(path)?
+    std::fs::File::open(local(path))?
         .take(limit)
         .read_to_end(&mut bytes)?;
     Ok(bytes)

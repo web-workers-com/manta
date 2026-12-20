@@ -335,7 +335,7 @@ mod tests {
             let locs = cloud_local::discover_in(dir.path());
             let fs: SharedVfs = Arc::new(manta_vfs::local::LocalFs);
             let chip = |p: PathBuf| {
-                let loc = Location::new(fs.clone(), None, VfsPath::new(&p.to_string_lossy()));
+                let loc = Location::new(fs.clone(), None, VfsPath::from_local(&p));
                 place_chip(&loc, None, cloud_local::location_of(&p, &locs))
             };
             let g = chip(

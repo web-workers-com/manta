@@ -150,8 +150,13 @@ fn follow_roundtrip(shell: &str) {
     );
     assert!(s.has_exited(), "{shell} still running after shutdown");
     // SAFETY: probing with signal 0.
-    let alive = unsafe { libc::kill(pid, 0) } == 0;
-    assert!(!alive, "{shell} pid {pid} not reaped");
+    #[cfg(unix)]
+    {
+        let alive = unsafe { libc::kill(pid, 0) } == 0;
+        assert!(!alive, "{shell} pid {pid} not reaped");
+    }
+    #[cfg(not(unix))]
+    let _ = pid;
 }
 
 #[test]

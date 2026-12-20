@@ -20,7 +20,7 @@ fn req(kind: RequestKind, paths: &[PathBuf]) -> OpenRequest {
 }
 
 fn vpath(p: &Path) -> VfsPath {
-    VfsPath::new(&p.to_string_lossy())
+    VfsPath::from_local(p)
 }
 
 fn selected(h: &mut H, side: Side) -> Vec<String> {

@@ -1,0 +1,92 @@
+# Linux and Windows: state of the work
+
+Status: **first release with Linux and Windows: 0.5.0** (2026-12-20). Both are first versions;
+what is missing and what was not tested before the release is listed below.
+
+Manta is released for macOS. Linux and Windows are to be supported officially, each with its own
+release, its own update feed and the same features as the Mac edition. Where a system has no
+counterpart for something (iCloud, for example), Manta says so instead of leaving it out
+silently.
+
+The Linux version builds on the port offered in
+[issue 13](https://github.com/web-workers-com/manta/issues/13) (19 commits on 0.4.16). Its own
+log of decisions and tests is [linux-port.md](linux-port.md) (German, to be translated).
+
+## Rules for platform code
+
+- macOS code is behind `cfg(target_os = "macos")`, Linux code behind
+  `cfg(target_os = "linux")` (or `not(any(macos, windows))` where any other Unix may take it),
+  Windows code behind `cfg(windows)`. Windows is never sent into a Linux path by a plain
+  `not(target_os = "macos")`.
+- Paths in panes are `VfsPath`: always `/`-separated, `/C:/Users/me` for `C:\Users\me`
+  (`VfsPath::from_local`, `to_local`). Plugins get and give pane-style paths and convert for
+  disk access. Tests use pane-style paths too.
+- Programs started in the background go through `manta_core::process::NoWindow`, so that no
+  console window flashes on Windows.
+
+## What each system uses
+
+| Area | macOS | Linux | Windows |
+|---|---|---|---|
+| Saved passwords, tokens | Keychain | Secret Service | Credential Manager (`crates/vfs/src/wincred.rs`) |
+| Trash, Put Back, Empty | Finder's trash | freedesktop trash | Recycle Bin (`crates/core/src/recycle_bin.rs`) |
+| Thumbnails, file icons | Quick Look, NSWorkspace | the desktop's thumbnailers | the shell (`crates/app/src/thumbs_win.rs`) |
+| Open With, default program | NSWorkspace | desktop entries (`gio`) | the shell's handlers (`open_with_win.rs`) |
+| File clipboard | pasteboard | text (`text/uri-list`) only | `CF_HDROP`, shared with Explorer (`file_clipboard_win.rs`) |
+| Drag to other programs | AppKit | X11 | OLE drag (`native_drag/win.rs`) |
+| Search on this computer | Spotlight | `locate`, else a walk of the home folder | Windows Search index, else the walk |
+| Tags | extended attribute | the same attribute in `user.` | the same value in an NTFS stream |
+| Volumes, eject | the system's volumes | the mounted file systems | drive letters (`crates/vfs/src/volumes_win.rs`) |
+| Cloud folders | iCloud and the clients' folders | sync folders of the clients | sync folders of the clients (`crates/vfs/src/cloud_local.rs`) |
+| Plugin sandbox | `sandbox-exec` | bubblewrap | low integrity + job object (`crates/plugin/src/sandbox/win.rs`) |
+| System Load plugin | Mach | `/proc` | `NtQuerySystemInformation` (`plugin-sysstats/src/windows.rs`) |
+| Terminal | login shell | login shell | PowerShell |
+| Crash reports | signals, `LC_UUID`, `atos` | signals, build ID, `addr2line` | unhandled exceptions, offsets for the PDB |
+| Report Issue, Suggest Idea | yes | yes | yes |
+| Updates | DMG, own feed | AppImage, feed `updates/linux` | installer, feed `updates/windows` |
+| Package | DMG | AppImage | Inno Setup installer for the current user |
+
+## Still missing
+
+Windows:
+
+- Quick Look: Manta's own preview only (no paging in PDFs, no video).
+- SMB shares by UNC path.
+- Folder Sizes: allocated size and hard links.
+- Eject for external fixed disks.
+- Terminal: echo and parking with PowerShell.
+- The plugin sandbox can't restrict reading or the network. Windows PowerShell doesn't start at
+  low integrity or with a limit of one process: such a plugin needs `write_files` and
+  `run_programs`. Open: whether plugins without these permissions should not start at all.
+- Code signing of the installer.
+
+Linux:
+
+- A real file clipboard both ways (today file paths travel as text).
+- Quick Look: PDFs and video.
+- A crash report after a fault in a thread other than the main one has no backtrace (the
+  signal stack there is too small to walk the stack on).
+
+Both:
+
+- Drag of server files out of the window.
+- Image Tools is built around `sips` and `mdls`: it needs another engine.
+- GPU load in the System Load plugin.
+- The search for a tag on this computer walks the home folder (no index knows the tags).
+- Texts that name macOS where they now mean any system, the manual's Windows chapter in the
+  seven languages, the website's copy, release notes.
+- `scripts/third-party-licenses.py` for the Linux and Windows dependencies.
+- `linux-port.md` in English.
+
+## Tested, and not
+
+Tests run on Linux (WSL, no GPU: the 15 tests in `app::ux_tests` that render need one and fail
+there) and on Windows 11. The real Recycle Bin, Credential Manager, shell, Windows Search index
+and a crashing child process are part of the Windows tests.
+
+Not tested yet: the Windows installer and the update through it, the `linux` and `windows` jobs
+of `release.yml`, the clipboard and drag and drop together with Explorer by hand, a release build
+for flashing console windows, the website in a browser. Two UI tests failed once each in full
+Windows runs and passed alone (`live_refresh_ux_tests::no_reload_while_a_name_is_typed`,
+`ux_tests::context_menu_creates_inside_the_clicked_folder`): timing under load, cause not
+looked into.

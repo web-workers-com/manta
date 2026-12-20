@@ -312,7 +312,7 @@ fn transfers_through_the_engine() {
     let id = tm.enqueue(Job {
         kind: JobKind::Copy,
         src_fs: local.clone(),
-        sources: vec![VfsPath::new(&td.path().join("up").to_string_lossy())],
+        sources: vec![VfsPath::from_local(&td.path().join("up"))],
         dst_fs: Some(fs.clone()),
         dst_dir: Some(VfsPath::root()),
         conflict: ConflictPolicy::Overwrite,
@@ -342,7 +342,7 @@ fn transfers_through_the_engine() {
         src_fs: fs.clone(),
         sources: vec![VfsPath::new("/copy/up")],
         dst_fs: Some(local),
-        dst_dir: Some(VfsPath::new(&back.to_string_lossy())),
+        dst_dir: Some(VfsPath::from_local(&back)),
         conflict: ConflictPolicy::Overwrite,
     });
     let st = wait(&tm, id);

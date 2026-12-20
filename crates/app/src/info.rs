@@ -24,6 +24,13 @@
 //! System lookups (Spotlight attributes, apps) go through [`InfoSystem`];
 //! tests use a fake.
 
+// Linux port: parts of this module are only used by the macOS code paths.
+// Their Linux counterparts come with docs/linux-port.md, package 5.
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, unused_imports, unused_variables, unused_mut)
+)]
+
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -107,11 +114,26 @@ impl InfoSystem for MacInfo {
     }
 
     fn default_app(&self, path: &Path) -> Option<App> {
-        workspace::default_app(path)
+        // Windows: what the shell offers (`open_with_win.rs`).
+        #[cfg(windows)]
+        {
+            crate::open_with_win::default_app(path)
+        }
+        #[cfg(not(windows))]
+        {
+            workspace::default_app(path)
+        }
     }
 
     fn apps(&self, path: &Path) -> Vec<App> {
-        workspace::apps(path)
+        #[cfg(windows)]
+        {
+            crate::open_with_win::apps(path)
+        }
+        #[cfg(not(windows))]
+        {
+            workspace::apps(path)
+        }
     }
 }
 
@@ -164,15 +186,179 @@ mod workspace {
     use crate::util;
 }
 
+/// Outside macOS: the desktop's own answer to "which programs open this
+/// file", from the freedesktop MIME database and the desktop entries
+/// (`.desktop` files), asked through `gio` like the file manager does. An
+/// [`App`] is a desktop entry here: its translated `Name`, and its file.
 #[cfg(not(target_os = "macos"))]
-mod workspace {
+#[cfg_attr(any(test, windows), allow(dead_code))]
+pub(crate) mod workspace {
     use super::App;
-    use std::path::Path;
-    pub fn default_app(_path: &Path) -> Option<App> {
-        None
+    use std::path::{Path, PathBuf};
+
+    fn gio(args: &[&std::ffi::OsStr]) -> Option<String> {
+        let out = std::process::Command::new("gio")
+            .args(args)
+            // English, so the output can be read.
+            .env("LC_ALL", "C")
+            .env("LANGUAGE", "C")
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
     }
-    pub fn apps(_path: &Path) -> Vec<App> {
-        Vec::new()
+
+    /// The file's type (`image/png`), by its content and name.
+    fn content_type(path: &Path) -> Option<String> {
+        let out = gio(&[
+            "info".as_ref(),
+            "-a".as_ref(),
+            "standard::content-type".as_ref(),
+            path.as_os_str(),
+        ])?;
+        out.lines()
+            .find_map(|l| l.trim().strip_prefix("standard::content-type:"))
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty())
+    }
+
+    /// The desktop entries in `gio mime <type>` output: the default one
+    /// first (`None` if there is none), then every other one once.
+    pub fn parse_gio_mime(out: &str) -> (Option<String>, Vec<String>) {
+        let mut default = None;
+        let mut others: Vec<String> = Vec::new();
+        for line in out.lines() {
+            let entry = if line.starts_with(char::is_whitespace) {
+                line.trim()
+            } else if let Some((head, id)) = line.rsplit_once(": ") {
+                if head.starts_with("Default application") {
+                    default = Some(id.trim().to_string());
+                }
+                continue;
+            } else {
+                continue;
+            };
+            if entry.ends_with(".desktop")
+                && default.as_deref() != Some(entry)
+                && !others.iter().any(|o| o == entry)
+            {
+                others.push(entry.to_string());
+            }
+        }
+        (default, others)
+    }
+
+    /// The folders that hold desktop entries, the user's first.
+    fn application_dirs() -> Vec<PathBuf> {
+        let mut dirs: Vec<PathBuf> = dirs::data_dir().into_iter().collect();
+        let system = std::env::var("XDG_DATA_DIRS")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+        dirs.extend(system.split(':').map(PathBuf::from));
+        dirs.into_iter().map(|d| d.join("applications")).collect()
+    }
+
+    /// The file of a desktop entry id (`org.gnome.eog.desktop`; a dash in
+    /// the id may stand for a subfolder).
+    fn entry_file(id: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
+        dirs.iter().find_map(|d| {
+            let direct = d.join(id);
+            if direct.is_file() {
+                return Some(direct);
+            }
+            let nested = d.join(id.replacen('-', "/", 1));
+            nested.is_file().then_some(nested)
+        })
+    }
+
+    /// `Name` of a desktop entry in the given languages (`de_DE`, `de`),
+    /// else its plain `Name`. `None` for entries that are hidden.
+    pub fn entry_name(text: &str, languages: &[String]) -> Option<String> {
+        let mut in_entry = false;
+        let mut plain = None;
+        let mut localized: Vec<Option<String>> = vec![None; languages.len()];
+        for line in text.lines() {
+            let line = line.trim();
+            if line.starts_with('[') {
+                in_entry = line == "[Desktop Entry]";
+                continue;
+            }
+            if !in_entry {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let (key, value) = (key.trim(), value.trim());
+            match key {
+                // A hidden entry counts as removed (the specification).
+                "Hidden" if value == "true" => return None,
+                "Name" => plain = Some(value.to_string()),
+                _ => {
+                    if let Some(lang) = key.strip_prefix("Name[").and_then(|k| k.strip_suffix(']'))
+                    {
+                        if let Some(i) = languages.iter().position(|l| l == lang) {
+                            localized[i] = Some(value.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        localized.into_iter().flatten().next().or(plain)
+    }
+
+    /// `de_DE` and `de` for the UI language.
+    fn languages() -> Vec<String> {
+        let code = crate::i18n::locale().code().to_string();
+        let region = match code.as_str() {
+            "de" => "de_DE",
+            "zh" => "zh_CN",
+            "es" => "es_ES",
+            "fr" => "fr_FR",
+            "it" => "it_IT",
+            "ru" => "ru_RU",
+            _ => "en_US",
+        };
+        vec![region.to_string(), code]
+    }
+
+    fn app_of(id: &str, dirs: &[PathBuf], languages: &[String]) -> Option<App> {
+        let path = entry_file(id, dirs)?;
+        let text = std::fs::read_to_string(&path).ok()?;
+        let name = entry_name(&text, languages)?;
+        Some(App { name, path })
+    }
+
+    fn lookup(path: &Path) -> (Option<App>, Vec<App>) {
+        let Some(mime) = content_type(path) else {
+            return (None, Vec::new());
+        };
+        let Some(out) = gio(&["mime".as_ref(), mime.as_ref()]) else {
+            return (None, Vec::new());
+        };
+        let (default, others) = parse_gio_mime(&out);
+        let (dirs, languages) = (application_dirs(), languages());
+        let default = default.and_then(|id| app_of(&id, &dirs, &languages));
+        let mut apps: Vec<App> = others
+            .iter()
+            .filter_map(|id| app_of(id, &dirs, &languages))
+            .collect();
+        apps.extend(default.clone());
+        apps.sort_by(|a, b| crate::util::natural_cmp(&a.name, &b.name));
+        apps.dedup_by(|a, b| a.path == b.path);
+        (default, apps)
+    }
+
+    pub fn default_app(path: &Path) -> Option<App> {
+        lookup(path).0
+    }
+
+    pub fn apps(path: &Path) -> Vec<App> {
+        lookup(path).1
     }
 }
 
@@ -280,6 +466,7 @@ pub struct Details {
 }
 
 /// The user / group name of an id.
+#[cfg(unix)]
 fn user_name(uid: u32) -> Option<String> {
     let mut buf = vec![0 as libc::c_char; 4096];
     let mut pwd: libc::passwd = unsafe { std::mem::zeroed() };
@@ -297,6 +484,7 @@ fn user_name(uid: u32) -> Option<String> {
     )
 }
 
+#[cfg(unix)]
 fn group_name(gid: u32) -> Option<String> {
     let mut buf = vec![0 as libc::c_char; 4096];
     let mut grp: libc::group = unsafe { std::mem::zeroed() };
@@ -330,31 +518,43 @@ pub fn flags(path: &Path) -> std::io::Result<u32> {
 
 /// Set or clear one of the user flags (`UF_IMMUTABLE`, `UF_HIDDEN`).
 pub fn set_flag(path: &Path, flag: u32, on: bool) -> std::io::Result<()> {
-    use std::os::unix::ffi::OsStrExt;
     let old = flags(path)?;
     let new = if on { old | flag } else { old & !flag };
     if new == old {
         return Ok(());
     }
-    let c = std::ffi::CString::new(path.as_os_str().as_bytes())
-        .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
-    // SAFETY: a valid C string; `lchflags` doesn't follow symlinks.
-    let r = unsafe { libc::lchflags(c.as_ptr(), new as _) };
-    if r != 0 {
-        return Err(std::io::Error::last_os_error());
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let c = std::ffi::CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+        // SAFETY: a valid C string; `lchflags` doesn't follow symlinks.
+        let r = unsafe { libc::lchflags(c.as_ptr(), new as _) };
+        if r != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
     }
-    Ok(())
+    // BSD file flags don't exist elsewhere (`flags` always reads 0 there).
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
+    }
 }
 
 /// Read everything an Info window shows about a local item.
 pub fn local_details(path: &Path, sys: &dyn InfoSystem) -> Details {
-    use std::os::unix::fs::MetadataExt;
     let mut d = Details::default();
     if let Ok(m) = std::fs::symlink_metadata(path) {
         d.created = m.created().ok().map(DateTime::<Utc>::from);
-        d.owner = user_name(m.uid()).or_else(|| Some(m.uid().to_string()));
-        d.group = group_name(m.gid()).or_else(|| Some(m.gid().to_string()));
-        d.mode = Some(m.mode() & 0o7777);
+        // Owner, group and mode are Unix's; Windows has none of the three.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            d.owner = user_name(m.uid()).or_else(|| Some(m.uid().to_string()));
+            d.group = group_name(m.gid()).or_else(|| Some(m.gid().to_string()));
+            d.mode = Some(m.mode() & 0o7777);
+        }
         let f = flags(path).unwrap_or(0);
         d.locked = f & UF_IMMUTABLE != 0;
         d.hidden = f & UF_HIDDEN != 0;
@@ -453,7 +653,7 @@ fn local_list(dir: &Path) -> Vec<Entry> {
             };
             Some(Entry {
                 name: e.file_name().to_string_lossy().into_owned(),
-                path: VfsPath::new(&e.path().to_string_lossy()),
+                path: VfsPath::from_local(&e.path()),
                 kind,
                 size: if m.is_dir() { 0 } else { m.len() },
                 modified: None,
@@ -790,35 +990,42 @@ impl InfoWindow {
             });
         if self.local.is_some() {
             if let Some(d) = &details {
-                self.tags_ui(ui, &d.tags, out);
-                ui.horizontal(|ui| {
-                    let mut locked = d.locked;
-                    if ui
-                        .checkbox(&mut locked, t!("info.locked"))
-                        .on_hover_text(t!("info.locked_tip"))
-                        .changed()
-                    {
-                        self.set_flag(UF_IMMUTABLE, locked, out);
-                    }
-                    let mut hidden = d.hidden;
-                    if ui
-                        .checkbox(&mut hidden, t!("info.hidden"))
-                        .on_hover_text(t!("info.hidden_tip"))
-                        .changed()
-                    {
-                        self.set_flag(UF_HIDDEN, hidden, out);
-                    }
-                });
-                ui.separator();
-                widgets::section_title(ui, t!("info.comments"));
-                let c = d.comment.clone().unwrap_or_default();
-                let shown = if c.is_empty() {
-                    t!("info.no_comment").to_string()
-                } else {
-                    c
-                };
-                ui.label(RichText::new(shown).color(p.text_secondary))
-                    .on_hover_text(t!("info.comment_tip"));
+                // Finder tags: macOS only.
+                if cfg!(target_os = "macos") {
+                    self.tags_ui(ui, &d.tags, out);
+                }
+                // The locked and hidden flags and the Spotlight comment are
+                // macOS's; there is nothing behind them elsewhere.
+                if cfg!(target_os = "macos") {
+                    ui.horizontal(|ui| {
+                        let mut locked = d.locked;
+                        if ui
+                            .checkbox(&mut locked, t!("info.locked"))
+                            .on_hover_text(t!("info.locked_tip"))
+                            .changed()
+                        {
+                            self.set_flag(UF_IMMUTABLE, locked, out);
+                        }
+                        let mut hidden = d.hidden;
+                        if ui
+                            .checkbox(&mut hidden, t!("info.hidden"))
+                            .on_hover_text(t!("info.hidden_tip"))
+                            .changed()
+                        {
+                            self.set_flag(UF_HIDDEN, hidden, out);
+                        }
+                    });
+                    ui.separator();
+                    widgets::section_title(ui, t!("info.comments"));
+                    let c = d.comment.clone().unwrap_or_default();
+                    let shown = if c.is_empty() {
+                        t!("info.no_comment").to_string()
+                    } else {
+                        c
+                    };
+                    ui.label(RichText::new(shown).color(p.text_secondary))
+                        .on_hover_text(t!("info.comment_tip"));
+                }
                 if single.as_ref().is_some_and(|e| !e.is_dir()) || !d.apps.is_empty() {
                     ui.separator();
                     widgets::section_title(ui, t!("info.open_with"));
@@ -1254,6 +1461,41 @@ impl InfoWindows {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn desktop_entries_answer_open_with() {
+        use super::workspace::{entry_name, parse_gio_mime};
+        let out = "Default application for \u{201c}text/plain\u{201d}: org.x.editor.desktop\n\
+                   Registered applications:\n\torg.x.editor.desktop\n\tcode.desktop\n\
+                   Recommended applications:\n\torg.x.editor.desktop\n\tcode.desktop\n\tvim.desktop\n";
+        assert_eq!(
+            parse_gio_mime(out),
+            (
+                Some("org.x.editor.desktop".to_string()),
+                vec!["code.desktop".to_string(), "vim.desktop".to_string()]
+            )
+        );
+        assert_eq!(
+            parse_gio_mime("No default applications for \u{201c}x/y\u{201d}\n"),
+            (None, Vec::new())
+        );
+        let entry = "[Desktop Entry]\nName=Text Editor\nName[de]=Textbearbeitung\n\
+                     Name[de_AT]=Texteditor\nExec=xed %U\n\n[Desktop Action new]\nName=New Window\n";
+        let langs = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            entry_name(entry, &langs(&["de_DE", "de"])).as_deref(),
+            Some("Textbearbeitung")
+        );
+        assert_eq!(
+            entry_name(entry, &langs(&["fr_FR", "fr"])).as_deref(),
+            Some("Text Editor")
+        );
+        assert_eq!(
+            entry_name("[Desktop Entry]\nName=X\nHidden=true\n", &[]),
+            None
+        );
+    }
+
     use super::*;
 
     #[test]
@@ -1282,6 +1524,7 @@ mod tests {
         std::fs::write(&f, b"y").unwrap();
     }
 
+    #[cfg(unix)]
     #[test]
     fn local_details_read_owner_mode_and_apps() {
         use std::os::unix::fs::PermissionsExt;
@@ -1312,7 +1555,7 @@ mod tests {
         std::fs::write(tmp.path().join("a/b/two"), [0u8; 50]).unwrap();
         let fs: SharedVfs = Arc::new(manta_vfs::LocalFs::new());
         let entry = manta_vfs::LocalFs::new()
-            .stat(&VfsPath::new(&tmp.path().join("a").to_string_lossy()))
+            .stat(&VfsPath::from_local(&tmp.path().join("a")))
             .unwrap();
         let out = Arc::new(Mutex::new(SizeCount::default()));
         count_size(

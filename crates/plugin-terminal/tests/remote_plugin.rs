@@ -88,7 +88,7 @@ impl Drop for Ctr {
 fn local(dir: &Path) -> PaneState {
     PaneState {
         pane: PaneId::Left,
-        path: VfsPath::new(&dir.to_string_lossy()),
+        path: VfsPath::from_local(dir),
         local_path: Some(dir.to_path_buf()),
         protocol: Protocol::Local,
         backend_label: "Local".into(),

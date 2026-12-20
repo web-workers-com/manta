@@ -10,7 +10,7 @@ body:
 
         **Security vulnerabilities** must not be reported here; see [SECURITY.md](https://github.com/web-workers-com/manta/blob/HEAD/SECURITY.md).
 
-        Tip: **Help → Report an Issue…** in Manta opens this form with the Manta version, the macOS version
+        Tip: **Help → Report an Issue…** in Manta opens this form with the Manta version, the system's version
         and the chip already filled in.
   - type: input
     id: manta-version
@@ -23,17 +23,17 @@ body:
   - type: input
     id: macos-version
     attributes:
-      label: macOS version
-      description: Apple menu → About This Mac (filled in when you use Help → Report an Issue…)
-      placeholder: e.g. macOS 15.6
+      label: System version
+      description: macOS, Windows or your Linux distribution, with its version (filled in when you use Help → Report an Issue…)
+      placeholder: e.g. macOS 15.6, Windows 11 24H2, Ubuntu 24.04
     validations:
       required: true
   - type: input
     id: mac-model
     attributes:
-      label: Mac model and chip
-      description: Manta fills in the chip (Apple silicon or Intel); please add the model.
-      placeholder: e.g. MacBook Air (M2), Apple silicon (arm64)
+      label: Computer and chip
+      description: Manta fills in the chip; please add the model.
+      placeholder: e.g. MacBook Air (M2), Apple silicon (arm64); ThinkPad T14, x86_64
     validations:
       required: true
   - type: dropdown
@@ -82,9 +82,10 @@ body:
     attributes:
       label: Log
       description: |
-        The relevant lines from the log file `~/Library/Logs/Manta/manta.log`
-        (Help → Show Log File in Finder, or the command palette → "Show Log File in Finder").
-        For more detail, start Manta from the Terminal with
+        The relevant lines from the log file (Help → Show Log File, or the command palette →
+        "Show Log File"): `~/Library/Logs/Manta/manta.log` on macOS,
+        `~/.local/share/Manta/logs/manta.log` on Linux, `%LOCALAPPDATA%\Manta\logs\manta.log` on Windows.
+        For more detail, start Manta from a terminal with `MANTA_LOG=debug` set, on macOS
         `MANTA_LOG=debug /Applications/Manta.app/Contents/MacOS/manta`.
         **The log may contain private data** such as file paths, user names, server and host names:
         please remove or replace them before you paste it here.

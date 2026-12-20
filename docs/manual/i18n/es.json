@@ -400,6 +400,24 @@
         "comentarios",
         "contribuir"
       ]
+    },
+    "linux": {
+      "title": "Manta en Linux",
+      "keywords": [
+        "linux",
+        "appimage",
+        "mint",
+        "ubuntu",
+        "estilo de símbolos",
+        "modo apple",
+        "ctrl",
+        "nombres de teclas",
+        "sacar de la papelera",
+        "secret service",
+        "gvfs",
+        "bubblewrap",
+        "fuente de actualizaciones"
+      ]
     }
   }
 }

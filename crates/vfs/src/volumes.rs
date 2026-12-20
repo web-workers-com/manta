@@ -4,7 +4,9 @@
 
 use std::path::{Path, PathBuf};
 
-use manta_core::{VfsError, VfsResult};
+#[cfg(not(windows))]
+use manta_core::VfsError;
+use manta_core::VfsResult;
 
 /// One mounted file system.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,7 +35,18 @@ impl Volume {
 pub fn is_network_type(t: &str) -> bool {
     matches!(
         t,
-        "smbfs" | "afpfs" | "nfs" | "webdav" | "ftp" | "cifs" | "smb"
+        "smbfs"
+            | "afpfs"
+            | "nfs"
+            | "webdav"
+            | "ftp"
+            | "cifs"
+            | "smb"
+            // Linux names: NFS 4, SMB 3, sshfs and davfs2 mounts.
+            | "nfs4"
+            | "smb3"
+            | "fuse.sshfs"
+            | "davfs"
     )
 }
 
@@ -85,9 +98,139 @@ pub fn mounted() -> Vec<Volume> {
         .collect()
 }
 
-#[cfg(not(target_os = "macos"))]
+/// The drives of this PC (see [`crate::volumes_win`]).
+#[cfg(windows)]
 pub fn mounted() -> Vec<Volume> {
-    Vec::new()
+    crate::volumes_win::mounted()
+}
+
+/// All mounted file systems (`/proc/self/mountinfo`).
+#[cfg(not(any(target_os = "macos", windows)))]
+pub fn mounted() -> Vec<Volume> {
+    std::fs::read_to_string("/proc/self/mountinfo")
+        .map(|text| parse_mountinfo(&text))
+        .unwrap_or_default()
+}
+
+/// The mounts in the text of `/proc/self/mountinfo`: per line the mount
+/// point (field 5), and after the ` - ` separator the file system type and
+/// what is mounted. Spaces and the like are written `\040`.
+pub fn parse_mountinfo(text: &str) -> Vec<Volume> {
+    fn unescape(s: &str) -> String {
+        let b = s.as_bytes();
+        let mut out = Vec::with_capacity(b.len());
+        let mut i = 0;
+        while i < b.len() {
+            let octal = (b[i] == b'\\')
+                .then(|| b.get(i + 1..i + 4))
+                .flatten()
+                .and_then(|o| std::str::from_utf8(o).ok())
+                .and_then(|o| u8::from_str_radix(o, 8).ok());
+            match octal {
+                Some(v) => {
+                    out.push(v);
+                    i += 4;
+                }
+                None => {
+                    out.push(b[i]);
+                    i += 1;
+                }
+            }
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    }
+    text.lines()
+        .filter_map(|line| {
+            let (before, after) = line.split_once(" - ")?;
+            let path = before.split(' ').nth(4)?;
+            let mut rest = after.split(' ');
+            let fs_type = rest.next()?;
+            let from = rest.next()?;
+            Some(Volume {
+                path: PathBuf::from(unescape(path)),
+                fs_type: fs_type.to_string(),
+                from: unescape(from),
+            })
+        })
+        .collect()
+}
+
+/// The mounts a user thinks of as drives, out of all of [`mounted`]:
+/// network shares, whatever is mounted under `/media`, `/run/media` and
+/// `/mnt`, and other partitions of real disks (`/dev/…`) outside the
+/// system's own folders. Not the system volume `/` itself.
+pub fn user_volumes(all: &[Volume]) -> Vec<Volume> {
+    // Windows: every drive letter is one, the system drive included.
+    if cfg!(windows) {
+        return all.to_vec();
+    }
+    const PSEUDO: &[&str] = &[
+        "tmpfs",
+        "devtmpfs",
+        "proc",
+        "sysfs",
+        "squashfs",
+        "overlay",
+        "autofs",
+        "ramfs",
+        "efivarfs",
+        "debugfs",
+        "tracefs",
+        "securityfs",
+        "pstore",
+        "bpf",
+        "cgroup",
+        "cgroup2",
+        "configfs",
+        "fusectl",
+        "mqueue",
+        "hugetlbfs",
+        "devpts",
+        "binfmt_misc",
+        "nsfs",
+        "fuse.gvfsd-fuse",
+        "fuse.portal",
+        "fuse.snapfuse",
+        "rpc_pipefs",
+    ];
+    const SYSTEM: &[&str] = &[
+        "/boot",
+        "/efi",
+        "/snap",
+        "/var",
+        "/usr",
+        "/etc",
+        "/proc",
+        "/sys",
+        "/dev",
+        "/run",
+        "/tmp",
+        "/home",
+        "/root",
+        "/nix",
+        "/recovery",
+        "/opt",
+        "/srv",
+    ];
+    let under = |p: &Path, roots: &[&str]| roots.iter().any(|r| p.starts_with(r));
+    let mut seen = std::collections::HashSet::new();
+    all.iter()
+        .filter(|v| !PSEUDO.contains(&v.fs_type.as_str()))
+        .filter(|v| v.path != Path::new("/"))
+        .filter(|v| {
+            let removable_place = under(&v.path, &["/media", "/run/media", "/mnt"])
+                // The folders themselves are not volumes.
+                && !["/media", "/run/media", "/mnt"]
+                    .iter()
+                    .any(|r| v.path == Path::new(r));
+            removable_place
+                || v.is_network()
+                || (v.from.starts_with("/dev/") && !under(&v.path, SYSTEM))
+        })
+        // The same mount point listed twice (bind mounts): once.
+        .filter(|v| seen.insert(v.path.clone()))
+        .cloned()
+        .collect()
 }
 
 /// The mounted network volumes.
@@ -134,9 +277,38 @@ pub fn is_ejectable(path: &Path) -> bool {
     })
 }
 
-#[cfg(not(target_os = "macos"))]
-pub fn is_ejectable(_path: &Path) -> bool {
-    false
+/// A drive the user plugged in: mounted by the desktop for them (under
+/// `/media/<user>` or `/run/media/<user>`), or on a device the kernel
+/// calls removable. Network shares are not checked here.
+#[cfg(windows)]
+pub fn is_ejectable(path: &Path) -> bool {
+    crate::volumes_win::is_ejectable(path)
+}
+
+/// A drive the user plugged in: mounted by the desktop for them (under
+/// `/media/<user>` or `/run/media/<user>`), or on a device the kernel
+/// calls removable. Network shares are not checked here.
+#[cfg(not(any(target_os = "macos", windows)))]
+pub fn is_ejectable(path: &Path) -> bool {
+    if path.starts_with("/run/media") || path.starts_with("/media") {
+        return true;
+    }
+    mounted()
+        .iter()
+        .find(|v| v.path == path)
+        .is_some_and(|v| device_is_removable(&v.from))
+}
+
+/// `/sys/class/block/<partition>/../removable` (or the disk's own) is 1.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn device_is_removable(device: &str) -> bool {
+    let Some(name) = device.strip_prefix("/dev/") else {
+        return false;
+    };
+    let block = Path::new("/sys/class/block").join(name);
+    [block.join("removable"), block.join("../removable")]
+        .iter()
+        .any(|p| std::fs::read_to_string(p).is_ok_and(|s| s.trim() == "1"))
 }
 
 /// The volume's own icon, like Finder shows it: its custom icon
@@ -206,6 +378,8 @@ impl EjectVerb {
         }
     }
 
+    // `diskutil`'s word; only the macOS `eject` uses it.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     fn arg(self) -> &'static str {
         match self {
             EjectVerb::Unmount => "unmount",
@@ -218,6 +392,7 @@ impl EjectVerb {
 /// is unmounted, a disk image, USB stick or external drive is ejected
 /// (`diskutil eject`, with all volumes of that disk). Blocking; call off
 /// the UI thread.
+#[cfg(target_os = "macos")]
 pub fn eject(path: &Path) -> VfsResult<()> {
     let verb = EjectVerb::for_path(&mounted(), path);
     let out = std::process::Command::new("/usr/sbin/diskutil")
@@ -244,9 +419,159 @@ pub fn eject(path: &Path) -> VfsResult<()> {
     }
 }
 
+/// Take the volume at `path` off the computer, the way the desktop's file
+/// manager does: a drive through UDisks (`udisksctl unmount`, then
+/// `power-off` for a removable one, so it can be pulled), anything else
+/// through GVfs (`gio mount -u`) or, last, `umount`. Blocking; call off
+/// the UI thread.
+#[cfg(windows)]
+pub fn eject(path: &Path) -> VfsResult<()> {
+    crate::volumes_win::eject(path)
+}
+
+/// See the Linux description above.
+#[cfg(not(any(target_os = "macos", windows)))]
+pub fn eject(path: &Path) -> VfsResult<()> {
+    use std::process::Command;
+    let volume = mounted().into_iter().find(|v| v.path == path);
+    let run = |program: &str, args: &[&std::ffi::OsStr]| -> Option<Result<(), String>> {
+        let out = Command::new(program)
+            .args(args)
+            .env("LC_ALL", "C")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .ok()?;
+        if out.status.success() {
+            return Some(Ok(()));
+        }
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Some(Err(if err.is_empty() {
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        } else {
+            err
+        }))
+    };
+    let mut errors: Vec<String> = Vec::new();
+    let device = volume
+        .as_ref()
+        .filter(|v| !v.is_network() && v.from.starts_with("/dev/"))
+        .map(|v| v.from.clone());
+    let mut tries: Vec<(&str, Vec<std::ffi::OsString>)> = Vec::new();
+    if let Some(dev) = &device {
+        tries.push(("udisksctl", vec!["unmount".into(), "-b".into(), dev.into()]));
+    }
+    tries.push(("gio", vec!["mount".into(), "-u".into(), path.into()]));
+    tries.push(("umount", vec![path.into()]));
+    let mut done = false;
+    for (program, args) in &tries {
+        let args: Vec<&std::ffi::OsStr> = args.iter().map(|a| a.as_os_str()).collect();
+        match run(program, &args) {
+            Some(Ok(())) => {
+                done = true;
+                break;
+            }
+            Some(Err(e)) => errors.push(e),
+            None => {}
+        }
+    }
+    if done {
+        // Spin a removable drive down, like "Safely remove": best effort.
+        if let Some(dev) = device.filter(|d| device_is_removable(d)) {
+            let disk = whole_disk(&dev);
+            let _ = run(
+                "udisksctl",
+                &["power-off".as_ref(), "-b".as_ref(), disk.as_ref()],
+            );
+        }
+        return Ok(());
+    }
+    let msg = errors
+        .into_iter()
+        .find(|e| !e.is_empty())
+        .unwrap_or_else(|| "no tool to unmount it (udisksctl, gio, umount)".into());
+    let lower = msg.to_ascii_lowercase();
+    if lower.contains("busy") || lower.contains("in use") {
+        Err(VfsError::Other(format!(
+            "{}: the volume is in use: {msg}",
+            path.display()
+        )))
+    } else {
+        Err(VfsError::Other(format!("{}: {msg}", path.display())))
+    }
+}
+
+/// `/dev/sdb1` → `/dev/sdb`, `/dev/nvme0n1p2` → `/dev/nvme0n1`,
+/// `/dev/mmcblk0p1` → `/dev/mmcblk0`.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub fn whole_disk(device: &str) -> String {
+    let digits = device.trim_end_matches(|c: char| c.is_ascii_digit());
+    let name = device.rsplit('/').next().unwrap_or(device);
+    // These disks end in a digit themselves; "p" sets the partition off.
+    if ["nvme", "mmcblk", "loop"]
+        .iter()
+        .any(|p| name.starts_with(p))
+    {
+        return match digits.strip_suffix('p') {
+            Some(disk)
+                if digits.len() < device.len() && disk.ends_with(|c: char| c.is_ascii_digit()) =>
+            {
+                disk.to_string()
+            }
+            _ => device.to_string(),
+        };
+    }
+    digits.to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // The choice among Linux mounts; on Windows every drive is one.
+    #[cfg(not(windows))]
+    #[test]
+    fn mountinfo_and_the_volumes_a_user_sees() {
+        let text = "\
+25 1 259:2 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p2 rw
+26 25 0:5 / /dev rw,nosuid shared:2 - devtmpfs udev rw
+30 25 259:1 / /boot/efi rw shared:9 - vfat /dev/nvme0n1p1 rw
+31 25 253:1 / /data rw,relatime shared:10 - ext4 /dev/mapper/vg-data rw
+40 25 8:17 / /media/anna/USB\\040STICK rw,nosuid shared:20 - vfat /dev/sdb1 rw
+41 25 0:60 / /mnt/nas rw shared:21 - cifs //nas.local/Fotos\\040Alt rw
+42 25 0:61 / /home/anna/server rw shared:22 - fuse.sshfs anna@host:/srv rw
+43 25 7:3 / /snap/core/1 ro shared:23 - squashfs /dev/loop3 ro
+44 25 0:62 / /run/user/1000/gvfs rw shared:24 - fuse.gvfsd-fuse gvfsd-fuse rw
+45 25 8:17 / /media/anna/USB\\040STICK rw shared:25 - vfat /dev/sdb1 rw
+";
+        let all = parse_mountinfo(text);
+        assert_eq!(all.len(), 10);
+        assert_eq!(all[4].path, PathBuf::from("/media/anna/USB STICK"));
+        assert_eq!(all[5].from, "//nas.local/Fotos Alt");
+        assert_eq!(
+            all[5].server_share(),
+            Some(("nas.local".into(), "Fotos Alt".into()))
+        );
+        let shown: Vec<String> = user_volumes(&all)
+            .iter()
+            .map(|v| v.path.to_string_lossy().into_owned())
+            .collect();
+        // Not /, /dev, /boot/efi, the snap or GVfs' own mount; the stick once.
+        assert_eq!(
+            shown,
+            [
+                "/data",
+                "/media/anna/USB STICK",
+                "/mnt/nas",
+                "/home/anna/server"
+            ]
+        );
+        assert!(all[5].is_network() && all[6].is_network() && !all[4].is_network());
+        assert_eq!(whole_disk("/dev/sdb1"), "/dev/sdb");
+        assert_eq!(whole_disk("/dev/sdb"), "/dev/sdb");
+        assert_eq!(whole_disk("/dev/nvme0n1p2"), "/dev/nvme0n1");
+        assert_eq!(whole_disk("/dev/nvme0n1"), "/dev/nvme0n1");
+        assert_eq!(whole_disk("/dev/mmcblk0p1"), "/dev/mmcblk0");
+    }
 
     #[test]
     fn mount_sources() {

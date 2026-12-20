@@ -1,0 +1,6 @@
+# The tests compare texts with the catalog's own wording: the Mac's key
+# symbols and terms. Without this, everything but macOS would show the
+# Standard symbol style (see crates/plugin/src/symbol_style.rs).
+# Applies to what cargo starts (cargo test, cargo run), not to the built app.
+[env]
+MANTA_SYMBOL_STYLE = "apple"

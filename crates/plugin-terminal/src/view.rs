@@ -194,13 +194,21 @@ fn resolve(color: AnsiColor, colors: &Colors, theme: &Theme, bold: bool) -> Colo
     match color {
         AnsiColor::Spec(rgb) => Color32::from_rgb(rgb.r, rgb.g, rgb.b),
         AnsiColor::Indexed(i) => {
-            let i = if bold && i < 8 { i + 8 } else { i };
+            let i = if bold && theme.bold_bright && i < 8 {
+                i + 8
+            } else {
+                i
+            };
             pick(i as usize, theme.indexed(i))
         }
         AnsiColor::Named(n) => {
             let idx = n as usize;
             if idx < 16 {
-                let idx = if bold && idx < 8 { idx + 8 } else { idx };
+                let idx = if bold && theme.bold_bright && idx < 8 {
+                    idx + 8
+                } else {
+                    idx
+                };
                 return pick(idx, theme.ansi[idx]);
             }
             match n {
@@ -226,6 +234,13 @@ fn resolve(color: AnsiColor, colors: &Colors, theme: &Theme, bold: bool) -> Colo
 fn cell_colors(cell: &Cell, colors: &Colors, theme: &Theme) -> (Color32, Color32) {
     let bold = cell.flags.contains(Flags::BOLD);
     let mut fg = resolve(cell.fg, colors, theme, bold);
+    if let (true, Some(c), AnsiColor::Named(NamedColor::Foreground)) = (bold, theme.bold, cell.fg) {
+        // The user's colour for bold text, unless the program in the
+        // terminal has set its own foreground (OSC 10).
+        if colors[NamedColor::Foreground as usize].is_none() {
+            fg = c;
+        }
+    }
     let default_bg = colors[NamedColor::Background as usize]
         .map(|c| Color32::from_rgb(c.r, c.g, c.b))
         .unwrap_or(theme.bg);

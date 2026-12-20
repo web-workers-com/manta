@@ -83,9 +83,9 @@ fn copy_action(env: &Env, id: u64, finished: bool) -> FileAction {
         id,
         PaneId::Left,
         FileActionKind::Copy,
-        vec![VfsPath::new(&env.cwd.join("x.txt").to_string_lossy())],
+        vec![VfsPath::from_local(&env.cwd.join("x.txt"))],
     );
-    a.destination = Some(VfsPath::new(&env.cwd.join("dest").to_string_lossy()));
+    a.destination = Some(VfsPath::from_local(&env.cwd.join("dest")));
     if finished {
         a.phase = FileActionPhase::Finished {
             ok: true,
@@ -263,6 +263,13 @@ fn echo_and_cd_keep_order(shell: &str) {
     s.push_action(copy_action(&env, 1, true));
     s.pane_changed(Some(&env.cwd.join("dest")));
     s.tick(true);
+    // Give the shell time to start `read`: "busy" only says the line was
+    // submitted, and bash 5 drops a Return that arrives while it is still
+    // switching the terminal from line editing to the program.
+    for _ in 0..20 {
+        s.tick(true);
+        std::thread::sleep(Duration::from_millis(20));
+    }
     s.write(b"\r");
     let dest = env.cwd.join("dest");
     let ok = wait_until(&mut s, WAIT, |s| {

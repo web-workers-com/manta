@@ -194,7 +194,7 @@ pub(super) fn content_harness(
             crate::theme::install(ctx);
             egui_extras::install_image_loaders(ctx);
         })
-        .wgpu()
+        .renderer(crate::test_gpu::renderer())
         .build_ui_state(
             |ui, u: &mut Updates| {
                 let p = crate::theme::pal(ui);
@@ -363,7 +363,7 @@ fn render_update_settings() {
                         ));
                         crate::theme::install(ctx);
                     })
-                    .wgpu()
+                    .renderer(crate::test_gpu::renderer())
                     .build_ui_state(
                         |ui, s: &mut State| {
                             let host = s

@@ -99,7 +99,7 @@ fn open_connection_to_the_server_is_reused() {
             action,
             keychain: false,
         },
-        Ok((fs, VfsPath::new(&fx.root.to_string_lossy()))),
+        Ok((fs, VfsPath::from_local(&fx.root))),
     );
     settle(&mut h);
     let conn = app(&mut h).pane(Side::Right).tab().loc.conn;

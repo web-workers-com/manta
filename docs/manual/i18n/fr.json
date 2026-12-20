@@ -276,7 +276,18 @@
     },
     "eigene-plugins": {
       "title": "Vos propres plug-ins",
-      "keywords": ["installer un plug-in", "plugin.toml", "développer", "sécurité", "journal", "hello python", "plug-in externe", "bac à sable", "sandbox", "découvrir"]
+      "keywords": [
+        "installer un plug-in",
+        "plugin.toml",
+        "développer",
+        "sécurité",
+        "journal",
+        "hello python",
+        "plug-in externe",
+        "bac à sable",
+        "sandbox",
+        "découvrir"
+      ]
     },
     "einstellungen": {
       "title": "Réglages",
@@ -399,6 +410,24 @@
         "idée",
         "commentaires",
         "contribuer"
+      ]
+    },
+    "linux": {
+      "title": "Manta sous Linux",
+      "keywords": [
+        "linux",
+        "appimage",
+        "mint",
+        "ubuntu",
+        "style des symboles",
+        "mode apple",
+        "ctrl",
+        "noms des touches",
+        "remettre",
+        "secret service",
+        "gvfs",
+        "bubblewrap",
+        "source de mises à jour"
       ]
     }
   }

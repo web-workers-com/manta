@@ -289,7 +289,7 @@ impl MarkdownPlugin {
             Want::File {
                 path, local: true, ..
             } => {
-                let target = LocalTarget::File(PathBuf::from(path.as_str()));
+                let target = LocalTarget::File(path.to_local());
                 self.cmd(Cmd::Local {
                     gen,
                     target,
@@ -299,7 +299,7 @@ impl MarkdownPlugin {
             Want::Readme {
                 dir, local: true, ..
             } => {
-                let target = LocalTarget::ReadmeIn(PathBuf::from(dir.as_str()));
+                let target = LocalTarget::ReadmeIn(dir.to_local());
                 self.cmd(Cmd::Local {
                     gen,
                     target,
@@ -468,7 +468,7 @@ impl MarkdownPlugin {
                         max_bytes: loader::MAX_IMAGE_BYTES,
                     });
                 }
-                _ => self.cmd(Cmd::Image(src.clone(), PathBuf::from(p.as_str()))),
+                _ => self.cmd(Cmd::Image(src.clone(), p.to_local())),
             },
             ImageSource::Web(u) => {
                 if !self.settings.web_images {
@@ -526,7 +526,7 @@ impl MarkdownPlugin {
                 self.view.partial_ok.insert(p);
                 self.sync();
             }
-            A::OpenInEditor(p) => spawn(&["open", "-t", p.as_str()]),
+            A::OpenInEditor(p) => spawn(manta_plugin::desktop::edit_command(&p.to_local())),
             A::Reveal(p) => {
                 let pane = match self.view.current() {
                     Some(Want::File { pane, .. } | Want::Readme { pane, .. }) => *pane,
@@ -555,9 +555,11 @@ impl MarkdownPlugin {
             return;
         }
         let Some(h) = self.handle.clone() else { return };
-        std::thread::spawn(move || match std::fs::metadata(p.as_str()) {
+        std::thread::spawn(move || match std::fs::metadata(p.to_local()) {
             Ok(m) if m.is_dir() => h.send(HostRequest::Navigate { pane, path: p }),
-            Ok(_) => spawn(&["open", p.as_str()]),
+            Ok(_) => spawn(manta_plugin::desktop::open_command(
+                p.to_local().as_os_str(),
+            )),
             Err(_) => h.send(HostRequest::Toast {
                 level: ToastLevel::Warning,
                 text: i18n::tr!("toast.missing", name = p.file_name()),
@@ -573,21 +575,17 @@ impl Default for MarkdownPlugin {
 }
 
 /// Run a command without waiting for it (reaped on a thread).
-fn spawn(args: &[&str]) {
-    let Some((prog, rest)) = args.split_first() else {
-        return;
-    };
-    match std::process::Command::new(prog)
-        .args(rest)
-        .stdin(std::process::Stdio::null())
-        .spawn()
-    {
+fn spawn(mut command: std::process::Command) {
+    match command.spawn() {
         Ok(mut child) => {
             std::thread::spawn(move || {
                 let _ = child.wait();
             });
         }
-        Err(e) => log::warn!("markdown: can't run {prog}: {e}"),
+        Err(e) => log::warn!(
+            "markdown: can't run {}: {e}",
+            command.get_program().to_string_lossy()
+        ),
     }
 }
 
@@ -597,7 +595,9 @@ fn open_external(url: &str) {
         .iter()
         .any(|s| lower.starts_with(s))
     {
-        spawn(&["open", url]);
+        spawn(manta_plugin::desktop::open_command(std::ffi::OsStr::new(
+            url,
+        )));
     } else {
         log::info!("markdown: not opening link {url}");
     }
@@ -799,7 +799,7 @@ impl Plugin for MarkdownPlugin {
 /// A pane for tests and renders.
 #[doc(hidden)]
 pub fn pane_state(pane: PaneId, dir: &std::path::Path, selection: &[&str]) -> PaneState {
-    let path = VfsPath::new(&dir.to_string_lossy());
+    let path = VfsPath::from_local(dir);
     PaneState {
         remote: None,
         pane,

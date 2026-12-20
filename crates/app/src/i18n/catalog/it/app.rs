@@ -63,6 +63,8 @@ pub const ENTRIES: Translations = &[
     ("error.empty_trash_some.one", "Impossibile eliminare {count} elemento nel Cestino"),
     ("error.empty_trash_some.other", "Impossibile eliminare {count} elementi nel Cestino"),
     ("error.trash.single", "Impossibile spostare “{name}” nel Cestino"),
+    ("error.put_back.exists", "Il suo posto è occupato: {path} esiste. Non è stato sostituito nulla."),
+    ("error.put_back.unknown", "Il Cestino non registra dove si trovava questo elemento."),
     ("error.trash.one", "Impossibile spostare {count} elemento nel Cestino"),
     ("error.trash.other", "Impossibile spostare {count} elementi nel Cestino"),
     ("status.select_delete", "Seleziona gli elementi da eliminare"),

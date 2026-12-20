@@ -457,7 +457,7 @@ fn local_payload(h: &mut H, fx: &Fixture, names: &[&str]) -> crate::pane::DragPa
     let fs = app(h).pane(Side::Left).tab().loc.fs.clone();
     let paths = names
         .iter()
-        .map(|n| VfsPath::new(&fx.root.join(n).to_string_lossy()))
+        .map(|n| VfsPath::from_local(&fx.root.join(n)))
         .collect();
     crate::pane::DragPayload::files(Side::Left, fs, paths)
 }
@@ -492,7 +492,7 @@ fn the_sidebar_shows_the_trash_and_opens_it() {
     let tab = app(&mut h).pane(Side::Left).tab();
     assert_eq!(
         tab.loc.path.to_string(),
-        fake.dir.to_string_lossy(),
+        VfsPath::from_local(&fake.dir).as_str(),
         "opens in the active pane"
     );
     assert!(tab.entries.iter().any(|e| e.name == "old.txt"));
@@ -541,7 +541,7 @@ fn dropping_local_items_on_the_trash_moves_them_there() {
     assert!(app(&mut h).dialog.is_none(), "no question, like ⌘⌫");
     assert_eq!(
         app(&mut h).pane(Side::Left).tab().loc.path.as_str(),
-        fx.root.to_string_lossy(),
+        VfsPath::from_local(&fx.root).as_str(),
         "a drop is not a click: the pane stays in its folder"
     );
     wait_for(&mut h, "items in the Trash", |_| {

@@ -22,6 +22,7 @@ pub const ENTRIES: Translations = &[
     ("cmd.move_to_trash", "移到废纸篓"),
     ("cmd.delete_permanently", "立即删除…"),
     ("cmd.empty_trash", "清倒废纸篓…"),
+    ("cmd.put_back", "放回原处"),
     ("cmd.undo", "撤销"),
     ("cmd.redo", "重做"),
     ("cmd.select_all", "全选"),
@@ -53,6 +54,8 @@ pub const ENTRIES: Translations = &[
     ("cmd.appearance_light", "外观：浅色"),
     ("cmd.appearance_dark", "外观：深色"),
     ("cmd.appearance_system", "外观：自动（系统）"),
+    ("cmd.symbol_style_standard", "符号样式：标准"),
+    ("cmd.symbol_style_apple", "符号样式：Apple"),
     ("cmd.shortcut.space", "空格键"),
     ("cmd.cat.navigate", "导航"),
     ("cmd.cat.file", "文件"),
@@ -107,4 +110,6 @@ pub const ENTRIES: Translations = &[
     ("cmd.kw.open_with_app", "launch default application finder 默认 应用程序 打开 访达"),
     ("cmd.kw.open_shell_in_container", "docker kubectl kubernetes pod exec terminal sh bash 容器 终端"),
     ("cmd.kw.appearance", "theme dark light mode night day 主题 深色 浅色 模式 夜间 日间 外观"),
+    ("cmd.kw.put_back", "restore undelete trash recover 恢复 还原 废纸篓"),
+    ("cmd.kw.symbol_style", "symbols icons keys shortcuts apple mac ctrl command linux 符号 图标 按键 快捷键"),
 ];

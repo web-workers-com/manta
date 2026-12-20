@@ -69,7 +69,7 @@ fn connect_sftp(h: &mut H, side: Side, fx: &Fixture) {
         smb: None,
     };
     let fs: SharedVfs = Arc::new(manta_vfs::local::LocalFs);
-    let home = VfsPath::new(&fx.root.to_string_lossy());
+    let home = VfsPath::from_local(&fx.root);
     let a = app(h);
     let action = a.actions.next_id();
     a.on_connected(

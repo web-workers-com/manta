@@ -1,0 +1,154 @@
+// Quick Actions for Manta: your own commands for the selected files.
+//
+// Edit this file and save: Manta picks up the changes within a second.
+// Comments (// and /* */) and trailing commas are allowed.
+//
+// Every action:
+//   "id"          unique, letters/digits/.-_ (required)
+//   "title"       shown in the context menu, palette and panel (required)
+//   "title_de"    optional German title, used when Manta is in German
+//                 (also "message_de" and "confirm_de")
+//   "command"     command template, run with Windows PowerShell (required)
+//   "applies_to"  what it works on: "any", "files", "folders" and/or file
+//                 extensions like "jpg" ("tar.gz" works too). Default "any".
+//   "min", "max"  how many selected items it needs (default 1 and no limit)
+//   "mode"        "background" (default): runs hidden, with a progress toast
+//                 and a result toast (the error if it fails);
+//                 "terminal": typed into Manta's terminal, runs visibly;
+//                 "silent": runs hidden, a toast only if it fails
+//   "output"      "none" (default), "toast" (show the output in a toast) or
+//                 "panel" (show the output in the Quick Actions panel)
+//   "confirm"     optional question asked before running ({count}, {s})
+//   "message"     optional toast text on success ({count}, {s}, {title})
+//   "refresh"     true: list the folder again afterwards (default false)
+//   "icon"        optional: file, folder, image, archive, code, terminal,
+//                 copy, link, eye, key, lock, info, check, warning, …
+//   "shortcut"    optional key, e.g. "Ctrl+Alt+Z"
+//
+// Placeholders in "command" are quoted for you, never add quotes around
+// them yourself unless you mean it:
+//   {files}  all selected items (full paths, as a list: 'a', 'b')
+//   {names}  all selected names (relative to {dir}, as a list)
+//   {file}   one item: the command runs once per selected item
+//   {name}   its name, {stem} the name without extension, {ext} the
+//            extension without the dot (all per item, like {file})
+//   {dir}    the folder the items are in (the command's working directory)
+//   {dest}   the folder shown in the other pane
+//   {count}  how many items are selected
+// Inside "double quotes" a placeholder becomes the plain text (e.g.
+// "{stem} copy.txt"); so it does inside 'single quotes'.
+// These are the defaults for Windows: PowerShell with what Windows brings
+// along (its own image, archive and clipboard commands, tar, robocopy)
+// instead of the Mac's sips, ditto and open. A command fails at its first
+// error.
+{
+  "actions": [
+    {
+      "id": "resize-50",
+      "title": "Resize Images to 50%",
+      "icon": "image",
+      "applies_to": ["jpg", "jpeg", "png", "tif", "tiff", "gif", "bmp"],
+      "command": "Add-Type -AssemblyName System.Drawing; $i = [Drawing.Image]::FromFile({file}); try { $b = New-Object Drawing.Bitmap $i, ([int][Math]::Max(1, $i.Width / 2)), ([int][Math]::Max(1, $i.Height / 2)); try { $b.Save((Join-Path {dir} \"{stem}-50%.{ext}\"), $i.RawFormat) } finally { $b.Dispose() } } finally { $i.Dispose() }",
+      "message": "Resized {count} image{s}",
+      "refresh": true
+    },
+    {
+      "id": "to-jpeg",
+      "title": "Convert to JPEG",
+      "icon": "image",
+      "applies_to": ["png", "tif", "tiff", "gif", "bmp"],
+      "command": "Add-Type -AssemblyName System.Drawing; $i = [Drawing.Image]::FromFile({file}); try { $b = New-Object Drawing.Bitmap $i.Width, $i.Height; try { $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::White); $g.DrawImage($i, 0, 0, $i.Width, $i.Height); $g.Dispose(); $b.Save((Join-Path {dir} \"{stem}.jpg\"), [Drawing.Imaging.ImageFormat]::Jpeg) } finally { $b.Dispose() } } finally { $i.Dispose() }",
+      "message": "Converted {count} image{s} to JPEG",
+      "refresh": true
+    },
+    {
+      "id": "to-png",
+      "title": "Convert to PNG",
+      "icon": "image",
+      "applies_to": ["jpg", "jpeg", "tif", "tiff", "gif", "bmp"],
+      "command": "Add-Type -AssemblyName System.Drawing; $i = [Drawing.Image]::FromFile({file}); try { $i.Save((Join-Path {dir} \"{stem}.png\"), [Drawing.Imaging.ImageFormat]::Png) } finally { $i.Dispose() }",
+      "message": "Converted {count} image{s} to PNG",
+      "refresh": true
+    },
+    {
+      "id": "zip",
+      "title": "Compress to ZIP",
+      "icon": "archive",
+      "max": 1,
+      "command": "Compress-Archive -LiteralPath {file} -DestinationPath (Join-Path {dir} \"{name}.zip\") -Force; \"Created {name}.zip\"",
+      "output": "toast",
+      "refresh": true
+    },
+    {
+      "id": "zip-many",
+      "title": "Compress to ZIP",
+      "icon": "archive",
+      "min": 2,
+      "command": "$n = 'Archive.zip'; $i = 2; while (Test-Path -LiteralPath $n) { $n = \"Archive $i.zip\"; $i++ }; Compress-Archive -LiteralPath {names} -DestinationPath $n; \"Created $n\"",
+      "output": "toast",
+      "refresh": true
+    },
+    {
+      "id": "extract",
+      "title": "Extract Archive",
+      "icon": "archive",
+      "applies_to": ["zip", "tar", "tgz", "tar.gz", "tbz2", "tar.bz2", "txz", "tar.xz"],
+      "command": "if ({name} -like '*.zip') { Expand-Archive -LiteralPath {file} -DestinationPath {dir} -Force } else { tar.exe -xf {file} -C {dir}; if ($LASTEXITCODE) { exit $LASTEXITCODE } }",
+      "message": "Extracted {count} archive{s}",
+      "refresh": true
+    },
+    {
+      "id": "vscode",
+      "title": "Open in VS Code",
+      "icon": "code",
+      "mode": "silent",
+      "command": "if (Get-Command code -ErrorAction SilentlyContinue) { code {files} } else { [Console]::Error.WriteLine('VS Code is not installed: there is no code command.'); exit 127 }"
+    },
+    {
+      "id": "terminal-app",
+      "title": "Open in Terminal.app",
+      "icon": "terminal",
+      "max": 1,
+      "mode": "silent",
+      "command": "$d = {dir}; if (Test-Path -LiteralPath {file} -PathType Container) { $d = {file} }; if (Get-Command wt.exe -ErrorAction SilentlyContinue) { Start-Process wt.exe -ArgumentList '-d', ('\"' + $d.TrimEnd('\\') + '\"') } else { Start-Process powershell.exe -WorkingDirectory $d }"
+    },
+    {
+      "id": "copy-path",
+      "title": "Copy Path",
+      "icon": "copy",
+      "command": "Set-Clipboard -Value (@({files}) -join [Environment]::NewLine)",
+      "message": "Copied {count} path{s}"
+    },
+    {
+      "id": "reveal",
+      "title": "Reveal in Finder",
+      "icon": "eye",
+      "mode": "silent",
+      "command": "Invoke-Item -LiteralPath {dir}"
+    },
+    {
+      "id": "count-lines",
+      "title": "Count Lines",
+      "icon": "text",
+      "applies_to": ["files"],
+      "command": "$all = @({names}); $t = 0; foreach ($f in $all) { $n = 0; foreach ($l in [IO.File]::ReadLines((Convert-Path -LiteralPath $f))) { $n++ }; $t += $n; '{0,8} {1}' -f $n, $f }; if ($all.Count -gt 1) { '{0,8} total' -f $t }",
+      "output": "toast"
+    },
+    {
+      "id": "sha256",
+      "title": "Calculate SHA-256",
+      "icon": "key",
+      "applies_to": ["files"],
+      "command": "foreach ($f in {names}) { (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLower() + '  ' + $f }",
+      "output": "panel"
+    },
+    {
+      "id": "copy-other",
+      "title": "Copy to Other Pane (robocopy)",
+      "icon": "terminal",
+      "mode": "terminal",
+      "confirm": "Copy {count} item{s} to the other pane with robocopy? Existing files with the same names are overwritten.",
+      "command": "foreach ($f in {files}) { if (Test-Path -LiteralPath $f -PathType Container) { robocopy.exe $f (Join-Path {dest} (Split-Path -Leaf $f)) /E } else { robocopy.exe (Split-Path -Parent $f) {dest} (Split-Path -Leaf $f) } }"
+    },
+  ],
+}

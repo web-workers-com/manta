@@ -881,7 +881,7 @@ pub mod tests {
     }
 
     fn local(p: &VfsPath) -> Option<PathBuf> {
-        Some(PathBuf::from(p.as_str()))
+        Some(p.to_local())
     }
 
     fn names(t: &QlTarget) -> Vec<String> {
@@ -897,7 +897,7 @@ pub mod tests {
         let t = target_for(std::slice::from_ref(&a), Some(&a), local).unwrap();
         assert_eq!(names(&t), ["a.png"]);
         assert_eq!(t.index, 0);
-        assert_eq!(t.items[0], PathBuf::from("/data/a.png"));
+        assert_eq!(t.items[0], VfsPath::new("/data/a.png").to_local());
     }
 
     #[test]
@@ -926,7 +926,7 @@ pub mod tests {
         assert!(target_for(std::slice::from_ref(&a), Some(&a), |_| None).is_none());
         // Mixed (shouldn't happen, but never show a partial list).
         let b = entry("b", false);
-        let only_a = |p: &VfsPath| (p.as_str() == "/data/a").then(|| PathBuf::from(p.as_str()));
+        let only_a = |p: &VfsPath| (p.as_str() == "/data/a").then(|| p.to_local());
         assert!(target_for(&[a, b], None, only_a).is_none());
     }
 

@@ -34,11 +34,19 @@ pub mod icloud;
 pub mod known_hosts;
 pub mod local;
 pub mod s3;
+#[cfg(target_os = "linux")]
+pub mod secret_service;
 pub mod sftp;
 pub mod smb;
+#[cfg(target_os = "linux")]
+pub mod smb_gio;
 pub mod space;
 pub mod volumes;
+#[cfg(windows)]
+pub mod volumes_win;
 pub mod webdav;
+#[cfg(windows)]
+pub mod wincred;
 
 pub mod healing;
 

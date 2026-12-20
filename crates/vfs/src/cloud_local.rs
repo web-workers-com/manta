@@ -173,8 +173,286 @@ pub fn discover_in(home: &Path) -> Vec<CloudLocation> {
             file_provider: false,
         });
     }
+    // Windows: the folders the sync clients keep there.
+    #[cfg(windows)]
+    {
+        // What the system says about this user's folders only counts
+        // for this user's own profile (not for another home, as tests
+        // and `MANTA_CLOUD_HOME` name one).
+        let own = dirs::home_dir().is_some_and(|h| h == home);
+        let var = |name: &str| std::env::var_os(name).filter(|_| own).map(PathBuf::from);
+        let places = WindowsPlaces {
+            home: home.to_path_buf(),
+            local_app_data: var("LOCALAPPDATA"),
+            roaming_app_data: var("APPDATA"),
+            onedrive_personal: var("OneDriveConsumer").or_else(|| var("OneDrive")),
+            onedrive_business: var("OneDriveCommercial"),
+            drives: own
+                .then(crate::volumes_win::mounted)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|v| !v.is_network())
+                .map(|v| (v.from, v.path))
+                .collect(),
+        };
+        for l in discover_windows_folders(&places) {
+            if !found.iter().any(|f| f.path == l.path) {
+                found.push(l);
+            }
+        }
+    }
+    // No File Provider on Linux: the sync clients' own folders.
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let gvfs = std::env::var_os("XDG_RUNTIME_DIR").map(|r| PathBuf::from(r).join("gvfs"));
+        for l in discover_sync_folders(home, gvfs.as_deref()) {
+            if !found.iter().any(|f| f.path == l.path) {
+                found.push(l);
+            }
+        }
+    }
     found.sort_by_key(|a| a.display_name.to_lowercase());
     out.extend(found);
+    out
+}
+
+/// Cloud folders on Linux, where there is no File Provider: what the sync
+/// clients that exist there keep, found through their own settings.
+///
+/// - **Dropbox** (the official client): the folders in
+///   `~/.dropbox/info.json` (personal and business).
+/// - **OneDrive** (the open-source `onedrive` client): `sync_dir` in
+///   `~/.config/onedrive/config`, else `~/OneDrive`.
+/// - **Google Drive** as the desktop mounts it for an online account
+///   (GVfs, `google-drive:host=…,user=…` in `gvfs`). Manta's own Google
+///   Drive connection needs none of this.
+/// - **Nextcloud** (its desktop client): the folders in
+///   `~/.config/Nextcloud/nextcloud.cfg`, listed as "Nextcloud".
+///
+/// Box has no Linux client; there is nothing to find.
+pub fn discover_sync_folders(home: &Path, gvfs: Option<&Path>) -> Vec<CloudLocation> {
+    let mut out: Vec<CloudLocation> = Vec::new();
+    let mut add = |provider: CloudProvider,
+                   id: &str,
+                   name: String,
+                   account: Option<String>,
+                   path: PathBuf| {
+        if path.is_dir() && !out.iter().any(|l: &CloudLocation| l.path == path) {
+            out.push(CloudLocation {
+                provider,
+                provider_id: id.to_string(),
+                display_name: name,
+                account,
+                path,
+                icon: provider.sf_symbol(),
+                file_provider: false,
+            });
+        }
+    };
+    let expand = |p: &str| -> PathBuf {
+        match p.strip_prefix("~/") {
+            Some(rest) => home.join(rest),
+            None if p == "~" => home.to_path_buf(),
+            None => PathBuf::from(p),
+        }
+    };
+
+    // Dropbox: {"personal": {"path": "…"}, "business": {"path": "…"}}.
+    if let Some(info) = std::fs::read_to_string(home.join(".dropbox/info.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+    {
+        for (kind, label) in [("personal", "Dropbox"), ("business", "Dropbox (Business)")] {
+            if let Some(path) = info
+                .get(kind)
+                .and_then(|k| k.get("path"))
+                .and_then(|p| p.as_str())
+            {
+                add(
+                    CloudProvider::Dropbox,
+                    CloudProvider::Dropbox.id(),
+                    label.to_string(),
+                    None,
+                    PathBuf::from(path),
+                );
+            }
+        }
+    }
+
+    // OneDrive: `sync_dir = "~/OneDrive"` (the client's default).
+    let onedrive_conf = home.join(".config/onedrive");
+    if onedrive_conf.is_dir() {
+        let configured = std::fs::read_to_string(onedrive_conf.join("config"))
+            .ok()
+            .and_then(|t| {
+                t.lines().find_map(|l| {
+                    let (key, value) = l.split_once('=')?;
+                    (key.trim() == "sync_dir").then(|| value.trim().trim_matches('"').to_string())
+                })
+            });
+        let dir = expand(configured.as_deref().unwrap_or("~/OneDrive"));
+        add(
+            CloudProvider::OneDrive,
+            CloudProvider::OneDrive.id(),
+            "OneDrive".to_string(),
+            None,
+            dir,
+        );
+    }
+
+    // Google Drive mounted by the desktop's online accounts.
+    if let Some(rd) = gvfs.and_then(|g| std::fs::read_dir(g).ok()) {
+        for e in rd.filter_map(Result::ok) {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(spec) = name.strip_prefix("google-drive:") else {
+                continue;
+            };
+            let part = |key: &str| {
+                spec.split(',')
+                    .find_map(|kv| kv.strip_prefix(key)?.strip_prefix('='))
+                    .map(str::to_string)
+            };
+            let account = match (part("user"), part("host")) {
+                (Some(u), Some(h)) => Some(format!("{u}@{h}")),
+                _ => None,
+            };
+            let display = match &account {
+                Some(a) => format!("Google Drive ({a})"),
+                None => "Google Drive".to_string(),
+            };
+            add(
+                CloudProvider::GoogleDrive,
+                CloudProvider::GoogleDrive.id(),
+                display,
+                account,
+                e.path(),
+            );
+        }
+    }
+
+    // Nextcloud: `0\Folders\1\localPath=/home/anna/Nextcloud/`.
+    if let Ok(cfg) = std::fs::read_to_string(home.join(".config/Nextcloud/nextcloud.cfg")) {
+        for line in cfg.lines() {
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            if key.trim().ends_with("localPath") {
+                add(
+                    CloudProvider::Other,
+                    "nextcloud",
+                    "Nextcloud".to_string(),
+                    None,
+                    PathBuf::from(value.trim().trim_end_matches('/')),
+                );
+            }
+        }
+    }
+    out
+}
+
+/// Where the sync clients keep their settings and folders on Windows.
+#[derive(Debug, Clone, Default)]
+pub struct WindowsPlaces {
+    /// The profile folder (`C:\Users\anna`).
+    pub home: PathBuf,
+    /// `%LOCALAPPDATA%` and `%APPDATA%`.
+    pub local_app_data: Option<PathBuf>,
+    pub roaming_app_data: Option<PathBuf>,
+    /// What OneDrive itself says: `%OneDriveConsumer%` (or `%OneDrive%`)
+    /// and `%OneDriveCommercial%`.
+    pub onedrive_personal: Option<PathBuf>,
+    pub onedrive_business: Option<PathBuf>,
+    /// The local drives: label and root (`("Google Drive", "G:\")`).
+    pub drives: Vec<(String, PathBuf)>,
+}
+
+/// Cloud folders on Windows, found the way each client says where it
+/// keeps them:
+///
+/// - **OneDrive** (part of Windows): the folders in its environment
+///   variables, personal and business.
+/// - **Dropbox**: the folders in `Dropbox\info.json` under
+///   `%LOCALAPPDATA%` or `%APPDATA%` (personal and business).
+/// - **Google Drive** for desktop: its drive, which has the label
+///   "Google Drive".
+/// - **iCloud** for Windows: `iCloudDrive` in the profile folder.
+/// - **Box** Drive: `Box` in the profile folder.
+/// - **Nextcloud**: the folders in `Nextcloud\nextcloud.cfg` under
+///   `%APPDATA%`, listed as "Nextcloud".
+pub fn discover_windows_folders(places: &WindowsPlaces) -> Vec<CloudLocation> {
+    let mut out: Vec<CloudLocation> = Vec::new();
+    let mut add = |provider: CloudProvider, id: &str, name: &str, path: PathBuf| {
+        if path.is_dir() && !out.iter().any(|l: &CloudLocation| l.path == path) {
+            out.push(CloudLocation {
+                provider,
+                provider_id: id.to_string(),
+                display_name: name.to_string(),
+                account: None,
+                path,
+                icon: provider.sf_symbol(),
+                file_provider: false,
+            });
+        }
+    };
+    let known = |p: CloudProvider| (p, p.id());
+
+    let (p, id) = known(CloudProvider::OneDrive);
+    if let Some(dir) = &places.onedrive_personal {
+        add(p, id, "OneDrive", dir.clone());
+    }
+    if let Some(dir) = &places.onedrive_business {
+        add(p, id, "OneDrive (Business)", dir.clone());
+    }
+
+    let (p, id) = known(CloudProvider::Dropbox);
+    let info = [&places.local_app_data, &places.roaming_app_data]
+        .into_iter()
+        .flatten()
+        .find_map(|d| std::fs::read_to_string(d.join("Dropbox").join("info.json")).ok())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+    if let Some(info) = info {
+        for (kind, label) in [("personal", "Dropbox"), ("business", "Dropbox (Business)")] {
+            if let Some(path) = info
+                .get(kind)
+                .and_then(|k| k.get("path"))
+                .and_then(|p| p.as_str())
+            {
+                add(p, id, label, PathBuf::from(path));
+            }
+        }
+    }
+
+    let (p, id) = known(CloudProvider::GoogleDrive);
+    for (label, root) in &places.drives {
+        if label == "Google Drive" {
+            add(p, id, "Google Drive", root.clone());
+        }
+    }
+
+    let (p, id) = known(CloudProvider::ICloud);
+    add(p, id, "iCloud Drive", places.home.join("iCloudDrive"));
+    let (p, id) = known(CloudProvider::Box);
+    add(p, id, "Box", places.home.join("Box"));
+
+    // Nextcloud: `0\Folders\1\localPath=C:/Users/anna/Nextcloud/`.
+    let cfg = places
+        .roaming_app_data
+        .as_ref()
+        .and_then(|d| std::fs::read_to_string(d.join("Nextcloud").join("nextcloud.cfg")).ok());
+    for line in cfg.as_deref().unwrap_or_default().lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim().ends_with("localPath") {
+            let dir = value.trim().trim_end_matches(['/', '\\']);
+            add(
+                CloudProvider::Other,
+                "nextcloud",
+                "Nextcloud",
+                PathBuf::from(dir),
+            );
+        }
+    }
     out
 }
 
@@ -744,6 +1022,8 @@ pub(crate) mod platform {
 
     use manta_core::{VfsError, VfsResult};
 
+    // Never built here (`ubiquity_info` is `None`), only matched on.
+    #[allow(dead_code)]
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum DownloadStatus {
         NotDownloaded,
@@ -777,6 +1057,172 @@ pub(crate) mod platform {
 
 #[cfg(test)]
 mod tests {
+    /// Windows: the sync clients' folders are found where each says.
+    #[test]
+    fn sync_folders_of_the_windows_clients() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("Users").join("anna");
+        let mk = |p: PathBuf| {
+            std::fs::create_dir_all(&p).unwrap();
+            p
+        };
+        let local = mk(home.join("AppData").join("Local"));
+        let roaming = mk(home.join("AppData").join("Roaming"));
+        let mut places = WindowsPlaces {
+            home: home.clone(),
+            local_app_data: Some(local.clone()),
+            roaming_app_data: Some(roaming.clone()),
+            ..WindowsPlaces::default()
+        };
+        // Nothing installed: nothing found.
+        assert!(discover_windows_folders(&places).is_empty());
+
+        let onedrive = mk(home.join("OneDrive"));
+        let work = mk(home.join("OneDrive - Firma"));
+        places.onedrive_personal = Some(onedrive.clone());
+        places.onedrive_business = Some(work.clone());
+        // A variable that names a folder that is gone is left out.
+        let dropbox = mk(home.join("Dropbox"));
+        mk(local.join("Dropbox"));
+        std::fs::write(
+            local.join("Dropbox").join("info.json"),
+            serde_json::json!({
+                "personal": { "path": dropbox.to_string_lossy(), "host": 1 },
+                "business": { "path": home.join("gone").to_string_lossy() }
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let gdrive = mk(tmp.path().join("G"));
+        places.drives = vec![
+            ("Windows".into(), tmp.path().to_path_buf()),
+            ("Google Drive".into(), gdrive.clone()),
+        ];
+        let icloud = mk(home.join("iCloudDrive"));
+        let boxed = mk(home.join("Box"));
+        let nextcloud = mk(home.join("Nextcloud"));
+        mk(roaming.join("Nextcloud"));
+        std::fs::write(
+            roaming.join("Nextcloud").join("nextcloud.cfg"),
+            format!(
+                "[Accounts]\n0\\Folders\\1\\localPath={}/\n0\\url=https://cloud.example.org\n",
+                nextcloud.to_string_lossy()
+            ),
+        )
+        .unwrap();
+
+        let found = discover_windows_folders(&places);
+        let got: Vec<(CloudProvider, &str, &Path)> = found
+            .iter()
+            .map(|l| (l.provider, l.display_name.as_str(), l.path.as_path()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (CloudProvider::OneDrive, "OneDrive", onedrive.as_path()),
+                (
+                    CloudProvider::OneDrive,
+                    "OneDrive (Business)",
+                    work.as_path()
+                ),
+                (CloudProvider::Dropbox, "Dropbox", dropbox.as_path()),
+                (CloudProvider::GoogleDrive, "Google Drive", gdrive.as_path()),
+                (CloudProvider::ICloud, "iCloud Drive", icloud.as_path()),
+                (CloudProvider::Box, "Box", boxed.as_path()),
+                (CloudProvider::Other, "Nextcloud", nextcloud.as_path()),
+            ]
+        );
+        assert_eq!(found[6].provider_id, "nextcloud");
+        assert!(found.iter().all(|l| !l.file_provider));
+    }
+
+    /// Linux: the sync clients' folders are found through their settings.
+    /// (Not on Windows: the desktop's mounts have names with a colon.)
+    #[cfg(not(windows))]
+    #[test]
+    fn sync_folders_of_the_linux_clients() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let mk = |rel: &str| {
+            let p = home.join(rel);
+            std::fs::create_dir_all(&p).unwrap();
+            p
+        };
+        // Nothing installed: nothing found (and Box never is).
+        mk("Box");
+        assert!(discover_sync_folders(home, None).is_empty());
+
+        let dropbox = mk("Ablage/Dropbox");
+        let business = mk("Dropbox (Firma)");
+        mk(".dropbox");
+        std::fs::write(
+            home.join(".dropbox/info.json"),
+            format!(
+                r#"{{"personal": {{"path": "{}", "host": 1}}, "business": {{"path": "{}"}}}}"#,
+                dropbox.display(),
+                business.display()
+            ),
+        )
+        .unwrap();
+        let onedrive = mk("Wolke/OneDrive");
+        mk(".config/onedrive");
+        std::fs::write(
+            home.join(".config/onedrive/config"),
+            "# comment\nsync_dir = \"~/Wolke/OneDrive\"\nskip_file = \"~*\"\n",
+        )
+        .unwrap();
+        let nextcloud = mk("Nextcloud");
+        mk(".config/Nextcloud");
+        std::fs::write(
+            home.join(".config/Nextcloud/nextcloud.cfg"),
+            format!(
+                "[Accounts]\n0\\Folders\\1\\localPath={}/\n0\\url=https://cloud.example.org\n",
+                nextcloud.display()
+            ),
+        )
+        .unwrap();
+        let gvfs = mk("run/gvfs");
+        let drive = mk("run/gvfs/google-drive:host=gmail.com,user=anna");
+        mk("run/gvfs/smb-share:server=nas,share=fotos");
+
+        let found = discover_sync_folders(home, Some(&gvfs));
+        let got: Vec<(CloudProvider, &str, &Path)> = found
+            .iter()
+            .map(|l| (l.provider, l.display_name.as_str(), l.path.as_path()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (CloudProvider::Dropbox, "Dropbox", dropbox.as_path()),
+                (
+                    CloudProvider::Dropbox,
+                    "Dropbox (Business)",
+                    business.as_path()
+                ),
+                (CloudProvider::OneDrive, "OneDrive", onedrive.as_path()),
+                (
+                    CloudProvider::GoogleDrive,
+                    "Google Drive (anna@gmail.com)",
+                    drive.as_path()
+                ),
+                (CloudProvider::Other, "Nextcloud", nextcloud.as_path()),
+            ]
+        );
+        assert_eq!(found[3].account.as_deref(), Some("anna@gmail.com"));
+        assert_eq!(found[4].provider_id, "nextcloud");
+        assert!(found.iter().all(|l| !l.file_provider));
+
+        // OneDrive without a configured folder: the client's default.
+        std::fs::remove_file(home.join(".config/onedrive/config")).unwrap();
+        assert!(!discover_sync_folders(home, None)
+            .iter()
+            .any(|l| l.provider == CloudProvider::OneDrive));
+        let default = mk("OneDrive");
+        assert!(discover_sync_folders(home, None)
+            .iter()
+            .any(|l| l.path == default));
+    }
+
     use super::platform::{DownloadStatus, UbiquityInfo};
     use super::*;
 

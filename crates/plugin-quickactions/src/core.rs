@@ -11,7 +11,16 @@ use serde_json::Value;
 use crate::i18n::{self, tr};
 
 /// The default actions.json, written on first run (JSON with comments).
+#[cfg(target_os = "macos")]
 pub const DEFAULT_ACTIONS: &str = include_str!("defaults.jsonc");
+/// The same actions for Windows, written for PowerShell with what
+/// Windows brings along (see [`Shell::PowerShell`]).
+#[cfg(windows)]
+pub const DEFAULT_ACTIONS: &str = include_str!("defaults.windows.jsonc");
+/// The same actions with the tools a Linux desktop has (ImageMagick,
+/// zip / unzip, the desktop's terminal and file manager).
+#[cfg(not(any(target_os = "macos", windows)))]
+pub const DEFAULT_ACTIONS: &str = include_str!("defaults.linux.jsonc");
 
 pub const MODES: &[&str] = &["background", "terminal", "silent"];
 pub const OUTPUTS: &[&str] = &["none", "toast", "panel"];
@@ -512,6 +521,92 @@ pub fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\"'\"'"))
 }
 
+/// The command language actions are written in: `/bin/sh` on macOS and
+/// Linux, Windows PowerShell on Windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shell {
+    Posix,
+    PowerShell,
+}
+
+impl Shell {
+    /// The one of this system.
+    pub fn native() -> Shell {
+        if cfg!(windows) {
+            Shell::PowerShell
+        } else {
+            Shell::Posix
+        }
+    }
+}
+
+/// `s` as one literal PowerShell string: in single quotes, where nothing
+/// is special but the quote itself (written twice). PowerShell also takes
+/// the typographic quotes ‘ ’ ‚ ‛ for a single quote.
+pub fn powershell_quote(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('\'');
+    for c in s.chars() {
+        if matches!(c, '\'' | '‘' | '’' | '‚' | '‛') {
+            out.push(c);
+        }
+        out.push(c);
+    }
+    out.push('\'');
+    out
+}
+
+/// Values for where they stand in a PowerShell template: bare → quoted
+/// strings, several as a list (`'a', 'b'`, which a program gets as
+/// separate arguments); inside "…" → the text with `` ` `` before what is
+/// special there; inside '…' → the text with its quotes doubled.
+fn render_powershell(values: &[String], state: Quote) -> String {
+    match state {
+        Quote::None => values
+            .iter()
+            .map(|v| powershell_quote(v))
+            .collect::<Vec<_>>()
+            .join(", "),
+        Quote::Double => values
+            .iter()
+            .map(|v| {
+                let mut s = String::with_capacity(v.len());
+                for c in v.chars() {
+                    if matches!(c, '`' | '"' | '$' | '“' | '”' | '„') {
+                        s.push('`');
+                    }
+                    s.push(c);
+                }
+                s
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
+        Quote::Single => values
+            .iter()
+            .map(|v| {
+                let q = powershell_quote(v);
+                q[1..q.len() - 1].to_string()
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
+    }
+}
+
+/// A path as the system's programs expect it: on Windows `C:\Users\me`
+/// for a pane's `/C:/Users/me`.
+pub fn native_path(path: &str) -> String {
+    if !cfg!(windows) {
+        return path.to_string();
+    }
+    let b = path.as_bytes();
+    let rest = if b.len() >= 3 && b[0] == b'/' && b[1].is_ascii_alphabetic() && b[2] == b':' {
+        &path[1..]
+    } else {
+        path
+    };
+    rest.replace('/', "\\")
+}
+
 /// A placeholder's value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Val {
@@ -566,7 +661,28 @@ fn render(values: &[String], state: Quote) -> String {
 /// escaped literal text, inside '…' → quoted words for an inner shell.
 /// Unknown `{words}` (awk programs, shell braces) are left alone. A known
 /// placeholder without a value is an error.
+///
+/// This is the `/bin/sh` form; [`expand_in`] also knows PowerShell.
 pub fn expand(template: &str, values: &HashMap<&str, Val>) -> Result<String, ConfigError> {
+    expand_in(template, values, Shell::Posix)
+}
+
+/// [`expand`] for a template written for `shell`. In PowerShell the
+/// escape character is the backtick, not the backslash (which is part of
+/// every path), and a value never stands unquoted.
+pub fn expand_in(
+    template: &str,
+    values: &HashMap<&str, Val>,
+    shell: Shell,
+) -> Result<String, ConfigError> {
+    let escape = match shell {
+        Shell::Posix => b'\\',
+        Shell::PowerShell => b'`',
+    };
+    let render = |values: &[String], state: Quote| match shell {
+        Shell::Posix => render(values, state),
+        Shell::PowerShell => render_powershell(values, state),
+    };
     let b = template.as_bytes();
     let n = b.len();
     let mut out: Vec<u8> = Vec::with_capacity(n + 64);
@@ -576,7 +692,7 @@ pub fn expand(template: &str, values: &HashMap<&str, Val>) -> Result<String, Con
         let c = b[i];
         match state {
             Quote::None => {
-                if c == b'\\' && i + 1 < n {
+                if c == escape && i + 1 < n {
                     out.extend_from_slice(&b[i..i + 2]);
                     i += 2;
                     continue;
@@ -601,7 +717,7 @@ pub fn expand(template: &str, values: &HashMap<&str, Val>) -> Result<String, Con
                 }
             }
             Quote::Double => {
-                if c == b'\\' && i + 1 < n {
+                if c == escape && i + 1 < n {
                     out.extend_from_slice(&b[i..i + 2]);
                     i += 2;
                     continue;
@@ -651,16 +767,21 @@ pub fn plan(
     folder: &str,
     dest: Option<&str>,
 ) -> Result<Vec<(String, String)>, ConfigError> {
+    let shell = Shell::native();
+    let expand = |template: &str, values: &HashMap<&str, Val>| expand_in(template, values, shell);
     let paths: Vec<String> = items.iter().map(|(p, _)| p.clone()).collect();
     let mut common: HashMap<&str, Val> = HashMap::new();
-    common.insert("files", Val::Many(paths.clone()));
+    common.insert(
+        "files",
+        Val::Many(paths.iter().map(|p| native_path(p)).collect()),
+    );
     common.insert(
         "names",
         Val::Many(paths.iter().map(|p| split_name(p).0).collect()),
     );
-    common.insert("dir", Val::One(folder.to_string()));
+    common.insert("dir", Val::One(native_path(folder)));
     if let Some(d) = dest.filter(|d| !d.is_empty()) {
-        common.insert("dest", Val::One(d.to_string()));
+        common.insert("dest", Val::One(native_path(d)));
     }
     common.insert("count", Val::Count(paths.len()));
     let template = &action.command;
@@ -671,11 +792,11 @@ pub fn plan(
     for p in &paths {
         let (name, stem, ext) = split_name(p);
         let mut v = common.clone();
-        v.insert("file", Val::One(p.clone()));
+        v.insert("file", Val::One(native_path(p)));
         v.insert("name", Val::One(name));
         v.insert("stem", Val::One(stem));
         v.insert("ext", Val::One(ext));
-        v.insert("dir", Val::One(dir_of(p)));
+        v.insert("dir", Val::One(native_path(&dir_of(p))));
         out.push((expand(template, &v)?, folder.to_string()));
     }
     Ok(out)

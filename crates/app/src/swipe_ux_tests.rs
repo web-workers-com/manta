@@ -7,7 +7,7 @@ use crate::views::ViewMode;
 use egui::{Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase};
 
 fn local_path(fx: &Fixture, name: &str) -> VfsPath {
-    VfsPath::new(&fx.root.join(name).to_string_lossy())
+    VfsPath::from_local(&fx.root.join(name))
 }
 
 fn path(h: &mut H, side: Side) -> VfsPath {

@@ -1,10 +1,17 @@
 name: Release
 
-# Builds and signs a release for a new tag v<version> and publishes it as a GitHub release:
-# Manta-<version>.dmg, the signed update ZIP, the signed update feed (update.json + .sig,
-# merged into the live feed) and latest.json. scripts/publish-update.sh --dry-run does the
-# work (build, sign, stage; nothing is uploaded from here). The maintainer's infrastructure
-# then copies the staged files to manta-filemanager.com.
+# Builds and signs a release for a new tag v<version> and publishes it as a GitHub release.
+# Every system has its own job, its own files and its own update feed:
+#
+#   macOS  Manta-<version>.dmg, the signed update ZIP, update.json + .sig, latest.json
+#          (scripts/publish-update.sh --dry-run: build, sign, stage)
+#   Linux  Manta-<version>-x86_64.AppImage + .sha256, update-linux.json + .sig,
+#          latest-linux.json (scripts/linux-appimage.sh, scripts/stage-update.sh)
+#   Windows  Manta-<version>-x64-setup.exe + .sha256, update-windows.json + .sig,
+#          latest-windows.json (scripts/windows-installer.ps1, scripts/stage-update.sh)
+#
+# The feeds are merged into the live ones. Nothing is uploaded to the website from here:
+# the maintainer's infrastructure copies the release's files to manta-filemanager.com.
 #
 # Secrets:
 #   MANTA_CODESIGN_P12           base64 of the "Manta Code Signing" identity (.p12)
@@ -107,7 +114,7 @@ jobs:
             cat "release-notes/$VERSION.en.md"
             printf '\n---\n\n<details><summary>Deutsch</summary>\n\n'
             cat "release-notes/$VERSION.de.md"
-            printf '\n</details>\n\nAuto-updates come from https://manta-filemanager.com (signed with Ed25519). macOS 11+ on Apple silicon.\n'
+            printf '\n</details>\n\nAuto-updates come from https://manta-filemanager.com (signed with Ed25519).\n\n- **macOS** 11+ on Apple silicon: `Manta-%s.dmg`\n- **Linux** x86_64 (glibc 2.36+): `Manta-%s-x86_64.AppImage`\n- **Windows** 10 or later, x64: `Manta-%s-x64-setup.exe`\n' "$VERSION" "$VERSION" "$VERSION"
           } > notes.md
           pre=""
           case "$VERSION" in *-*) pre="--prerelease" ;; esac
@@ -123,3 +130,135 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/manta-signing.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/update-signing-key" "$RUNNER_TEMP/signing.p12" "$RUNNER_TEMP/signing.pem"
+
+  # The Linux release: Manta-<version>-x86_64.AppImage and its sha256, added
+  # to the GitHub release the macOS job has created. Built in the container
+  # of packaging/linux/Dockerfile (glibc 2.36), then started once in a fresh
+  # Ubuntu 24.04 container. The signed Linux feed (update-linux.json + .sig,
+  # merged into the live one) and latest-linux.json come with it.
+  linux:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Build the AppImage
+        run: scripts/linux-appimage.sh
+
+      - name: Start test
+        run: scripts/linux-appimage-test.sh
+
+      - name: Sign and stage the update
+        env:
+          UPDATE_KEY: ${{ secrets.MANTA_UPDATE_SIGNING_KEY }}
+        run: |
+          set -eu
+          [ -n "$UPDATE_KEY" ] || { echo "secret MANTA_UPDATE_SIGNING_KEY missing"; exit 1; }
+          VERSION=${TAG#v}
+          umask 077
+          printf '%s\n' "$UPDATE_KEY" > "$RUNNER_TEMP/update-signing-key"
+          MANTA_UPDATE_KEY="$RUNNER_TEMP/update-signing-key" \
+            scripts/stage-update.sh linux "dist/Manta-$VERSION-x86_64.AppImage"
+          rm -f "$RUNNER_TEMP/update-signing-key"
+          grep -q "\"version\": \"$VERSION\"" dist/update-staging-linux/update.json \
+            || { echo "update.json has no $VERSION"; exit 1; }
+
+      - name: Add to the GitHub release
+        run: |
+          set -eu
+          VERSION=${TAG#v}
+          ls -l dist dist/update-staging-linux/release
+          gh release upload "$TAG" \
+            "dist/Manta-$VERSION-x86_64.AppImage" \
+            "dist/Manta-$VERSION-x86_64.AppImage.sha256" \
+            dist/update-staging-linux/release/* --clobber
+
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/update-signing-key"
+
+  # The Windows release: Manta-<version>-x64-setup.exe (Inno Setup, installs for the
+  # current user) and its sha256, added to the GitHub release the macOS job has
+  # created, with the signed Windows feed (update-windows.json + .sig, merged into
+  # the live one) and latest-windows.json. The installer is not code-signed.
+  windows:
+    needs: release
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2.7.8
+        with:
+          key: release-windows
+
+      - name: Tools
+        shell: pwsh
+        run: |
+          choco install innosetup webp -y --no-progress
+          "C:\Program Files (x86)\Inno Setup 6" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Build the installer
+        shell: pwsh
+        run: scripts/windows-installer.ps1
+
+      - name: Start test
+        shell: pwsh
+        run: |
+          $version = $env:TAG -replace '^v', ''
+          $setup = "dist\Manta-$version-x64-setup.exe"
+          $dir = "$env:RUNNER_TEMP\manta-install"
+          $p = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir"
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+          foreach ($f in 'manta.exe', 'manta.ico', 'unins000.exe', 'LICENSE.txt') {
+            if (-not (Test-Path "$dir\$f")) { throw "$f was not installed" }
+          }
+          # The program starts and is still running after ten seconds.
+          $app = Start-Process -FilePath "$dir\manta.exe" -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw "manta.exe ended with $($app.ExitCode)" }
+          Stop-Process -Id $app.Id -Force
+
+      - name: Sign and stage the update
+        shell: bash
+        env:
+          UPDATE_KEY: ${{ secrets.MANTA_UPDATE_SIGNING_KEY }}
+        run: |
+          set -eu
+          [ -n "$UPDATE_KEY" ] || { echo "secret MANTA_UPDATE_SIGNING_KEY missing"; exit 1; }
+          VERSION=${TAG#v}
+          printf '%s\n' "$UPDATE_KEY" > "$RUNNER_TEMP/update-signing-key"
+          MANTA_UPDATE_KEY="$RUNNER_TEMP/update-signing-key" \
+            scripts/stage-update.sh windows "dist/Manta-$VERSION-x64-setup.exe"
+          rm -f "$RUNNER_TEMP/update-signing-key"
+          grep -q "\"version\": \"$VERSION\"" dist/update-staging-windows/update.json \
+            || { echo "update.json has no $VERSION"; exit 1; }
+
+      - name: Add to the GitHub release
+        shell: bash
+        run: |
+          set -eu
+          VERSION=${TAG#v}
+          ls -l dist dist/update-staging-windows/release
+          gh release upload "$TAG" \
+            "dist/Manta-$VERSION-x64-setup.exe" \
+            "dist/Manta-$VERSION-x64-setup.exe.sha256" \
+            dist/update-staging-windows/release/* --clobber
+
+      - name: Clean up
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/update-signing-key"

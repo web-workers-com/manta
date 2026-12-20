@@ -63,6 +63,8 @@ pub const ENTRIES: Translations = &[
     ("error.empty_trash_some.one", "No se ha podido eliminar {count} ítem de la papelera"),
     ("error.empty_trash_some.other", "No se han podido eliminar {count} ítems de la papelera"),
     ("error.trash.single", "No se ha podido trasladar “{name}” a la papelera"),
+    ("error.put_back.exists", "Su lugar está ocupado: {path} ya existe. No se ha reemplazado nada."),
+    ("error.put_back.unknown", "La papelera no registra dónde estaba este ítem."),
     ("error.trash.one", "No se ha podido trasladar {count} ítem a la papelera"),
     ("error.trash.other", "No se han podido trasladar {count} ítems a la papelera"),
     ("status.select_delete", "Selecciona los ítems que quieras eliminar"),

@@ -499,12 +499,12 @@ fn render_readme_images() {
     let order = app(&mut h).pane_order();
     let (left, middle, right) = (order[0], order[1], order[2]);
     // Left: Google Drive.
-    app(&mut h).navigate_path(left, VfsPath::new(&h0.drive.to_string_lossy()));
+    app(&mut h).navigate_path(left, VfsPath::from_local(&h0.drive));
     settle(&mut h);
     // Middle: inside the container, the terminal below it.
     open_container(&mut h, middle);
     // Right: the Git repository, with the Git panel.
-    app(&mut h).navigate_path(right, VfsPath::new(&h0.repo.to_string_lossy()));
+    app(&mut h).navigate_path(right, VfsPath::from_local(&h0.repo));
     settle(&mut h);
     connected_server(&mut h);
     {

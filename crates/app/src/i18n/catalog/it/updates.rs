@@ -69,4 +69,12 @@ pub const ENTRIES: Translations = &[
     ("update.disabled.no_key", "È stata creata senza la chiave di firma degli aggiornamenti, quindi non può verificarli. Scarica le nuove versioni dal sito web."),
     ("update.disabled.no_feed", "È stata creata senza un indirizzo per gli aggiornamenti. Scarica le nuove versioni dal sito web."),
     ("update.disabled.invalid", "Le sue impostazioni di aggiornamento non sono valide: {error}"),
+    ("update.installing.plain", "Installazione…"),
+    ("update.disabled.no_feed.linux", "Questa build non ha un feed di aggiornamento. Scarica le nuove versioni dal sito web oppure indica un tuo feed in ~/.config/Manta/update-feed.json."),
+    ("update.blocker.appimage", "Manta non è in esecuzione come AppImage"),
+    ("update.blocker.appimage.fix", "Gli aggiornamenti sostituiscono il file AppImage. Avvia Manta dalla sua AppImage; una build di sviluppo o una copia estratta non può aggiornarsi da sola."),
+    ("update.blocker.folder", "La cartella dell’AppImage non è scrivibile"),
+    ("update.blocker.folder.fix", "Sposta l’AppImage in una tua cartella, ad esempio ~/Applications, e avviala da lì; così potrà aggiornarsi da sola."),
+    ("update.blocker.installer", "Manta non è stato installato con il suo programma di installazione"),
+    ("update.blocker.installer.fix", "Gli aggiornamenti eseguono il programma di installazione di Manta. Installa Manta con quello del sito web; una build di sviluppo o una cartella copiata non può aggiornarsi da sola."),
 ];

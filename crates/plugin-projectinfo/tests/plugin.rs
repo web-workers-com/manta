@@ -16,6 +16,18 @@ use manta_plugin::{
 };
 use manta_plugin_projectinfo::{ProjectInfoPlugin, PLUGIN_ID as ID};
 
+/// A folder as panes name it: `/`-separated on every system (on Windows
+/// `/C:/Users/me`), which is what the plugin gets from the app.
+trait PanePath {
+    fn pane(&self) -> String;
+}
+
+impl PanePath for std::path::Path {
+    fn pane(&self) -> String {
+        manta_core::VfsPath::from_local(self).to_string()
+    }
+}
+
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for e in std::fs::read_dir(from).unwrap().flatten() {
@@ -32,13 +44,13 @@ fn local(pane: PaneId, dir: &Path, active: bool, selection: &[&str]) -> PaneStat
     PaneState {
         remote: None,
         pane,
-        path: VfsPath::new(&dir.to_string_lossy()),
+        path: VfsPath::from_local(dir),
         local_path: Some(dir.to_path_buf()),
         protocol: Protocol::Local,
         backend_label: "Local".into(),
         selection: selection
             .iter()
-            .map(|n| VfsPath::new(&dir.join(n).to_string_lossy()))
+            .map(|n| VfsPath::from_local(&dir.join(n)))
             .collect(),
         active,
     }
@@ -132,7 +144,7 @@ fn setup(prepare: impl FnOnce(&HostPaths, &Path)) -> Setup {
     let typed: Typed = Arc::default();
     let builtins: Vec<Box<dyn Plugin>> = vec![
         Box::new(FakeTerminal(typed.clone())),
-        Box::new(ProjectInfoPlugin::new().with_home(&tmp.path().to_string_lossy())),
+        Box::new(ProjectInfoPlugin::new().with_home(&tmp.path().pane())),
     ];
     let mut host = PluginHost::new(egui::Context::default(), builtins, Some(paths.clone()));
     host.set_pane(local(PaneId::Left, &shop, true, &[]), 1);
@@ -192,7 +204,7 @@ fn chips_panel_runs_and_recent() {
     assert!(!p.contains("Go to Root"), "the pane is at the root");
 
     // A safe script runs right away in the terminal, cd'd to the root.
-    let action = format!("run\t{}\tlaravel/migrate", shop.display());
+    let action = format!("run\t{}\tlaravel/migrate", shop.pane());
     host.panel_action(ID, "project", &action, &active);
     host.poll();
     let typed = s.typed.lock().unwrap().clone();
@@ -202,7 +214,7 @@ fn chips_panel_runs_and_recent() {
             PaneId::Left,
             // acme-shop uses Sail: commands run in its container.
             "./vendor/bin/sail artisan migrate".to_string(),
-            Some(shop.to_string_lossy().into_owned())
+            Some(shop.pane())
         )]
     );
     let host = &mut s.host;
@@ -221,7 +233,7 @@ fn chips_panel_runs_and_recent() {
     });
 
     // A destructive one asks first; Cancel runs nothing.
-    let fresh = format!("run\t{}\tlaravel/migrate:fresh --seed", shop.display());
+    let fresh = format!("run\t{}\tlaravel/migrate:fresh --seed", shop.pane());
     host.panel_action(ID, "project", &fresh, &active);
     host.poll();
     assert!(host.is_panel_open(ID, "confirm", None));
@@ -273,7 +285,7 @@ fn chips_panel_runs_and_recent() {
     host.panel_action(
         ID,
         "picker",
-        &format!("recent\t{}\t1", shop.display()),
+        &format!("recent\t{}\t1", shop.pane()),
         &active,
     );
     host.poll();
@@ -293,7 +305,7 @@ fn chips_panel_runs_and_recent() {
     host.panel_action(
         ID,
         "project",
-        &format!("run\t{}\tnode/nope", ui.display()),
+        &format!("run\t{}\tnode/nope", ui.pane()),
         &local(PaneId::Right, &ui, true, &[]),
     );
     until(host, "gone toast", |_, ev| {
@@ -327,12 +339,12 @@ fn subfolders_manifest_polling_and_show_scripts() {
     host.panel_action(
         ID,
         "project",
-        &format!("goto\t{}", shop.display()),
+        &format!("goto\t{}", shop.pane()),
         &local(PaneId::Left, &sub, true, &[]),
     );
     // The click is handled off the UI thread: wait for the navigation.
     until(host, "navigate to root", |_, ev| {
-        ev.iter().any(|e| matches!(e, HostEvent::Navigate { pane: PaneId::Left, path } if path.as_str() == shop.to_string_lossy()))
+        ev.iter().any(|e| matches!(e, HostEvent::Navigate { pane: PaneId::Left, path } if path.as_str() == shop.pane()))
     });
 
     // A new composer script appears within a second or two.
@@ -405,7 +417,7 @@ fn migrated_recent_and_german() {
     let mut s = setup(|paths, shop| {
         let old = paths.data_root.join("project-info");
         std::fs::create_dir_all(&old).unwrap();
-        let shop = shop.to_string_lossy().into_owned();
+        let shop = shop.pane();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -468,7 +480,7 @@ fn routes_in_the_panel_and_switched_off_sections() {
     assert!(p.contains("\"text\":\"GET /\""), "{p}");
     assert!(p.contains("url\\thttp://localhost"), "{p}");
     assert!(p.contains("\"text\":\"DELETE /orders/{order}\""), "{p}");
-    let edit = format!("edit\\t{}\\t3", shop.join("routes/web.php").display());
+    let edit = format!("edit\\t{}\\t3", shop.join("routes/web.php").pane());
     assert!(p.contains(&edit), "{p}");
     assert!(p.contains("2 routes"), "{p}");
     host.shutdown(Duration::from_secs(1));
@@ -514,12 +526,12 @@ fn route_address_without_app_url() {
         panel(h, "project").contains("There is no APP_URL")
     });
     let p = panel(host, "project");
-    assert!(p.contains(&format!("seturl\\t{}", shop.display())), "{p}");
+    assert!(p.contains(&format!("seturl\\t{}", shop.pane())), "{p}");
     assert!(!p.contains("url\\thttp"), "{p}");
     host.panel_action(
         ID,
         "project",
-        &format!("seturl\t{}", shop.display()),
+        &format!("seturl\t{}", shop.pane()),
         &local(PaneId::Left, &shop, true, &[]),
     );
     until(host, "address sheet opens", |h, _| {
@@ -531,8 +543,7 @@ fn route_address_without_app_url() {
         std::fs::remove_file(shop.join(".env")).unwrap();
         let dir = paths.data_root.join(ID);
         std::fs::create_dir_all(&dir).unwrap();
-        let settings =
-            serde_json::json!({ "urls": { shop.to_string_lossy(): "https://reisebuero.test" } });
+        let settings = serde_json::json!({ "urls": { shop.pane(): "https://reisebuero.test" } });
         std::fs::write(dir.join("settings.json"), settings.to_string()).unwrap();
     });
     let host = &mut s.host;
@@ -555,13 +566,8 @@ fn commands_run_in_the_container_or_on_this_mac() {
         let p = panel(h, "project");
         p.contains("\"Containers\"") && p.contains("Laravel Sail")
     });
-    assert!(panel(host, "project").contains(&format!("runin\\t{}", shop.display())));
-    host.panel_action(
-        ID,
-        "project",
-        &format!("runin\t{}", shop.display()),
-        &active,
-    );
+    assert!(panel(host, "project").contains(&format!("runin\\t{}", shop.pane())));
+    host.panel_action(ID, "project", &format!("runin\t{}", shop.pane()), &active);
     until(host, "run-in sheet", |h, _| {
         h.is_panel_open(ID, "runin", None)
     });
@@ -570,7 +576,7 @@ fn commands_run_in_the_container_or_on_this_mac() {
     let mut s = setup(|paths, shop| {
         let dir = paths.data_root.join(ID);
         std::fs::create_dir_all(&dir).unwrap();
-        let settings = serde_json::json!({ "run_in": { shop.to_string_lossy(): "local" } });
+        let settings = serde_json::json!({ "run_in": { shop.pane(): "local" } });
         std::fs::write(dir.join("settings.json"), settings.to_string()).unwrap();
     });
     let shop = s.shop.clone();
@@ -582,7 +588,7 @@ fn commands_run_in_the_container_or_on_this_mac() {
     host.panel_action(
         ID,
         "project",
-        &format!("run\t{}\tlaravel/migrate", shop.display()),
+        &format!("run\t{}\tlaravel/migrate", shop.pane()),
         &active,
     );
     host.poll();
@@ -632,7 +638,7 @@ fn switched_off_groups() {
     host.panel_action(
         ID,
         "project",
-        &format!("run\t{}\tcomposer/lint", shop.display()),
+        &format!("run\t{}\tcomposer/lint", shop.pane()),
         &active,
     );
     host.poll();

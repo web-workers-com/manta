@@ -690,6 +690,145 @@ fn system_fonts() -> &'static SystemFonts {
     })
 }
 
+/// The text fonts where there is no SF (everything but macOS): the
+/// desktop's own sans-serif at the three weights the UI uses, and its
+/// monospace font, as fontconfig resolves "sans-serif" and "monospace".
+#[cfg(not(target_os = "macos"))]
+struct DesktopFonts {
+    regular: FontData,
+    medium: FontData,
+    semibold: FontData,
+    mono: Option<FontData>,
+    /// A Nerd Font or Powerline font, for the glyphs of shell prompts.
+    prompt: Option<FontData>,
+    /// Windows: Segoe UI Symbol, for signs Segoe UI lacks (⚠, ✓, arrows).
+    symbols: Option<FontData>,
+}
+
+/// Looked up once (reading the font list takes a moment). `None` without a
+/// usable system font; the fonts built into egui then come first.
+#[cfg(not(target_os = "macos"))]
+fn desktop_fonts() -> &'static Option<DesktopFonts> {
+    static FONTS: OnceLock<Option<DesktopFonts>> = OnceLock::new();
+    FONTS.get_or_init(|| {
+        use fontique::{
+            Attributes, Collection, CollectionOptions, FontStyle, FontWeight, FontWidth,
+            GenericFamily, QueryFamily, QueryStatus, SourceCache, SourceCacheOptions,
+        };
+        let mut collection = Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: true,
+        });
+        let mut cache = SourceCache::new(SourceCacheOptions::default());
+        let mut pick = |generic: GenericFamily, weight: f32| -> Option<FontData> {
+            let mut query = collection.query(&mut cache);
+            query.set_families([QueryFamily::Generic(generic)]);
+            query.set_attributes(Attributes::new(
+                FontWidth::NORMAL,
+                FontStyle::Normal,
+                FontWeight::new(weight),
+            ));
+            let mut found = None;
+            query.matches_with(|font| {
+                // A text font: fontconfig may list symbol fonts first.
+                if font.charmap().and_then(|c| c.map('a')).is_some() {
+                    found = Some(font.clone());
+                    QueryStatus::Stop
+                } else {
+                    QueryStatus::Continue
+                }
+            });
+            let font = found?;
+            // A variable font gets its weight here; a family of static
+            // files already matched the nearest one.
+            let coords: Vec<([u8; 4], f32)> = font
+                .synthesis
+                .variation_settings()
+                .iter()
+                .map(|(tag, value)| (tag.to_be_bytes(), *value))
+                .collect();
+            let (blob, _) = font.blob.into_raw_parts();
+            let mut data = FontData::from_blob(blob, font.index);
+            if !coords.is_empty() {
+                data.tweak.coords = VariationCoords::new(coords);
+            }
+            Some(data)
+        };
+        let regular = pick(GenericFamily::SansSerif, 400.0)?;
+        let medium = pick(GenericFamily::SansSerif, 500.0).unwrap_or_else(|| regular.clone());
+        let semibold = pick(GenericFamily::SansSerif, 600.0).unwrap_or_else(|| regular.clone());
+        let mono = pick(GenericFamily::Monospace, 400.0);
+        // Shell prompts such as powerlevel10k and starship draw with the
+        // private-use glyphs of a Nerd Font or Powerline font. The desktop's
+        // monospace font has none of them, and the next font in the chain
+        // is Phosphor, whose icons sit on the same code points: the prompt
+        // would show random icons. An installed font that has the glyphs
+        // goes in between.
+        let mut names: Vec<String> = collection
+            .family_names()
+            .filter(|n| {
+                let n = n.to_lowercase();
+                n.contains("nerd")
+                    || n.ends_with(" nf")
+                    || n.contains(" nf ")
+                    || n.contains("powerline")
+            })
+            .map(str::to_owned)
+            .collect();
+        // Monospaced variants first ("… Mono", "MesloLGS NF"), then by name
+        // so the choice is the same on every start.
+        names.sort_by_key(|n| {
+            let l = n.to_lowercase();
+            (!(l.contains("mono") || l.contains("meslo")), l)
+        });
+        let mut prompt = None;
+        for name in &names {
+            let mut query = collection.query(&mut cache);
+            query.set_families([QueryFamily::Named(name.as_str())]);
+            query.set_attributes(Attributes::new(
+                FontWidth::NORMAL,
+                FontStyle::Normal,
+                FontWeight::new(400.0),
+            ));
+            let mut found = None;
+            query.matches_with(|font| {
+                // U+E0B0: the Powerline arrow every such prompt uses.
+                if font.charmap().and_then(|c| c.map('\u{e0b0}')).is_some() {
+                    found = Some(font.clone());
+                    QueryStatus::Stop
+                } else {
+                    QueryStatus::Continue
+                }
+            });
+            if let Some(font) = found {
+                let (blob, _) = font.blob.into_raw_parts();
+                prompt = Some(FontData::from_blob(blob, font.index));
+                log::info!("terminal prompt glyphs: {name}");
+                break;
+            }
+        }
+        let mut symbols = None;
+        if cfg!(windows) {
+            let mut query = collection.query(&mut cache);
+            query.set_families([QueryFamily::Named("Segoe UI Symbol")]);
+            query.matches_with(|font| {
+                let (blob, _) = font.blob.clone().into_raw_parts();
+                symbols = Some(FontData::from_blob(blob, font.index));
+                QueryStatus::Stop
+            });
+        }
+        log::info!("text fonts: the desktop's sans-serif and monospace");
+        Some(DesktopFonts {
+            regular,
+            medium,
+            semibold,
+            mono,
+            prompt,
+            symbols,
+        })
+    })
+}
+
 fn weighted(bytes: &Arc<Vec<u8>>, wght: f32) -> FontData {
     let mut fd = FontData::from_blob(bytes.clone(), 0);
     fd.tweak.coords = VariationCoords::new([(b"wght", wght)]);
@@ -769,7 +908,52 @@ pub fn font_definitions() -> FontDefinitions {
                     mono_key.into_iter().collect(),
                 )
             }
+            #[cfg(target_os = "macos")]
             None => (Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+            // No SF outside macOS. A text font must still come before
+            // Phosphor: the icon font has empty glyphs for a-z (its
+            // ligature names), which would hide every lowercase letter.
+            #[cfg(not(target_os = "macos"))]
+            None => match desktop_fonts() {
+                Some(d) => {
+                    fonts
+                        .font_data
+                        .insert("desktop".into(), Arc::new(d.regular.clone()));
+                    fonts
+                        .font_data
+                        .insert("desktop-medium".into(), Arc::new(d.medium.clone()));
+                    fonts
+                        .font_data
+                        .insert("desktop-semibold".into(), Arc::new(d.semibold.clone()));
+                    let mono_key = d.mono.as_ref().map(|m| {
+                        fonts
+                            .font_data
+                            .insert("desktop-mono".into(), Arc::new(m.clone()));
+                        "desktop-mono".to_string()
+                    });
+                    let mut mono: Vec<String> = mono_key.into_iter().collect();
+                    // Before Phosphor (see `desktop_fonts`), and only when
+                    // there is a text font in front of it.
+                    if let (Some(p), false) = (&d.prompt, mono.is_empty()) {
+                        fonts
+                            .font_data
+                            .insert("desktop-prompt".into(), Arc::new(p.clone()));
+                        mono.push("desktop-prompt".into());
+                    }
+                    (
+                        vec!["desktop".into()],
+                        vec!["desktop-medium".into()],
+                        vec!["desktop-semibold".into()],
+                        mono,
+                    )
+                }
+                // No system font either: egui's built-in text fonts first.
+                None => {
+                    let prop: Vec<String> = base_prop.first().cloned().into_iter().collect();
+                    let mono: Vec<String> = base_mono.first().cloned().into_iter().collect();
+                    (prop.clone(), prop.clone(), prop, mono)
+                }
+            },
         };
 
     // Chinese UI: the system's Simplified Chinese font (PingFang SC) right
@@ -787,9 +971,22 @@ pub fn font_definitions() -> FontDefinitions {
 
     // Text font first, then Phosphor (so icons mix into labels), then egui's
     // defaults as fallback.
+    // After Phosphor: a symbol font may fill the private-use code points
+    // the icons sit on.
+    #[cfg(not(target_os = "macos"))]
+    let symbols = system_fonts().is_none().then(desktop_fonts).and_then(|d| {
+        let s = d.as_ref()?.symbols.clone()?;
+        fonts
+            .font_data
+            .insert("desktop-symbols".into(), Arc::new(s));
+        Some("desktop-symbols".to_string())
+    });
+    #[cfg(target_os = "macos")]
+    let symbols: Option<String> = None;
     let chain = |first: Vec<String>, rest: &[String]| -> Vec<String> {
         let mut v = first;
         v.push("phosphor".into());
+        v.extend(symbols.iter().cloned());
         v.extend(rest.iter().cloned());
         v
     };

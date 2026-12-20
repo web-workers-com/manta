@@ -97,7 +97,7 @@ impl Repo {
 
 pub fn pane_state(pane: PaneId, dir: Option<&Path>) -> PaneState {
     let path = match dir {
-        Some(d) => VfsPath::new(&d.to_string_lossy()),
+        Some(d) => VfsPath::from_local(d),
         None => VfsPath::new("/home/anna"),
     };
     PaneState {
@@ -121,7 +121,7 @@ pub fn pane_state(pane: PaneId, dir: Option<&Path>) -> PaneState {
 }
 
 pub fn vfs(dir: &Path) -> VfsPath {
-    VfsPath::new(&dir.to_string_lossy())
+    VfsPath::from_local(dir)
 }
 
 /// Collects the latest decorations / chips per (pane, dir).

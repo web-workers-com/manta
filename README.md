@@ -122,6 +122,70 @@ On macOS versions before macOS 15, Control-click Manta in Finder and choose **Op
 You only need to do this once. See
 [Getting Started](docs/manual/en/01-erste-schritte.md#gatekeeper) in the manual.
 
+## Linux and Windows
+
+From 0.5.0 on Manta has a Linux and a Windows version, each with its own release next to the
+Mac's. Both are first versions. The Linux version builds on the
+port [dfroeleke](https://github.com/dfroeleke) offered in
+[issue 13](https://github.com/web-workers-com/manta/issues/13). What works, what is still
+missing and what was tested is in [docs/cross-platform.md](docs/cross-platform.md).
+
+### Linux
+
+Built and checked for Linux Mint 22 and Ubuntu 24.04 (X11, x86-64), as an AppImage:
+
+```sh
+scripts/linux-appimage.sh         # → dist/Manta-<version>-x86_64.AppImage (built in Docker)
+scripts/linux-appimage-test.sh    # start test in a fresh Ubuntu 24.04 container
+scripts/linux-check.sh            # cargo fmt, clippy and all tests, in Docker
+```
+
+Nothing is installed on your machine: the Rust toolchain, the libraries and the test servers
+(sshd, Apache, vsftpd, Samba, an S3 server, GNOME Keyring) live in the image described by
+`packaging/linux/Dockerfile`; `scripts/linux-docker.sh <command>` runs any command in it.
+
+To use it, make the AppImage executable and start it (`chmod +x Manta-*.AppImage`).
+
+- **Replacements for macOS services:** the freedesktop trash with Put Back, the Secret Service
+  as password store, thumbnails through the desktop's thumbnailers, SMB through GVfs, "Open
+  With" from the desktop entries, drag and drop to other programs on X11, bubblewrap as plugin
+  sandbox, system load from `/proc`, `locate` for the search on this computer, tags in
+  extended attributes, crash reports next to the log file.
+- **Updates** come from the Linux feed on manta-filemanager.com and replace the AppImage;
+  a build of your own can name another feed in `~/.config/Manta/update-feed.json`.
+
+The manual has a chapter about it: [Manta on Linux](docs/manual/en/21-linux.md)
+([Deutsch](docs/manual/de/21-linux.md)). The decisions of the original port, what was tested and
+what could not be tested are in [docs/linux-port.md](docs/linux-port.md) (in German).
+
+### Windows
+
+Windows 10 and 11 (x86-64), as an installer for the current user (no administrator needed):
+
+```powershell
+pwsh scripts/windows-installer.ps1         # → dist\Manta-<version>-x64-setup.exe
+pwsh scripts/windows-installer.ps1 -Fast   # the same from a quicker build, to try the installer
+```
+
+This needs the Rust toolchain (`x86_64-pc-windows-msvc`), a Perl for the bundled OpenSSL and
+Inno Setup 6. The installer is not code-signed yet.
+
+- **Replacements for macOS services:** the Recycle Bin with Put Back, the Credential Manager as
+  password store, thumbnails and icons from the shell, "Open With" from the shell's own list,
+  the clipboard and drag and drop shared with Explorer, the Windows Search index for the search
+  on this computer, tags in NTFS streams, PowerShell in the terminal and in Quick Actions,
+  crash reports next to the log file.
+- **Plugins** run at low integrity in a job object. Windows can't keep a plugin from reading
+  files or from the network the way macOS and Linux do.
+- **Updates** come from the Windows feed and run the installer.
+
+### On both
+
+- **Symbol style.** Key names (Ctrl+Shift+P) and neutral terms are shown by default
+  ("Standard"). Settings and the command palette switch to "Apple", which shows ⌘ ⇧ ⌥ ⌃ and
+  the Mac's terms. The shortcuts themselves are on Ctrl in both styles.
+- An update for another system is never downloaded: each system has its own feed.
+
 ## Building from source
 
 You need macOS with the Xcode Command Line Tools (`xcode-select --install`) and Rust via

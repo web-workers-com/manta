@@ -59,18 +59,69 @@ impl TokenStore for KeychainStore {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// On Windows the tokens live in the Credential Manager (see
+/// [`crate::wincred`]), under the same service name.
+#[cfg(windows)]
+impl TokenStore for KeychainStore {
+    fn load(&self, email: &str) -> VfsResult<Option<String>> {
+        crate::wincred::get(KEYCHAIN_SERVICE, email).map_err(VfsError::Other)
+    }
+    fn save(&self, email: &str, refresh_token: &str) -> VfsResult<()> {
+        crate::wincred::set(KEYCHAIN_SERVICE, email, refresh_token).map_err(VfsError::Other)
+    }
+    fn delete(&self, email: &str) -> VfsResult<()> {
+        crate::wincred::delete(KEYCHAIN_SERVICE, email).map_err(VfsError::Other)
+    }
+}
+
+/// No password store on this system: nothing is stored, the next start
+/// asks to sign in again.
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 impl TokenStore for KeychainStore {
     fn load(&self, _email: &str) -> VfsResult<Option<String>> {
         Ok(None)
     }
     fn save(&self, _email: &str, _refresh_token: &str) -> VfsResult<()> {
         Err(VfsError::Unsupported(
-            "the Keychain is only available on macOS".into(),
+            "there is no password store on this system".into(),
         ))
     }
     fn delete(&self, _email: &str) -> VfsResult<()> {
         Ok(())
+    }
+}
+
+/// On Linux the tokens live in the desktop's password store (the
+/// Secret Service, see [`crate::secret_service`]), under the same service
+/// name. Without one nothing is stored: the next start asks to sign in again.
+#[cfg(target_os = "linux")]
+impl TokenStore for KeychainStore {
+    fn load(&self, email: &str) -> VfsResult<Option<String>> {
+        use crate::secret_service::{get, Error};
+        match get(KEYCHAIN_SERVICE, email) {
+            Ok(token) => Ok(token),
+            Err(Error::Unavailable(_)) => Ok(None),
+            Err(e) => Err(VfsError::Auth(format!(
+                "cannot read the Google Drive sign-in from the password store: {e}"
+            ))),
+        }
+    }
+    fn save(&self, email: &str, refresh_token: &str) -> VfsResult<()> {
+        let label = format!("Manta: Google Drive ({email})");
+        crate::secret_service::set(KEYCHAIN_SERVICE, email, &label, refresh_token).map_err(|e| {
+            VfsError::Other(format!(
+                "cannot store the Google Drive sign-in in the password store: {e}"
+            ))
+        })
+    }
+    fn delete(&self, email: &str) -> VfsResult<()> {
+        use crate::secret_service::{delete, Error};
+        match delete(KEYCHAIN_SERVICE, email) {
+            Ok(()) | Err(Error::Unavailable(_)) => Ok(()),
+            Err(e) => Err(VfsError::Other(format!(
+                "cannot remove the Google Drive sign-in from the password store: {e}"
+            ))),
+        }
     }
 }
 

@@ -16,6 +16,68 @@ use manta_core::VfsPath;
 /// Where macOS mounts volumes (watched for "Devices").
 pub const VOLUMES_DIR: &str = "/Volumes";
 
+/// What the sidebar calls a volume: its folder's name; on Windows label
+/// and letter, like Explorer (`Data (D:)`).
+#[cfg(not(target_os = "macos"))]
+fn volume_name(v: &manta_vfs::volumes::Volume) -> String {
+    #[cfg(windows)]
+    {
+        manta_vfs::volumes_win::display_name(v)
+    }
+    #[cfg(not(windows))]
+    {
+        v.path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| v.path.to_string_lossy().into_owned())
+    }
+}
+
+/// How often the set of drive letters is looked at on Windows.
+#[cfg(windows)]
+pub const DRIVES_POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Windows: did a drive come or go since the last call? Looks at the
+/// drive letters and their labels at most every [`DRIVES_POLL`] (a call
+/// that returns at once; network drives are not asked for anything).
+#[cfg(windows)]
+pub fn drives_changed() -> bool {
+    use std::sync::Mutex;
+    use std::time::Instant;
+    static LAST: Mutex<Option<(Instant, Vec<PathBuf>)>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if last
+        .as_ref()
+        .is_some_and(|(at, _)| at.elapsed() < DRIVES_POLL)
+    {
+        return false;
+    }
+    let now: Vec<PathBuf> = manta_vfs::volumes_win::drive_roots();
+    let changed = last.as_ref().is_some_and(|(_, before)| *before != now);
+    *last = Some((Instant::now(), now));
+    changed
+}
+
+/// The folder whose changes mean a drive came or went: `/Volumes` on
+/// macOS; elsewhere where the desktop mounts drives for the user
+/// (`/media/<user>` or `/run/media/<user>`, made on first use, so their
+/// parent stands in until then).
+pub fn volumes_dir() -> PathBuf {
+    if cfg!(target_os = "macos") {
+        return PathBuf::from(VOLUMES_DIR);
+    }
+    let user = std::env::var("USER").unwrap_or_default();
+    [
+        PathBuf::from("/media").join(&user),
+        PathBuf::from("/run/media").join(&user),
+        PathBuf::from("/media"),
+        PathBuf::from("/run/media"),
+    ]
+    .into_iter()
+    .find(|p| !user.is_empty() && p.is_dir())
+    .unwrap_or_else(|| PathBuf::from("/media"))
+}
+
 #[derive(Clone)]
 pub struct Place {
     pub icon: &'static str,
@@ -73,10 +135,39 @@ pub fn discover_places() -> (Vec<Place>, Vec<Place>) {
         ejectable: false,
         image: None,
     }];
+    // No /Volumes elsewhere: the mounts a user thinks of as drives.
+    #[cfg(not(target_os = "macos"))]
+    {
+        let mut vols: Vec<Place> = manta_vfs::volumes::user_volumes(&manta_vfs::volumes::mounted())
+            .into_iter()
+            .filter(|v| v.path.is_dir())
+            .map(|v| {
+                let network = v.is_network();
+                Place {
+                    icon: if network {
+                        icons::NETWORK
+                    } else {
+                        icons::HARD_DRIVE
+                    },
+                    name: volume_name(&v),
+                    // A network drive is disconnected with the same button.
+                    ejectable: (cfg!(windows) && network)
+                        || (!network && manta_vfs::volumes::is_ejectable(&v.path)),
+                    path: v.path,
+                    network,
+                    image: None,
+                }
+            })
+            .collect();
+        vols.sort_by(|a, b| a.name.cmp(&b.name));
+        devices.extend(vols);
+    }
+    #[cfg(target_os = "macos")]
     let network: Vec<PathBuf> = manta_vfs::volumes::network_volumes()
         .into_iter()
         .map(|v| v.path)
         .collect();
+    #[cfg(target_os = "macos")]
     if let Ok(rd) = std::fs::read_dir(VOLUMES_DIR) {
         let mut vols: Vec<Place> = rd
             .filter_map(Result::ok)
@@ -122,6 +213,8 @@ fn place_label(name: &str) -> &str {
         "Documents" => t!("sidebar.place.documents"),
         "Downloads" => t!("sidebar.place.downloads"),
         "Applications" => t!("sidebar.place.applications"),
+        // "File System" (translated) in the Standard symbol style.
+        "Macintosh HD" => manta_plugin::symbol_style::static_text("Macintosh HD"),
         _ => name,
     }
 }
@@ -871,13 +964,15 @@ fn trash_row(
             actions.push(Action::OpenLocal(t.dir.clone()));
             ui.close();
         }
-        if ui
-            .button(format!(
-                "{}   {}",
-                icons::ARROW_SQUARE_OUT,
-                t!("sidebar.trash.show_in_finder")
-            ))
-            .clicked()
+        // Finder's own view of the Trash: macOS only.
+        if cfg!(target_os = "macos")
+            && ui
+                .button(format!(
+                    "{}   {}",
+                    icons::ARROW_SQUARE_OUT,
+                    t!("sidebar.trash.show_in_finder")
+                ))
+                .clicked()
         {
             actions.push(Action::ShowTrashInFinder);
             ui.close();

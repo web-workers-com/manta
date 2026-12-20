@@ -1,4 +1,8 @@
-//! Manta — a dual-pane file manager and remote file client for macOS.
+//! Manta — a dual-pane file manager and remote file client for macOS, Linux
+//! and Windows.
+
+// Windows: a release build is a desktop program without a console window.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 #[macro_use]
 mod i18n;
@@ -13,11 +17,15 @@ mod conflict_dialog;
 mod containers;
 mod crash;
 mod default_viewer;
+#[cfg(target_os = "linux")]
+mod desktop_thumbs;
 mod dialogs;
 mod favorites;
 mod feedback;
 mod file_actions;
 mod file_clipboard;
+#[cfg(windows)]
+mod file_clipboard_win;
 mod goto;
 mod help;
 mod host_key;
@@ -29,6 +37,8 @@ mod logging;
 mod manual_shots;
 mod modal;
 mod native_drag;
+#[cfg(windows)]
+mod open_with_win;
 mod palette;
 mod pane;
 mod pane_set;
@@ -47,13 +57,21 @@ mod swipe;
 mod sync_view;
 mod tags;
 #[cfg(test)]
+mod test_gpu;
+#[cfg(test)]
 mod test_support;
 mod theme;
 mod thumbs;
+#[cfg(windows)]
+mod thumbs_win;
 mod toasts;
 mod transfer_pill;
 mod transfers;
 mod trash;
+#[cfg(windows)]
+mod trash_win;
+#[cfg(target_os = "linux")]
+mod trash_xdg;
 mod undo;
 mod update_window;
 mod updates;
@@ -91,6 +109,12 @@ fn main() -> eframe::Result {
     // that launched us) once AppKit is about to finish launching.
     #[cfg(target_os = "macos")]
     default_viewer::native::register();
+    // Elsewhere folders and files come as arguments (`manta ~/Downloads`,
+    // a desktop entry's `%U`): folders open, files are shown in theirs.
+    #[cfg(not(target_os = "macos"))]
+    for req in default_viewer::requests_from_args(std::env::args_os().skip(1)) {
+        default_viewer::push_request(req);
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Manta")
