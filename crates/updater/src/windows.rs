@@ -16,7 +16,9 @@
 //!   then runs the installer without its windows
 //!   (`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS`, with
 //!   `/RELAUNCH=1` to start Manta again). The installer replaces the files
-//!   in the folder Manta was installed to; it is deleted afterwards.
+//!   in the folder Manta was installed to; it is deleted afterwards. If
+//!   the installer fails and Manta was to start again, the helper starts
+//!   the copy that is still installed: the user is not left without Manta.
 //! - Manta is installed per user, so no administrator is asked. A copy that
 //!   was not installed (a development build, a copied folder) has no
 //!   uninstaller next to it and is not updated.
@@ -111,8 +113,10 @@ fn ps_quote(text: &str) -> String {
 }
 
 /// The helper's script: wait for process `pid` (at most a minute), run the
-/// installer without its windows, wait for it and delete it.
-pub fn helper_script(pid: u32, installer: &Path, relaunch: bool) -> String {
+/// installer without its windows, wait for it and delete it. With
+/// `relaunch` the installer starts the new Manta; if it fails, the script
+/// starts `exe`, the copy that was running.
+pub fn helper_script(pid: u32, installer: &Path, relaunch: bool, exe: &Path) -> String {
     let mut args = vec![
         "/VERYSILENT",
         "/SUPPRESSMSGBOXES",
@@ -128,23 +132,37 @@ pub fn helper_script(pid: u32, installer: &Path, relaunch: bool) -> String {
         .collect::<Vec<_>>()
         .join(",");
     let installer = ps_quote(&installer.to_string_lossy());
+    let fallback = if relaunch {
+        format!(
+            "if (-not $p -or $p.ExitCode -ne 0) {{ Start-Process -FilePath {} }}; ",
+            ps_quote(&exe.to_string_lossy())
+        )
+    } else {
+        String::new()
+    };
     format!(
         "Wait-Process -Id {pid} -Timeout 60 -ErrorAction SilentlyContinue; \
-         Start-Process -FilePath {installer} -ArgumentList {args} -Wait; \
+         $p = Start-Process -FilePath {installer} -ArgumentList {args} -Wait -PassThru; \
+         {fallback}\
          Remove-Item -LiteralPath {installer} -ErrorAction SilentlyContinue"
     )
 }
 
 /// Starts the detached helper (see [`helper_script`]). Manta has to quit
-/// right after: the installer replaces the running program.
-pub fn install_after_exit(pid: u32, installer: &Path, relaunch: bool) -> std::io::Result<()> {
+/// right after: the installer replaces the running program `exe`.
+pub fn install_after_exit(
+    pid: u32,
+    installer: &Path,
+    relaunch: bool,
+    exe: &Path,
+) -> std::io::Result<()> {
     if !is_program(installer) {
         return Err(std::io::Error::other("the installer is missing"));
     }
     Command::new("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden"])
         .arg("-Command")
-        .arg(helper_script(pid, installer, relaunch))
+        .arg(helper_script(pid, installer, relaunch, exe))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -185,16 +203,19 @@ mod tests {
             4711,
             Path::new(r"C:\Users\it's me\Manta-0.5.0-x64-setup.exe"),
             true,
+            Path::new(r"C:\Programs\Manta\manta.exe"),
         );
         assert_eq!(
             s,
             "Wait-Process -Id 4711 -Timeout 60 -ErrorAction SilentlyContinue; \
-             Start-Process -FilePath 'C:\\Users\\it''s me\\Manta-0.5.0-x64-setup.exe' \
-             -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS','/RELAUNCH=1' -Wait; \
+             $p = Start-Process -FilePath 'C:\\Users\\it''s me\\Manta-0.5.0-x64-setup.exe' \
+             -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS','/RELAUNCH=1' -Wait -PassThru; \
+             if (-not $p -or $p.ExitCode -ne 0) { Start-Process -FilePath 'C:\\Programs\\Manta\\manta.exe' }; \
              Remove-Item -LiteralPath 'C:\\Users\\it''s me\\Manta-0.5.0-x64-setup.exe' \
              -ErrorAction SilentlyContinue"
         );
-        let quiet = helper_script(1, Path::new(r"C:\s.exe"), false);
+        let quiet = helper_script(1, Path::new(r"C:\s.exe"), false, Path::new(r"C:\m.exe"));
         assert!(!quiet.contains("RELAUNCH"), "{quiet}");
+        assert!(!quiet.contains("m.exe"), "{quiet}");
     }
 }

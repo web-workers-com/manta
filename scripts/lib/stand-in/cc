@@ -1,0 +1,26 @@
+#!/bin/sh
+# Stand-in C compiler for `cargo clippy --target <other system>` on Linux:
+# nothing is linked there, the build scripts only need their object files to
+# exist. Preprocessing (-E, how openssl-sys reads the version from the headers)
+# goes to the real compiler without the flags of the other system.
+out=""; prev=""; pre=0
+for a in "$@"; do
+  [ "$prev" = "-o" ] && out=$a
+  [ "$a" = "-E" ] && pre=1
+  prev=$a
+done
+if [ $pre = 1 ]; then
+  skip=0
+  for a in "$@"; do
+    shift
+    if [ $skip = 1 ]; then skip=0; continue; fi
+    case "$a" in
+      -arch|--target|-isysroot) skip=1 ;;
+      -m*|--target=*|-g*|-f*|-W*|/*|-nologo|-Brepro) case "$a" in /usr/*|/home/*|/tmp/*|/mnt/*) set -- "$@" "$a" ;; esac ;;
+      *) set -- "$@" "$a" ;;
+    esac
+  done
+  exec /usr/bin/cc "$@"
+fi
+[ -n "$out" ] && : > "$out"
+exit 0

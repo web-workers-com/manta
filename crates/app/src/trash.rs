@@ -1,26 +1,21 @@
-//! Moving local items to the macOS Trash (⌘⌫, like Finder).
+//! Moving local items to the system's Trash (⌘⌫, like Finder), and the
+//! Trash folder in the sidebar with its full / empty state ([`probe`]),
+//! emptied with [`empty`]. Remote backends have no Trash; the app deletes
+//! there permanently after asking.
 //!
-//! The real implementation calls `NSFileManager trashItemAtURL:…`, which
-//! records where the item came from, so Finder's "Put Back" works. Remote
-//! backends have no Trash; the app deletes there permanently after asking.
+//! Each system's Trash is its own module behind the [`Trasher`] trait, and
+//! [`system`] hands out the one of this system:
 //!
-//! The sidebar shows the Trash folder (`~/.Trash`) with its full / empty
-//! state ([`probe`]) and empties it ([`empty`]). macOS protects that folder:
-//! listing it needs Full Disk Access. Without it the state still comes from
-//! `stat` (APFS), and emptying goes through Finder.
-//!
-//! "Put Back" isn't offered inside Manta: Finder keeps where an item came
-//! from in its private `.DS_Store` records of the Trash, which have no
-//! public API. Finder's own "Put Back" works for items Manta trashed.
+//! - `macos`: `NSFileManager`, so Finder's "Put Back" works. macOS
+//!   protects `~/.Trash`: listing it needs Full Disk Access. Without it
+//!   the state still comes from `stat` (APFS), and emptying goes through
+//!   Finder. "Put Back" isn't offered inside Manta there: Finder keeps
+//!   where an item came from in its private `.DS_Store` records.
+//! - `linux`: the freedesktop Trash the desktop's file managers share,
+//!   with "Put Back".
+//! - `windows`: the Recycle Bin in Explorer's format, with "Put Back".
 //!
 //! The app holds a [`SharedTrasher`] so tests can swap in a fake.
-
-// Linux port: parts of this module are only used by the macOS code paths.
-// Their Linux counterparts come with docs/linux-port.md, package 5.
-#![cfg_attr(
-    not(target_os = "macos"),
-    allow(dead_code, unused_imports, unused_variables, unused_mut)
-)]
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -57,139 +52,59 @@ pub trait Trasher: Send + Sync {
 
 pub type SharedTrasher = Arc<dyn Trasher>;
 
-/// The user's Trash via `NSFileManager` (macOS only).
-pub struct SystemTrash;
+/// No Trash: what a system gets where none can be found (Linux without a
+/// data folder, Windows without the user's Recycle Bin).
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub struct NoTrash;
 
-impl Trasher for SystemTrash {
-    fn trash(&self, path: &Path) -> Result<Option<PathBuf>, String> {
-        #[cfg(target_os = "macos")]
-        {
-            use objc2_foundation::{NSFileManager, NSString, NSURL};
-            let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
-            let mut out = None;
-            match NSFileManager::defaultManager()
-                .trashItemAtURL_resultingItemURL_error(&url, Some(&mut out))
-            {
-                Ok(()) => Ok(out
-                    .and_then(|u| u.path())
-                    .map(|s| PathBuf::from(s.to_string()))),
-                // macOS refuses some places to Manta although Finder may
-                // trash there (iCloud Drive, issue #11): ask Finder then.
-                Err(e) if refused(&e.domain().to_string(), e.code()) => {
-                    trash_with_finder(path).map_err(|_| e.localizedDescription().to_string())
-                }
-                Err(e) => Err(e.localizedDescription().to_string()),
-            }
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = path;
-            Err("Moving to the Trash isn't supported on this system".into())
-        }
+impl Trasher for NoTrash {
+    fn trash(&self, _path: &Path) -> Result<Option<PathBuf>, String> {
+        Err("Moving to the Trash isn't supported on this system".into())
     }
 
     fn dir(&self) -> Option<PathBuf> {
-        if cfg!(target_os = "macos") {
-            dirs::home_dir().map(|h| h.join(".Trash"))
-        } else {
-            None
-        }
+        None
     }
 
     fn empty_with_finder(&self) -> Result<(), String> {
-        #[cfg(target_os = "macos")]
-        {
-            // Finder empties the Trash of every volume, as its own menu
-            // item does (the hardened runtime allows it: Apple Events
-            // entitlement). macOS may ask once whether Manta may control
-            // Finder.
-            let out = std::process::Command::new("/usr/bin/osascript")
-                .args(["-e", "tell application \"Finder\" to empty trash"])
-                .output()
-                .map_err(|e| e.to_string())?;
-            if out.status.success() {
-                Ok(())
-            } else {
-                Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
-            }
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            Err("Emptying the Trash isn't supported on this system".into())
-        }
-    }
-
-    fn put_back(&self, from: &Path, to: &Path) -> Result<(), String> {
-        let err = match std::fs::rename(from, to) {
-            Ok(()) => return Ok(()),
-            Err(e) => e.to_string(),
-        };
-        if !is_permission_error(&err) {
-            return Err(err);
-        }
-        #[cfg(target_os = "macos")]
-        {
-            // Without Full Disk Access macOS keeps Manta out of `~/.Trash`;
-            // Finder may move the item (Apple Events, as for emptying). The
-            // paths go in as arguments, never into the script text. Finder
-            // keeps the name the item has in the Trash, so it is set again.
-            let (Some(dir), Some(name)) = (to.parent(), to.file_name()) else {
-                return Err(err);
-            };
-            let out = std::process::Command::new("/usr/bin/osascript")
-                .args([
-                    "-e",
-                    "on run argv",
-                    "-e",
-                    "tell application \"Finder\"",
-                    "-e",
-                    "set m to move (POSIX file (item 1 of argv)) to (POSIX file (item 2 of argv))",
-                    "-e",
-                    "set name of m to (item 3 of argv)",
-                    "-e",
-                    "end tell",
-                    "-e",
-                    "end run",
-                ])
-                .arg(from)
-                .arg(dir)
-                .arg(name)
-                .output()
-                .map_err(|e| e.to_string())?;
-            if out.status.success() {
-                Ok(())
-            } else {
-                Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
-            }
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            Err(err)
-        }
+        Err("Emptying the Trash isn't supported on this system".into())
     }
 }
 
-#[cfg(not(any(target_os = "linux", windows)))]
-pub fn system() -> SharedTrasher {
-    Arc::new(SystemTrash)
-}
-
-/// The Recycle Bin (see [`crate::trash_win`]).
-#[cfg(windows)]
-pub fn system() -> SharedTrasher {
-    match crate::trash_win::RecycleBin::system() {
-        Some(t) => Arc::new(t),
-        None => Arc::new(SystemTrash),
-    }
-}
-
-/// The freedesktop Trash (see [`crate::trash_xdg`]); without a data folder
-/// there is none.
 #[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(windows)]
+mod windows;
+
+#[cfg(target_os = "macos")]
+pub use macos::SystemTrash;
+
+/// The system's Trash: the Trash of macOS, the freedesktop Trash on Linux
+/// (see `linux`), the Recycle Bin on Windows (see `windows`).
 pub fn system() -> SharedTrasher {
-    match crate::trash_xdg::XdgTrash::system() {
-        Some(t) => Arc::new(t),
-        None => Arc::new(SystemTrash),
+    #[cfg(target_os = "macos")]
+    {
+        Arc::new(SystemTrash)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        match linux::XdgTrash::system() {
+            Some(t) => Arc::new(t),
+            None => Arc::new(NoTrash),
+        }
+    }
+    #[cfg(windows)]
+    {
+        match windows::RecycleBin::system() {
+            Some(t) => Arc::new(t),
+            None => Arc::new(NoTrash),
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+    {
+        Arc::new(NoTrash)
     }
 }
 
@@ -248,7 +163,7 @@ const DS_STORE: &str = ".DS_Store";
 
 /// A file in the Trash folder that is the system's bookkeeping, not an
 /// item: Finder's `.DS_Store`; in the Windows Recycle Bin the `$I…` info
-/// files (see `trash_win`) and Explorer's `desktop.ini`.
+/// files (see `windows`) and Explorer's `desktop.ini`.
 fn is_bookkeeping(name: &std::ffi::OsStr) -> bool {
     if name == DS_STORE {
         return true;
@@ -317,6 +232,8 @@ pub fn is_permission_error(err: &str) -> bool {
 
 /// An `NSError` from `trashItemAtURL:` that means "not allowed" (no
 /// permission to read or write, `EPERM`, `EACCES`), not a missing item.
+// The test of this rule runs on every system.
+#[cfg(any(target_os = "macos", test))]
 pub fn refused(domain: &str, code: isize) -> bool {
     match domain {
         // NSFileReadNoPermissionError, NSFileWriteNoPermissionError
@@ -324,35 +241,6 @@ pub fn refused(domain: &str, code: isize) -> bool {
         "NSPOSIXErrorDomain" => code == 1 || code == 13,
         _ => false,
     }
-}
-
-/// Move `path` to the Trash through Finder (Apple Events, as for emptying).
-/// The path goes in as an argument, never into the script text. Finder
-/// answers with the item's place in the Trash, which Undo needs.
-#[cfg(target_os = "macos")]
-fn trash_with_finder(path: &Path) -> Result<Option<PathBuf>, String> {
-    let out = std::process::Command::new("/usr/bin/osascript")
-        .args([
-            "-e",
-            "on run argv",
-            "-e",
-            "set f to (POSIX file (item 1 of argv)) as alias",
-            "-e",
-            "tell application \"Finder\" to set t to delete f",
-            "-e",
-            "return POSIX path of (t as alias)",
-            "-e",
-            "end run",
-        ])
-        .arg(path)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
-    }
-    let loc = String::from_utf8_lossy(&out.stdout);
-    let loc = loc.trim().trim_end_matches('/');
-    Ok((!loc.is_empty()).then(|| PathBuf::from(loc)))
 }
 
 /// `path` is the Trash folder `trash` or inside it.

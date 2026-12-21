@@ -22,6 +22,7 @@ pub mod keys;
 #[cfg(target_os = "linux")]
 pub mod linux;
 pub mod manifest;
+mod platform;
 pub mod prepare;
 pub mod schedule;
 pub mod updater;

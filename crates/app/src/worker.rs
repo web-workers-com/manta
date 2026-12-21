@@ -301,7 +301,7 @@ pub fn load_preview(fs: &SharedVfs, entry: &Entry) -> Result<PreviewContent, Str
 /// thumbnailer for its type.
 #[cfg(target_os = "linux")]
 fn desktop_picture(path: &std::path::Path) -> Option<Vec<u8>> {
-    let rgba = crate::desktop_thumbs::thumbnail(path, 1024).ok()?;
+    let rgba = crate::thumbs::linux::thumbnail(path, 1024).ok()?;
     let mut png = Vec::new();
     rgba.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
         .ok()?;

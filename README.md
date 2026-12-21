@@ -124,7 +124,7 @@ You only need to do this once. See
 
 ## Linux and Windows
 
-From 0.5.0 on Manta has a Linux and a Windows version, each with its own release next to the
+From 0.5.1 on Manta has a Linux and a Windows version, each with its own release next to the
 Mac's. Both are first versions. The Linux version builds on the
 port [dfroeleke](https://github.com/dfroeleke) offered in
 [issue 13](https://github.com/web-workers-com/manta/issues/13). What works, what is still
@@ -138,6 +138,7 @@ Built and checked for Linux Mint 22 and Ubuntu 24.04 (X11, x86-64), as an AppIma
 scripts/linux-appimage.sh         # → dist/Manta-<version>-x86_64.AppImage (built in Docker)
 scripts/linux-appimage-test.sh    # start test in a fresh Ubuntu 24.04 container
 scripts/linux-check.sh            # cargo fmt, clippy and all tests, in Docker
+scripts/mac-check.sh              # clippy for the macOS build, from Linux (no Mac needed)
 ```
 
 Nothing is installed on your machine: the Rust toolchain, the libraries and the test servers

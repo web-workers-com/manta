@@ -97,6 +97,8 @@ pub fn reveal_command(paths: &[std::path::PathBuf]) -> Option<Command> {
     let first = paths.first()?;
     #[cfg(target_os = "macos")]
     {
+        // Finder selects all of them; `first` only says there is one.
+        let _ = first;
         let mut c = quiet("open");
         c.arg("-R").args(paths);
         Some(c)

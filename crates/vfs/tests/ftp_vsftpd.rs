@@ -132,6 +132,8 @@ enum Tls {
     /// Whatever the server's OpenSSL offers (TLS 1.3). Without
     /// `require_ssl_reuse`: vsftpd 3.0.3 can't recognise a TLS 1.3
     /// resumption and would refuse every data connection.
+    // The TLS test doesn't run on macOS.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     Newest,
 }
 

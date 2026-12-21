@@ -10,6 +10,11 @@ name: Release
 #   Windows  Manta-<version>-x64-setup.exe + .sha256, update-windows.json + .sig,
 #          latest-windows.json (scripts/windows-installer.ps1, scripts/stage-update.sh)
 #
+# The job "prepare" creates the GitHub release with its notes; the three systems then
+# build side by side and add their files. A system whose job fails is missing from the
+# release and the other two are published all the same: "Re-run failed jobs" (or a start
+# by hand with the tag) builds it again.
+#
 # The feeds are merged into the live ones. Nothing is uploaded to the website from here:
 # the maintainer's infrastructure copies the release's files to manta-filemanager.com.
 #
@@ -38,14 +43,51 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  release:
+  # The GitHub release itself, with the notes in English and German. An existing
+  # release (a second run for the same tag) keeps its files and gets the notes again.
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: GitHub release
+        run: |
+          set -eu
+          VERSION=${TAG#v}
+          for l in en de; do
+            [ -s "release-notes/$VERSION.$l.md" ] || { echo "release-notes/$VERSION.$l.md is missing"; exit 1; }
+          done
+          grep -q "^version = \"$VERSION\"" Cargo.toml || { echo "Cargo.toml is not at $VERSION"; exit 1; }
+          {
+            cat "release-notes/$VERSION.en.md"
+            printf '\n---\n\n<details><summary>Deutsch</summary>\n\n'
+            cat "release-notes/$VERSION.de.md"
+            printf '\n</details>\n\nAuto-updates come from https://manta-filemanager.com (signed with Ed25519).\n\n- **macOS** 11+ on Apple silicon: `Manta-%s.dmg`\n- **Linux** x86_64 (glibc 2.36+): `Manta-%s-x86_64.AppImage`\n- **Windows** 10 or later, x64: `Manta-%s-x64-setup.exe`\n' "$VERSION" "$VERSION" "$VERSION"
+          } > notes.md
+          pre=""
+          case "$VERSION" in *-*) pre="--prerelease" ;; esac
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" --title "Manta $VERSION" --notes-file notes.md --verify-tag $pre
+          fi
+
+  # The macOS release: the DMG, the signed update ZIP and the Mac's feed.
+  macos:
+    needs: prepare
     runs-on: macos-15
     timeout-minutes: 120
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag || github.ref }}
 
@@ -106,24 +148,8 @@ jobs:
           [ ! -f "$S/download/latest.json" ] || cp "$S/download/latest.json" release/
           ls -l release
 
-      - name: GitHub release
-        run: |
-          set -eu
-          VERSION=${TAG#v}
-          {
-            cat "release-notes/$VERSION.en.md"
-            printf '\n---\n\n<details><summary>Deutsch</summary>\n\n'
-            cat "release-notes/$VERSION.de.md"
-            printf '\n</details>\n\nAuto-updates come from https://manta-filemanager.com (signed with Ed25519).\n\n- **macOS** 11+ on Apple silicon: `Manta-%s.dmg`\n- **Linux** x86_64 (glibc 2.36+): `Manta-%s-x86_64.AppImage`\n- **Windows** 10 or later, x64: `Manta-%s-x64-setup.exe`\n' "$VERSION" "$VERSION" "$VERSION"
-          } > notes.md
-          pre=""
-          case "$VERSION" in *-*) pre="--prerelease" ;; esac
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" release/* --clobber
-            gh release edit "$TAG" --notes-file notes.md
-          else
-            gh release create "$TAG" release/* --title "Manta $VERSION" --notes-file notes.md --verify-tag $pre
-          fi
+      - name: Add to the GitHub release
+        run: gh release upload "$TAG" release/* --clobber
 
       - name: Clean up
         if: always()
@@ -132,19 +158,19 @@ jobs:
           rm -f "$RUNNER_TEMP/update-signing-key" "$RUNNER_TEMP/signing.p12" "$RUNNER_TEMP/signing.pem"
 
   # The Linux release: Manta-<version>-x86_64.AppImage and its sha256, added
-  # to the GitHub release the macOS job has created. Built in the container
+  # to the GitHub release. Built in the container
   # of packaging/linux/Dockerfile (glibc 2.36), then started once in a fresh
   # Ubuntu 24.04 container. The signed Linux feed (update-linux.json + .sig,
   # merged into the live one) and latest-linux.json come with it.
   linux:
-    needs: release
+    needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag || github.ref }}
 
@@ -184,18 +210,18 @@ jobs:
         run: rm -f "$RUNNER_TEMP/update-signing-key"
 
   # The Windows release: Manta-<version>-x64-setup.exe (Inno Setup, installs for the
-  # current user) and its sha256, added to the GitHub release the macOS job has
-  # created, with the signed Windows feed (update-windows.json + .sig, merged into
+  # current user) and its sha256, added to the GitHub release,
+  # with the signed Windows feed (update-windows.json + .sig, merged into
   # the live one) and latest-windows.json. The installer is not code-signed.
   windows:
-    needs: release
+    needs: prepare
     runs-on: windows-2025
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag || github.ref }}
 

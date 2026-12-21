@@ -99,8 +99,8 @@ pub fn shell_image(path: &Path, px: u32, icon: bool) -> Result<image::RgbaImage,
 /// multiplied by alpha; a bitmap without transparency has alpha 0
 /// everywhere and means "opaque".
 fn rgba_from_bgra(mut pixels: Vec<u8>, w: u32, h: u32) -> image::RgbaImage {
-    let opaque = pixels.chunks_exact(4).all(|p| p[3] == 0);
-    for p in pixels.chunks_exact_mut(4) {
+    let opaque = pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 0);
+    for p in pixels.as_chunks_mut::<4>().0 {
         p.swap(0, 2);
         if opaque {
             p[3] = 255;
@@ -112,6 +112,21 @@ fn rgba_from_bgra(mut pixels: Vec<u8>, w: u32, h: u32) -> image::RgbaImage {
         }
     }
     image::RgbaImage::from_raw(w, h, pixels).unwrap_or_default()
+}
+
+/// The shell knows what it can draw: every type may be tried.
+pub(super) fn can_quicklook(_name: &str) -> bool {
+    true
+}
+
+/// What Explorer shows, from the shell.
+pub(super) fn quicklook(path: &Path, px: u32, icon: bool) -> Result<image::RgbaImage, String> {
+    shell_image(path, px, icon)
+}
+
+/// Apps are not looked up by a bundle ID here.
+pub(super) fn app_for_bundle_id(_id: &str) -> Option<std::path::PathBuf> {
+    None
 }
 
 #[cfg(test)]

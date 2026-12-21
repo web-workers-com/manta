@@ -72,11 +72,11 @@ fontique = "0.11"
 x11rb = "0.13"
 
 [target.'cfg(windows)'.dependencies]
-# Thumbnails and icons from the shell (thumbs_win.rs) and dragging files
+# Thumbnails and icons from the shell (thumbs/windows.rs) and dragging files
 # to other programs (native_drag/win.rs), which are COM interfaces. The
 # version the dependencies already bring in.
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
-# Files on the clipboard (file_clipboard_win.rs). The version the
+# Files on the clipboard (file_clipboard/windows.rs). The version the
 # dependencies already bring in.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse"] }
 

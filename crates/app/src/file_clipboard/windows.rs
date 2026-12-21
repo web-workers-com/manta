@@ -60,8 +60,10 @@ pub fn paths_from_drop(bytes: &[u8]) -> Vec<PathBuf> {
     };
     let texts: Vec<String> = if wide != 0 {
         let units: Vec<u16> = names
-            .chunks_exact(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
             .collect();
         units
             .split(|u| *u == 0)

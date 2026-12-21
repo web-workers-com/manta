@@ -1,7 +1,8 @@
 # Linux and Windows: state of the work
 
-Status: **first release with Linux and Windows: 0.5.0** (2026-12-20). Both are first versions;
-what is missing and what was not tested before the release is listed below.
+Status: **first release with Linux and Windows: 0.5.1**. 0.5.0 (2026-12-20) was never
+published: its macOS build failed. Both are first versions; what is missing and what was not
+tested before the release is listed below.
 
 Manta is released for macOS. Linux and Windows are to be supported officially, each with its own
 release, its own update feed and the same features as the Mac edition. Where a system has no
@@ -23,6 +24,15 @@ log of decisions and tests is [linux-port.md](linux-port.md) (German, to be tran
   disk access. Tests use pane-style paths too.
 - Programs started in the background go through `manta_core::process::NoWindow`, so that no
   console window flashes on Windows.
+- Where one piece of work differs on every system, each system gets a module with the same
+  functions and the shared code calls them without a `cfg` of its own. The model is
+  `crates/updater/src/platform.rs` with `platform/macos.rs`, `linux.rs`, `windows.rs` and
+  `other.rs`: `updater.rs` knows no system.
+  In the app a feature is a module and its systems are files below it, always with these
+  names: `trash.rs` with `trash/macos.rs`, `trash/linux.rs`, `trash/windows.rs`; the same for
+  `thumbs`, `open_with`, `file_clipboard` and `crash` (there `crash/unix.rs` holds what macOS
+  and Linux share). No `_win` or `_xdg` in a file name, and no module that compiles on a system
+  it isn't for.
 
 ## What each system uses
 
@@ -30,9 +40,9 @@ log of decisions and tests is [linux-port.md](linux-port.md) (German, to be tran
 |---|---|---|---|
 | Saved passwords, tokens | Keychain | Secret Service | Credential Manager (`crates/vfs/src/wincred.rs`) |
 | Trash, Put Back, Empty | Finder's trash | freedesktop trash | Recycle Bin (`crates/core/src/recycle_bin.rs`) |
-| Thumbnails, file icons | Quick Look, NSWorkspace | the desktop's thumbnailers | the shell (`crates/app/src/thumbs_win.rs`) |
-| Open With, default program | NSWorkspace | desktop entries (`gio`) | the shell's handlers (`open_with_win.rs`) |
-| File clipboard | pasteboard | text (`text/uri-list`) only | `CF_HDROP`, shared with Explorer (`file_clipboard_win.rs`) |
+| Thumbnails, file icons | Quick Look, NSWorkspace | the desktop's thumbnailers | the shell (`crates/app/src/thumbs/windows.rs`) |
+| Open With, default program | NSWorkspace | desktop entries (`gio`) | the shell's handlers (`open_with/windows.rs`) |
+| File clipboard | pasteboard | text (`text/uri-list`) only | `CF_HDROP`, shared with Explorer (`file_clipboard/windows.rs`) |
 | Drag to other programs | AppKit | X11 | OLE drag (`native_drag/win.rs`) |
 | Search on this computer | Spotlight | `locate`, else a walk of the home folder | Windows Search index, else the walk |
 | Tags | extended attribute | the same attribute in `user.` | the same value in an NTFS stream |

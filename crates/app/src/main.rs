@@ -17,15 +17,11 @@ mod conflict_dialog;
 mod containers;
 mod crash;
 mod default_viewer;
-#[cfg(target_os = "linux")]
-mod desktop_thumbs;
 mod dialogs;
 mod favorites;
 mod feedback;
 mod file_actions;
 mod file_clipboard;
-#[cfg(windows)]
-mod file_clipboard_win;
 mod goto;
 mod help;
 mod host_key;
@@ -37,8 +33,7 @@ mod logging;
 mod manual_shots;
 mod modal;
 mod native_drag;
-#[cfg(windows)]
-mod open_with_win;
+mod open_with;
 mod palette;
 mod pane;
 mod pane_set;
@@ -62,16 +57,10 @@ mod test_gpu;
 mod test_support;
 mod theme;
 mod thumbs;
-#[cfg(windows)]
-mod thumbs_win;
 mod toasts;
 mod transfer_pill;
 mod transfers;
 mod trash;
-#[cfg(windows)]
-mod trash_win;
-#[cfg(target_os = "linux")]
-mod trash_xdg;
 mod undo;
 mod update_window;
 mod updates;

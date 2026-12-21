@@ -1,6 +1,6 @@
 //! Files on the macOS pasteboard, for ⌘C / ⌘X / ⌘V in the file list:
 //! items copied in Manta can be pasted in Finder and the other way round.
-//! On Windows the same with Explorer (`file_clipboard_win.rs`), where the
+//! On Windows the same with Explorer (`file_clipboard/windows.rs`), where the
 //! clipboard also says whether the files were cut. On Linux the files
 //! travel as text: Manta puts their paths on the clipboard, and text that
 //! names existing files (paths or `file://` URLs, as the file managers
@@ -142,7 +142,7 @@ pub fn is_cut() -> bool {
 pub fn paste_pressed_without_text() -> bool {
     #[cfg(all(windows, not(test)))]
     {
-        crate::file_clipboard_win::paste_pressed_without_text()
+        windows::paste_pressed_without_text()
     }
     #[cfg(any(not(windows), test))]
     {
@@ -159,6 +159,10 @@ pub fn read_files() -> Vec<PathBuf> {
 pub fn change_count() -> isize {
     imp::change_count()
 }
+
+/// Explorer's clipboard formats (`CF_HDROP`), also what a drop from Explorer carries.
+#[cfg(windows)]
+pub(crate) mod windows;
 
 #[cfg(all(target_os = "macos", not(test)))]
 mod imp {
@@ -229,7 +233,7 @@ mod imp {
 
 #[cfg(all(windows, not(test)))]
 mod imp {
-    pub use crate::file_clipboard_win::{change_count, is_cut, read, write};
+    pub use super::windows::{change_count, is_cut, read, write};
 }
 
 #[cfg(any(not(any(target_os = "macos", windows)), test))]

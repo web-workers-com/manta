@@ -344,7 +344,7 @@ impl MantaApp {
         if args.first().is_some_and(|a| a == "-a") && args.len() >= 2 {
             let program = PathBuf::from(&args[1]);
             let files: Vec<PathBuf> = args[2..].iter().map(PathBuf::from).collect();
-            if !crate::open_with_win::open_with(&program, &files) {
+            if !crate::open_with::windows::open_with(&program, &files) {
                 if let Err(e) = std::process::Command::new(&program).args(&files).spawn() {
                     log::warn!("can't run {:?}: {e}", &args[1..]);
                 }

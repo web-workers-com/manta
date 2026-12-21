@@ -211,6 +211,8 @@ pub trait Spotlight: Send + Sync {
 }
 
 /// A path from the bytes a search program printed.
+// The Mac's tests search with a stand-in for `mdfind`, its only caller there.
+#[cfg_attr(all(test, target_os = "macos"), allow(dead_code))]
 fn path_from_bytes(bytes: &[u8]) -> PathBuf {
     #[cfg(unix)]
     {

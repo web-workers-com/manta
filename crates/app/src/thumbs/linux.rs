@@ -11,7 +11,7 @@
 //!   `pdftoppm` for PDFs and `ffmpegthumbnailer` for videos.
 //!
 //! The picture is written to a temporary file, read and removed; Manta's
-//! own thumbnail cache (`thumbs.rs`) keeps the result. Runs on the
+//! own thumbnail cache (the parent module) keeps the result. Runs on the
 //! thumbnail worker threads, never on the UI thread.
 
 use std::collections::HashMap;
@@ -311,6 +311,25 @@ pub fn thumbnail(path: &Path, px: u32) -> Result<image::RgbaImage, String> {
         img = img.thumbnail(px, px);
     }
     Ok(img.to_rgba8())
+}
+
+/// Whether a thumbnailer for this file's type is installed.
+pub(super) fn can_quicklook(name: &str) -> bool {
+    can_thumbnail(Path::new(name))
+}
+
+/// The desktop's thumbnailers. Icons of apps and file types are a Quick
+/// Look service without a counterpart; Manta's own symbols stay.
+pub(super) fn quicklook(path: &Path, px: u32, icon: bool) -> Result<image::RgbaImage, String> {
+    if icon {
+        return Err("system icons are macOS only".into());
+    }
+    thumbnail(path, px)
+}
+
+/// Apps are not looked up by a bundle ID here.
+pub(super) fn app_for_bundle_id(_id: &str) -> Option<PathBuf> {
+    None
 }
 
 #[cfg(test)]

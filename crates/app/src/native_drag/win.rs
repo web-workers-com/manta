@@ -209,7 +209,7 @@ mod tests {
             let _ = GlobalUnlock(mem);
             ReleaseStgMedium(&mut medium);
             assert_eq!(
-                crate::file_clipboard_win::paths_from_drop(&bytes),
+                crate::file_clipboard::windows::paths_from_drop(&bytes),
                 vec![a, dir]
             );
         }

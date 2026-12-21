@@ -15,14 +15,9 @@ use crate::check::{self, CheckOptions};
 use crate::download::{self, VerifiedDownload};
 use crate::error::{Result, UpdateError};
 use crate::install::{self, BackupDisposal};
-#[cfg(any(target_os = "macos", windows))]
-use crate::keys;
-#[cfg(target_os = "macos")]
-use crate::manifest::DEFAULT_APP_ID;
 use crate::manifest::{Channel, Release};
+use crate::platform;
 use crate::prepare::PreparedApp;
-#[cfg(target_os = "macos")]
-use crate::prepare::{self, PrepareOptions};
 
 /// What the updater is doing. The UI shows the latest value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,56 +60,11 @@ pub struct UpdaterConfig {
     pub os_version: Option<check::OsVersion>,
 }
 
-/// Installing updates is not available on this system.
-#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-fn unsupported<T>() -> Result<T> {
-    Err(UpdateError::Disabled(
-        "updates are not available on this system yet".into(),
-    ))
-}
-
-/// The feed URL for the running app. Precedence:
-/// 1. env `MANTA_UPDATE_URL` at run time (testing),
-/// 2. `MantaUpdateFeedURL` in the running bundle's Info.plist,
-/// 3. `MANTA_UPDATE_URL` at compile time, else `https://manta-filemanager.com/updates/update.json`.
-/// Windows: `MANTA_UPDATE_URL` at run time (testing), else the Windows
-/// feed built in.
-#[cfg(windows)]
+/// The feed URL for the running app, `None` where there is none. Each system
+/// has its own feed and its own way to name another one (see
+/// [`crate::platform`]).
 pub fn configured_feed_url() -> Option<String> {
-    std::env::var("MANTA_UPDATE_URL")
-        .ok()
-        .map(|u| u.trim().to_string())
-        .filter(|u| !u.is_empty())
-        .or_else(crate::windows::built_in_feed_url)
-}
-
-/// No updates on other systems: there is no feed.
-#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-pub fn configured_feed_url() -> Option<String> {
-    None
-}
-
-/// Linux: the user's feed, else the Linux feed built in.
-#[cfg(target_os = "linux")]
-pub fn configured_feed_url() -> Option<String> {
-    // Never the Mac feed (see `crate::linux`).
-    crate::linux::feed_settings().map(|s| s.feed_url)
-}
-
-/// See above (the macOS build).
-#[cfg(target_os = "macos")]
-pub fn configured_feed_url() -> Option<String> {
-    let nonempty = |s: String| Some(s.trim().to_string()).filter(|s| !s.is_empty());
-    if let Some(u) = std::env::var("MANTA_UPDATE_URL").ok().and_then(nonempty) {
-        return Some(u);
-    }
-    let exe = std::env::current_exe().ok()?;
-    if let Some(b) = install::bundle_of_executable(&exe.canonicalize().unwrap_or(exe)) {
-        if let Some(u) = bundle::read_bundle_info(&b).ok().and_then(|i| i.feed_url) {
-            return Some(u);
-        }
-    }
-    nonempty(env!("MANTA_UPDATE_URL_EMBEDDED").to_string())
+    platform::feed_url()
 }
 
 /// The running app's version: `CFBundleShortVersionString` of its bundle, else `fallback`
@@ -130,101 +80,12 @@ pub fn current_version(fallback: &str) -> Version {
 }
 
 impl UpdaterConfig {
-    /// Config for the running app: built-in key, configured feed URL, version
+    /// Config for the running app: the system's key and feed, the version
     /// from the bundle. `Err(Disabled)` explains why updates are off (no key,
     /// no feed URL, invalid URL). Location problems (DMG, `cargo run`) are
     /// reported later, at install time, so checking still works there.
-    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-    pub fn for_running_app(_channel: Channel, _fallback_version: &str) -> Result<UpdaterConfig> {
-        Err(UpdateError::Disabled(
-            "updates are not available on this system yet".into(),
-        ))
-    }
-
-    /// Windows: the built-in key and the Windows feed.
-    #[cfg(windows)]
     pub fn for_running_app(channel: Channel, fallback_version: &str) -> Result<UpdaterConfig> {
-        let public_key = keys::embedded_public_key()?;
-        let feed_url = configured_feed_url().ok_or_else(|| {
-            UpdateError::Disabled(
-                "no update feed URL configured (MANTA_UPDATE_URL at build time)".into(),
-            )
-        })?;
-        check::validate_url(&feed_url).map_err(|e| UpdateError::Disabled(e.to_string()))?;
-        let download_dir = dirs::cache_dir()
-            .unwrap_or_else(std::env::temp_dir)
-            .join("Manta")
-            .join("updates");
-        Ok(UpdaterConfig {
-            feed_url,
-            app_id: crate::windows::APP_ID.to_string(),
-            current_version: current_version(fallback_version),
-            channel,
-            public_key,
-            download_dir,
-            bundle_path: None,
-            backup: BackupDisposal::Trash,
-            relaunch: true,
-            os_version: None,
-        })
-    }
-
-    /// Linux: the user's feed and key, else the ones built in.
-    #[cfg(target_os = "linux")]
-    pub fn for_running_app(channel: Channel, fallback_version: &str) -> Result<UpdaterConfig> {
-        // A feed and its key belong together; without both updates are
-        // off (the Mac feed is not for this system).
-        let settings = crate::linux::feed_settings().ok_or_else(|| {
-            UpdateError::Disabled(format!(
-                "no update feed configured ({})",
-                crate::linux::FEED_FILE
-            ))
-        })?;
-        let public_key = crate::linux::public_key(&settings)?;
-        check::validate_url(&settings.feed_url)
-            .map_err(|e| UpdateError::Disabled(e.to_string()))?;
-        let download_dir = dirs::cache_dir()
-            .unwrap_or_else(std::env::temp_dir)
-            .join("Manta/updates");
-        Ok(UpdaterConfig {
-            feed_url: settings.feed_url,
-            app_id: crate::linux::APP_ID.to_string(),
-            current_version: current_version(fallback_version),
-            channel,
-            public_key,
-            download_dir,
-            bundle_path: None,
-            backup: BackupDisposal::Trash,
-            relaunch: true,
-            os_version: None,
-        })
-    }
-
-    /// See above (the macOS build).
-    #[cfg(target_os = "macos")]
-    pub fn for_running_app(channel: Channel, fallback_version: &str) -> Result<UpdaterConfig> {
-        let public_key = keys::embedded_public_key()?;
-        let feed_url = configured_feed_url().ok_or_else(|| {
-            UpdateError::Disabled(
-                "no update feed URL configured (MANTA_UPDATE_URL at build time)".into(),
-            )
-        })?;
-        check::validate_url(&feed_url).map_err(|e| UpdateError::Disabled(e.to_string()))?;
-        let download_dir = dirs::cache_dir()
-            .unwrap_or_else(std::env::temp_dir)
-            .join("Manta/updates");
-        Ok(UpdaterConfig {
-            feed_url,
-            app_id: DEFAULT_APP_ID.to_string(),
-            current_version: current_version(fallback_version),
-            channel,
-            public_key,
-            download_dir,
-            bundle_path: None,
-            backup: BackupDisposal::Trash,
-            relaunch: true,
-            os_version: check::macos_version(),
-        })
+        platform::config_for_running_app(channel, fallback_version)
     }
 }
 
@@ -423,60 +284,13 @@ impl Updater {
         })
     }
 
+    /// Turns the verified download into what the system installs.
     fn prepare_inner(
         inner: &Inner,
         cfg: &UpdaterConfig,
         dl: VerifiedDownload,
     ) -> Result<UpdateStatus> {
-        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-        {
-            let _ = (inner, cfg, dl);
-            Err(UpdateError::Disabled(
-                "updates are not available on this system yet".into(),
-            ))
-        }
-        // On Windows the download is the installer.
-        #[cfg(windows)]
-        {
-            let (path, version) = crate::windows::checked_installer(&dl)?;
-            let prepared = PreparedApp::appimage(path, version, &cfg.app_id)?;
-            let release = dl.release().clone();
-            *inner.download.lock().unwrap() = Some(dl);
-            *inner.prepared.lock().unwrap() = Some(prepared);
-            Ok(UpdateStatus::ReadyToInstall(release))
-        }
-        // On Linux the download is the app: one AppImage file.
-        #[cfg(target_os = "linux")]
-        {
-            let (path, version) = crate::linux::checked_appimage(&dl)?;
-            let prepared = PreparedApp::appimage(path, version, &cfg.app_id)?;
-            let release = dl.release().clone();
-            *inner.download.lock().unwrap() = Some(dl);
-            *inner.prepared.lock().unwrap() = Some(prepared);
-            Ok(UpdateStatus::ReadyToInstall(release))
-        }
-        #[cfg(target_os = "macos")]
-        {
-            Self::prepare_bundle(inner, cfg, dl)
-        }
-    }
-
-    #[cfg(target_os = "macos")]
-    fn prepare_bundle(
-        inner: &Inner,
-        cfg: &UpdaterConfig,
-        dl: VerifiedDownload,
-    ) -> Result<UpdateStatus> {
-        let current = match &cfg.bundle_path {
-            Some(p) => Some(p.clone()),
-            None => install::running_bundle().ok(),
-        };
-        let opts = PrepareOptions {
-            expected_bundle_id: cfg.app_id.clone(),
-            current_bundle: current,
-            work_dir: None,
-        };
-        let prepared = prepare::prepare_with(&dl, &opts)?;
+        let prepared = platform::prepare(cfg, &dl)?;
         let release = dl.release().clone();
         *inner.download.lock().unwrap() = Some(dl);
         *inner.prepared.lock().unwrap() = Some(prepared);
@@ -509,76 +323,10 @@ impl Updater {
                 .take()
                 .ok_or_else(|| UpdateError::Install("nothing prepared".into()))?;
             inner.set(UpdateStatus::Installing);
-            // Windows: the installer does the work once Manta has quit, and
-            // starts Manta again if asked to. It deletes itself afterwards,
-            // so the download stays until then.
-            #[cfg(windows)]
-            {
-                let target = match &cfg.bundle_path {
-                    Some(p) => p.clone(),
-                    None => crate::windows::running_installation()
-                        .map_err(|p| UpdateError::Location(crate::windows::problem_text(&p)))?,
-                };
-                crate::windows::installed_folder(&target)
-                    .map_err(|p| UpdateError::Location(crate::windows::problem_text(&p)))?;
-                crate::windows::install_after_exit(
-                    std::process::id(),
-                    &prepared.app_path,
-                    cfg.relaunch,
-                )
-                .map_err(|e| UpdateError::Install(format!("could not start the installer: {e}")))?;
-                inner.download.lock().unwrap().take();
-                return Ok(UpdateStatus::Installed {
-                    relaunch: cfg.relaunch,
-                });
-            }
-            #[cfg(not(windows))]
-            {
-                #[cfg(target_os = "macos")]
-                let outcome = {
-                    let target = match &cfg.bundle_path {
-                        Some(p) => p.clone(),
-                        None => install::running_bundle()?,
-                    };
-                    let mut plan = install::install(prepared, &target)?;
-                    plan.backup = cfg.backup;
-                    plan.apply()?
-                };
-                #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-                let outcome: install::InstallOutcome = {
-                    let _ = (&cfg, prepared);
-                    unsupported()?
-                };
-                // Linux: the AppImage file is replaced.
-                #[cfg(target_os = "linux")]
-                let outcome = {
-                    let target = match &cfg.bundle_path {
-                        Some(p) => p.clone(),
-                        None => crate::linux::running_appimage()
-                            .map_err(|p| UpdateError::Location(crate::linux::problem_text(&p)))?,
-                    };
-                    crate::linux::replace(&prepared.app_path, &target, cfg.backup)?
-                };
-                if let Some(d) = inner.download.lock().unwrap().take() {
-                    let _ = std::fs::remove_file(d.path());
-                }
-                #[cfg(target_os = "macos")]
-                let relaunch = install::relaunch_after_exit;
-                #[cfg(target_os = "linux")]
-                let relaunch = crate::linux::relaunch_after_exit;
-                #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-                let relaunch = install::relaunch_after_exit;
-                if cfg.relaunch {
-                    relaunch(std::process::id(), &outcome.installed).map_err(|e| {
-                        UpdateError::Install(format!(
-                            "installed, but could not schedule the relaunch: {e}"
-                        ))
-                    })?;
-                }
-                Ok(UpdateStatus::Installed {
-                    relaunch: cfg.relaunch,
-                })
-            }
+            platform::install(&cfg, prepared, &inner.download)?;
+            Ok(UpdateStatus::Installed {
+                relaunch: cfg.relaunch,
+            })
         })
     }
 
@@ -589,73 +337,14 @@ impl Updater {
     }
 
     /// [`Updater::install_blocker`] as a value (to explain it in the UI's language).
-    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     pub fn location_problem(&self) -> Option<install::LocationProblem> {
-        None
-    }
-
-    /// Windows: only a copy that was installed can be updated.
-    #[cfg(windows)]
-    pub fn location_problem(&self) -> Option<install::LocationProblem> {
-        match self.config().bundle_path {
-            Some(p) => crate::windows::installed_folder(&p).err(),
-            None => crate::windows::running_installation().err(),
-        }
-    }
-
-    /// Linux: the AppImage file and its folder.
-    #[cfg(target_os = "linux")]
-    pub fn location_problem(&self) -> Option<install::LocationProblem> {
-        match self.config().bundle_path {
-            Some(p) => crate::linux::check_target(&p).err(),
-            None => crate::linux::running_appimage().err(),
-        }
-    }
-
-    /// See above (the macOS build).
-    #[cfg(target_os = "macos")]
-    pub fn location_problem(&self) -> Option<install::LocationProblem> {
-        let bundle = match self.config().bundle_path {
-            Some(p) => Some(p),
-            None => std::env::current_exe()
-                .ok()
-                .and_then(|e| install::bundle_of_executable(&e.canonicalize().unwrap_or(e))),
-        };
-        let ro = bundle.as_deref().is_some_and(install::is_read_only);
-        install::check_location(bundle.as_deref(), ro).err()
+        platform::location_problem(&self.config())
     }
 
     /// Location problem that would block installing, checked up front so the
     /// UI can explain it before downloading (`None`: fine).
-    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     pub fn install_blocker(&self) -> Option<String> {
-        None
-    }
-
-    /// Windows: see [`Updater::location_problem`].
-    #[cfg(windows)]
-    pub fn install_blocker(&self) -> Option<String> {
-        self.location_problem()
-            .map(|p| crate::windows::problem_text(&p))
-    }
-
-    /// Linux: see [`Updater::location_problem`].
-    #[cfg(target_os = "linux")]
-    pub fn install_blocker(&self) -> Option<String> {
-        self.location_problem()
-            .map(|p| crate::linux::problem_text(&p))
-    }
-
-    /// See above (the macOS build).
-    #[cfg(target_os = "macos")]
-    pub fn install_blocker(&self) -> Option<String> {
-        let cfg = self.config();
-        match &cfg.bundle_path {
-            Some(p) => install::check_location(Some(p), install::is_read_only(p))
-                .err()
-                .map(|e| e.to_string()),
-            None => install::running_bundle().err().map(|e| e.to_string()),
-        }
+        platform::install_blocker(&self.config())
     }
 }
 
@@ -663,5 +352,6 @@ impl Updater {
 pub fn default_download_dir() -> PathBuf {
     dirs::cache_dir()
         .unwrap_or_else(std::env::temp_dir)
-        .join("Manta/updates")
+        .join("Manta")
+        .join("updates")
 }

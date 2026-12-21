@@ -835,6 +835,7 @@ fn move_to_trash(path: &Path) -> bool {
     let Some(trash) = dirs_home().map(|h| h.join(".Trash")) else {
         return false;
     };
+    use std::os::unix::fs::MetadataExt as _;
     let same_dev = |a: &Path, b: &Path| {
         Some(std::fs::metadata(a).ok()?.dev() == std::fs::metadata(b).ok()?.dev())
     };

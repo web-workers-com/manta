@@ -154,21 +154,23 @@ pub fn icloud_app(folder: &Path) -> Option<PathBuf> {
         .clone()
 }
 
+// The system's part: `quicklook` (a thumbnail or an icon of a local file),
+// `can_quicklook` and `app_for_bundle_id`, the same three on every system.
+#[cfg(target_os = "linux")]
+pub(crate) mod linux;
 #[cfg(target_os = "macos")]
-fn app_for_bundle_id(id: &str) -> Option<PathBuf> {
-    use objc2_app_kit::NSWorkspace;
-    use objc2_foundation::NSString;
-    objc2::rc::autoreleasepool(|_| {
-        let url = NSWorkspace::sharedWorkspace()
-            .URLForApplicationWithBundleIdentifier(&NSString::from_str(id))?;
-        Some(PathBuf::from(url.path()?.to_string()))
-    })
-}
+mod macos;
+#[cfg(windows)]
+mod windows;
 
-#[cfg(not(target_os = "macos"))]
-fn app_for_bundle_id(_id: &str) -> Option<PathBuf> {
-    None
-}
+#[cfg(target_os = "linux")]
+use linux as sys;
+#[cfg(target_os = "macos")]
+use macos as sys;
+#[cfg(windows)]
+use windows as sys;
+
+use sys::{app_for_bundle_id, quicklook};
 
 /// How an icon file is drawn: an app bundle's icon, or the image of an
 /// `.icns` file (a volume's custom icon).
@@ -209,14 +211,8 @@ pub fn method_for(e: &Entry) -> Option<Method> {
     if !ql {
         return None;
     }
-    // On Linux "Quick Look" is the desktop's thumbnailer for the file's
-    // type, where one is installed (`desktop_thumbs.rs`).
-    #[cfg(target_os = "linux")]
-    if !crate::desktop_thumbs::can_thumbnail(std::path::Path::new(&e.name)) {
-        return None;
-    }
-    // Nothing draws these on other systems.
-    if cfg!(not(any(target_os = "macos", target_os = "linux", windows))) {
+    // Not every system draws every type (Linux needs a thumbnailer for it).
+    if !sys::can_quicklook(&e.name) {
         return None;
     }
     Some(Method::QuickLook)
@@ -787,125 +783,6 @@ fn type_stand_in(ext: &str) -> Result<PathBuf, String> {
         std::fs::write(&path, b"").map_err(|e| e.to_string())?;
     }
     Ok(path)
-}
-
-/// A Quick Look thumbnail of a local file (PDF, video, HEIC, document …).
-#[cfg(target_os = "macos")]
-fn quicklook(path: &Path, px: u32, icon: bool) -> Result<image::RgbaImage, String> {
-    use block2::RcBlock;
-    use objc2::AllocAnyThread;
-    use objc2_core_foundation::CGSize;
-    use objc2_foundation::{NSError, NSString, NSURL};
-    use objc2_quick_look_thumbnailing::{
-        QLThumbnailGenerationRequest, QLThumbnailGenerationRequestRepresentationTypes,
-        QLThumbnailGenerator, QLThumbnailRepresentation,
-    };
-
-    let (tx, rx) = mpsc::channel::<Result<image::RgbaImage, String>>();
-    let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
-    // SAFETY: plain calls into QuickLookThumbnailing; the request and the
-    // block live until the generator calls back (we wait for it below).
-    unsafe {
-        let req = QLThumbnailGenerationRequest::initWithFileAtURL_size_scale_representationTypes(
-            QLThumbnailGenerationRequest::alloc(),
-            &url,
-            CGSize {
-                width: px as f64,
-                height: px as f64,
-            },
-            1.0,
-            if icon {
-                QLThumbnailGenerationRequestRepresentationTypes::Icon
-            } else {
-                QLThumbnailGenerationRequestRepresentationTypes::Thumbnail
-            },
-        );
-        let block = RcBlock::new(
-            move |rep: *mut QLThumbnailRepresentation, _err: *mut NSError| {
-                let out = match rep.as_ref() {
-                    Some(rep) => cgimage_rgba(&rep.CGImage()),
-                    None => Err("no thumbnail".to_string()),
-                };
-                let _ = tx.send(out);
-            },
-        );
-        QLThumbnailGenerator::sharedGenerator()
-            .generateBestRepresentationForRequest_completionHandler(&req, &block);
-        rx.recv_timeout(Duration::from_secs(15))
-            .map_err(|_| "Quick Look timed out".to_string())?
-    }
-}
-
-/// Windows: what Explorer shows, from the shell (`thumbs_win.rs`).
-#[cfg(windows)]
-fn quicklook(path: &Path, px: u32, icon: bool) -> Result<image::RgbaImage, String> {
-    crate::thumbs_win::shell_image(path, px, icon)
-}
-
-/// No thumbnail service on this system.
-#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-fn quicklook(_path: &Path, _px: u32, _icon: bool) -> Result<image::RgbaImage, String> {
-    Err("no thumbnail service on this system".into())
-}
-
-/// Linux: the desktop's thumbnailers. Icons of apps and file types are a
-/// Quick Look service without a counterpart; Manta's own symbols stay.
-#[cfg(target_os = "linux")]
-fn quicklook(path: &Path, px: u32, icon: bool) -> Result<image::RgbaImage, String> {
-    if icon {
-        return Err("system icons are macOS only".into());
-    }
-    crate::desktop_thumbs::thumbnail(path, px)
-}
-
-/// Draw a CGImage into an RGBA buffer (un-premultiplied for `image`).
-#[cfg(target_os = "macos")]
-fn cgimage_rgba(cg: &objc2_core_graphics::CGImage) -> Result<image::RgbaImage, String> {
-    use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-    use objc2_core_graphics::{
-        CGBitmapContextCreate, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo,
-        CGImageByteOrderInfo,
-    };
-    let w = CGImage::width(Some(cg));
-    let h = CGImage::height(Some(cg));
-    if w == 0 || h == 0 || w > 8192 || h > 8192 {
-        return Err(format!("bad thumbnail size {w}×{h}"));
-    }
-    let mut buf = vec![0u8; w * h * 4];
-    let space = CGColorSpace::new_device_rgb().ok_or("no colour space")?;
-    // SAFETY: `buf` outlives the context, which is dropped before reading.
-    unsafe {
-        let ctx = CGBitmapContextCreate(
-            buf.as_mut_ptr().cast(),
-            w,
-            h,
-            8,
-            w * 4,
-            Some(&space),
-            CGImageAlphaInfo::PremultipliedLast.0 | CGImageByteOrderInfo::Order32Big.0,
-        )
-        .ok_or("no bitmap context")?;
-        CGContext::draw_image(
-            Some(&ctx),
-            CGRect {
-                origin: CGPoint { x: 0.0, y: 0.0 },
-                size: CGSize {
-                    width: w as f64,
-                    height: h as f64,
-                },
-            },
-            Some(cg),
-        );
-    }
-    for px in buf.as_chunks_mut::<4>().0 {
-        let a = px[3] as u32;
-        if a > 0 && a < 255 {
-            for c in &mut px[..3] {
-                *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
-            }
-        }
-    }
-    image::RgbaImage::from_raw(w as u32, h as u32, buf).ok_or_else(|| "bad buffer".to_string())
 }
 
 #[cfg(test)]

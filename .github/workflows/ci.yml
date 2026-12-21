@@ -21,7 +21,7 @@ jobs:
     name: Linux (clippy, tests)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -54,27 +54,29 @@ jobs:
           MANTA_TEST_WAIT_SECS: "120"
         run: scripts/test.sh
 
-  # Windows is not supported yet (docs/cross-platform.md): this job shows how
-  # far the build gets and may fail until the Windows code is in place.
+  # Windows: clippy over everything, warnings as errors. The tests run on the
+  # maintainer's Windows machine before a release (docs/cross-platform.md): the
+  # UI tests have not been tried on a runner without a graphics card yet.
   windows:
-    name: Windows (check)
+    name: Windows (clippy)
     runs-on: windows-2025
-    continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
       - uses: Swatinem/rust-cache@v2.7.8
 
-      - name: Check
-        run: cargo check --workspace --all-targets
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
   check:
     name: macOS (fmt, clippy, tests)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: dtolnay/rust-toolchain@stable
         with:
