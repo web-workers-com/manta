@@ -2,6 +2,9 @@
 
 Tous les raccourcis de Manta en un coup d’œil, regroupés par thème. La palette de commandes (**⇧⌘P**) affiche le raccourci de chaque commande à côté de celle-ci – celles des plug-ins aussi. La barre des menus liste également chaque commande avec son raccourci (**Fichier**, **Édition**, **Présentation**, **Aller**, **Fenêtre**), comme le Finder – ainsi, les apps qui affichent les raccourcis de l’app active trouvent tous ceux de Manta. Un clic sur une commande de menu l’exécute.
 
+> [!NOTE]
+> Les raccourcis sont écrits ici avec les symboles du Mac. Sous Linux et Windows, ⌘ et ⌃ sont la touche Ctrl, ⌥ est Alt et ⇧ est Maj ; il n’y a pas de barre des menus sur ces systèmes. Voir [Manta sous Linux](21-linux.md#tasten-linux) et [Manta sous Windows](22-windows.md#tasten-windows).
+
 Symboles : **⌘** Commande · **⇧** Maj · **⌥** Option · **⌃** Contrôle · **↩** Retour · **⌫** Suppr. arrière · **⌦** Suppr. avant · **⇥** Tab
 
 ## Général {#allgemein}

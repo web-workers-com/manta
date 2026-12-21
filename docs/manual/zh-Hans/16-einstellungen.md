@@ -128,3 +128,5 @@ Manta 遵循**系统设置 › 辅助功能**中的设置，不需要单独的�
 
 > [!TIP]
 > 要将 Manta 迁移到另一台 Mac，请在 Manta 未运行时拷贝此文件夹。
+
+在 Linux 上，这个文件夹是 `~/.config/Manta`（`transfers.json` 位于 `~/.local/share/Manta`），缩略图位于 `~/.cache/Manta/thumbs`。在 Windows 上是 `%APPDATA%\Manta`，缩略图位于 `%LOCALAPPDATA%\Manta\thumbs`。

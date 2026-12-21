@@ -128,3 +128,5 @@ Las miniaturas se guardan aparte, en `~/Library/Caches/Manta/thumbs`, y se puede
 
 > [!TIP]
 > Para trasladar Manta a otro Mac, copia esta carpeta mientras Manta no está abierto.
+
+En Linux esta carpeta es `~/.config/Manta` (`transfers.json` está en `~/.local/share/Manta`) y las miniaturas están en `~/.cache/Manta/thumbs`. En Windows es `%APPDATA%\Manta` y las miniaturas están en `%LOCALAPPDATA%\Manta\thumbs`.

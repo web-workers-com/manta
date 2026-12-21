@@ -138,6 +138,9 @@ Bon à savoir :
 
 ![Fenêtre de connexion SMB avec la liste des partages](images/connect-smb.png)
 
+> [!NOTE]
+> Cette section décrit le Mac. Sous Linux, Manta connecte les partages SMB via GVfs ([Manta sous Linux](21-linux.md#anders)). Sous Windows, Manta ne connecte pas encore lui-même les partages SMB : connectez le partage comme lecteur réseau dans l’Explorateur de fichiers, il apparaît alors sous **Appareils** ([Manta sous Windows](22-windows.md#anders-windows)).
+
 ### Volumes réseau dans la barre latérale {#netzwerk-volumes}
 
 Les partages connectés dans le Finder (SMB, AFP, NFS, WebDAV) apparaissent sous **Appareils** avec une icône réseau. Survolez-en un et cliquez sur l’icône d’éjection (**Éjecter**) pour le démonter. Après avoir monté quelque chose de nouveau, cliquez sur la flèche à côté de **Appareils**.

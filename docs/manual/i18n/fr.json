@@ -427,7 +427,37 @@
         "secret service",
         "gvfs",
         "bubblewrap",
-        "source de mises à jour"
+        "source de mises à jour",
+        "glibc",
+        "x11",
+        "wayland",
+        "locate"
+      ]
+    },
+    "windows": {
+      "title": "Manta sous Windows",
+      "keywords": [
+        "windows",
+        "windows 10",
+        "windows 11",
+        "programme d’installation",
+        "exécuter quand même",
+        "style des symboles",
+        "ctrl",
+        "noms des touches",
+        "corbeille",
+        "remettre",
+        "gestionnaire d’informations d’identification",
+        "explorateur de fichiers",
+        "lettre de lecteur",
+        "lecteur réseau",
+        "recherche windows",
+        "smartscreen",
+        "powershell",
+        "onedrive",
+        "sandbox",
+        "unc",
+        "setup"
       ]
     }
   }

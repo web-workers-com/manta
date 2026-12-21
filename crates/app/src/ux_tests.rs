@@ -2321,19 +2321,26 @@ fn context_menu_creates_inside_the_clicked_folder() {
         ("New Folder in “Design”", false, "Made Inside"),
         ("New File in “Design”", true, "made-inside.txt"),
     ] {
-        select(&mut h, Side::Left, &["Design"]);
-        h.run_steps(2);
-        let pos = egui::pos2(330.0, row_y(&mut h, "Design"));
-        h.hover_at(pos);
-        for pressed in [true, false] {
-            h.event(egui::Event::PointerButton {
-                pos,
-                button: egui::PointerButton::Secondary,
-                pressed,
-                modifiers: Default::default(),
-            });
-        }
-        h.run_steps(3);
+        // After the first item was made, the listing may still be
+        // settling: under load (the whole suite on Windows) the menu of
+        // a single right-click was not there three frames later. The
+        // click is repeated until the menu shows.
+        wait_until(&mut h, "the folder's context menu", |h| {
+            select(h, Side::Left, &["Design"]);
+            h.run_steps(2);
+            let pos = egui::pos2(330.0, row_y(h, "Design"));
+            h.hover_at(pos);
+            for pressed in [true, false] {
+                h.event(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Secondary,
+                    pressed,
+                    modifiers: Default::default(),
+                });
+            }
+            h.run_steps(3);
+            h.query_by_label_contains(item).is_some()
+        });
         h.get_by_label_contains(item).click();
         h.run_steps(2);
         let Some(Dialog::Name(f)) = &mut app(&mut h).dialog else {

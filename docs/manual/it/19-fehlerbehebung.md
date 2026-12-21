@@ -23,6 +23,8 @@ Ogni messaggio di errore che Manta ti mostra si trova lì con l’errore tecnico
 
 I plug-in hanno log propri: **Impostazioni** → **Plug-in** → **Mostra log** sulla scheda del plug-in.
 
+Su Linux il file di log si trova in `~/.local/share/Manta/logs/manta.log`, su Windows in `%LOCALAPPDATA%\Manta\logs\manta.log`. I rapporti di crash sono nella stessa cartella. Lì non c’è una barra dei menu: il comando della palette dei comandi apre la cartella nel gestore file del sistema.
+
 ## Segnalare un bug {#fehler-melden}
 
 Hai trovato un bug? Segnalalo su GitHub: il modo più semplice è **Aiuto** → **Segnala un problema…** (anche nella palette dei comandi, digitando “bug” o “errore”, e in **Impostazioni** → **Generali** → **Informazioni su Manta** → **Segnalazioni**). Manta apre nel browser il modulo per le segnalazioni di bug con la versione di Manta, la versione di macOS e il chip (Apple silicon o Intel) già compilati. Manta di per sé non invia nulla: vedi il modulo e decidi tu cosa inviare. Ti serve un account GitHub gratuito.
@@ -73,6 +75,8 @@ Al successivo avvio, Manta mostra una sola volta un avviso in basso a destra: **
 Se **Apri comunque** non c’è, avvia di nuovo Manta e guarda subito dopo: il pulsante resta solo per circa un’ora. Tutti i passaggi con le immagini, e la via dal Terminale, sono in [Il primo avvio: Gatekeeper](01-erste-schritte.md#gatekeeper).
 
 Prima di macOS 15: clic destro (o clic con Ctrl) su Manta nella cartella **Applicazioni** → **Apri** → **Apri**.
+
+Su Windows l’equivalente è l’avviso di SmartScreen al primo avvio del programma di installazione; vedi [Manta su Windows](22-windows.md#installieren-windows).
 
 ## “macOS ha bloccato l’accesso” {#berechtigungen}
 
@@ -167,6 +171,8 @@ Vedi [Sospendere e riprendere i trasferimenti](05-dateien.md#pausieren).
 
 Vedi [Aggiornamenti](17-updates.md#blockiert). Di solito Manta non viene eseguito dalla cartella **Applicazioni**.
 
+Su Linux e Windows i motivi sono altri; vedi [Manta su Linux](21-linux.md#updates-linux) e [Manta su Windows](22-windows.md#updates-windows).
+
 ## Cloud: “Rimuovi download” non funziona {#cloud}
 
 Per Google Drive, OneDrive, Dropbox e altri decide l’app del fornitore. Usa il Finder: clic destro → **Rimuovi download**. Vedi [Archiviazione cloud](09-cloud.md#download-entfernen).
@@ -184,3 +190,5 @@ Come ultima risorsa:
 3. Avvia Manta. Partirà come se fosse la prima volta.
 
 I tuoi Preferiti e le tue azioni rapide si trovano ancora nella cartella rinominata.
+
+Su Linux la cartella è `~/.config/Manta`, su Windows `%APPDATA%\Manta`.

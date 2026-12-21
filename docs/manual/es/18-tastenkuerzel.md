@@ -2,6 +2,9 @@
 
 Todos los atajos de Manta de un vistazo, agrupados por tema. La paleta de comandos (**⇧⌘P**) muestra el atajo de cada comando a su lado, también los de los plugins. La barra de menús también enumera todos los comandos con su atajo (**Archivo**, **Edición**, **Visualización**, **Ir**, **Ventana**), como Finder; así, las apps que muestran los atajos de la app activa encuentran todos los de Manta. Al hacer clic en un comando del menú, se ejecuta.
 
+> [!NOTE]
+> Aquí los atajos están escritos con los símbolos del Mac. En Linux y Windows, ⌘ y ⌃ son la tecla Ctrl, ⌥ es Alt y ⇧ es Mayús; allí no hay barra de menús. Consulta [Manta en Linux](21-linux.md#tasten-linux) y [Manta en Windows](22-windows.md#tasten-windows).
+
 Símbolos: **⌘** Comando · **⇧** Mayúsculas · **⌥** Opción · **⌃** Control · **↩** Retorno · **⌫** Borrar (retroceso) · **⌦** Borrar hacia delante · **⇥** Tabulador
 
 ## General {#allgemein}

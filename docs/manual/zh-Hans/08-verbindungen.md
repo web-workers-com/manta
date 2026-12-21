@@ -138,6 +138,9 @@ FTP 使用两个连接：一个用于登录和命令，另一个（“数据通�
 
 ![显示共享点列表的 SMB 连接对话框](images/connect-smb.png)
 
+> [!NOTE]
+> 本节介绍的是 Mac。在 Linux 上，Manta 通过 GVfs 连接 SMB 共享（[在 Linux 上使用 Manta](21-linux.md#anders)）。在 Windows 上，Manta 还不能自己连接 SMB 共享：请在文件资源管理器中把共享映射为网络驱动器，它随后会出现在 **设备** 下（[在 Windows 上使用 Manta](22-windows.md#anders-windows)）。
+
 ### 边栏中的网络宗卷 {#netzwerk-volumes}
 
 你在 Finder 中连接的共享点（SMB、AFP、NFS、WebDAV）会以网络图标显示在 **设备** 下。将指针悬停在其上并点按推出图标（**推出**）即可卸载。装载了新的内容后，请点按 **设备** 旁边的箭头。

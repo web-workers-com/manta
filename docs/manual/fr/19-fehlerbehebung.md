@@ -23,6 +23,8 @@ Chaque message d’erreur que Manta vous affiche y figure, avec l’erreur techn
 
 Les plug-ins ont leurs propres journaux : **Réglages** → **Plug-ins** → **Afficher le journal** sur la carte du plug-in.
 
+Sous Linux, le fichier journal se trouve dans `~/.local/share/Manta/logs/manta.log` ; sous Windows, dans `%LOCALAPPDATA%\Manta\logs\manta.log`. Les rapports de plantage sont dans le même dossier. Il n’y a pas de barre des menus sur ces systèmes : la commande de la palette de commandes ouvre le dossier dans le gestionnaire de fichiers du système.
+
 ## Signaler un bug {#fehler-melden}
 
 Vous avez trouvé un bug ? Signalez-le sur GitHub – le plus simple est **Aide** → **Signaler un problème…** (également dans la palette de commandes – tapez « bug » – et dans **Réglages** → **Général** → **À propos de Manta** → **Commentaires**). Manta ouvre le formulaire de rapport de bug dans votre navigateur, avec la version de Manta, la version de macOS et la puce (Apple silicon ou Intel) déjà renseignées. Manta lui-même n’envoie rien : vous voyez le formulaire et décidez de ce que vous envoyez. Il vous faut un compte GitHub gratuit.
@@ -73,6 +75,8 @@ Au prochain lancement, Manta affiche une seule fois un avis en bas à droite : 
 S’il n’y a pas de bouton **Ouvrir quand même**, relancez Manta et regardez juste après : le bouton ne reste qu’environ une heure. Toutes les étapes en images, et la méthode par Terminal, se trouvent dans [Le premier lancement : Gatekeeper](01-erste-schritte.md#gatekeeper).
 
 Avant macOS 15 : clic droit (ou Contrôle-clic) sur Manta dans le dossier **Applications** → **Ouvrir** → **Ouvrir**.
+
+Sous Windows, l’équivalent est le message de SmartScreen au premier lancement du programme d’installation ; voir [Manta sous Windows](22-windows.md#installieren-windows).
 
 ## « macOS a bloqué l’accès » {#berechtigungen}
 
@@ -167,6 +171,8 @@ Voir [Suspendre et reprendre les transferts](05-dateien.md#pausieren).
 
 Voir [Mises à jour](17-updates.md#blockiert). Le plus souvent, Manta n’est pas exécuté depuis le dossier **Applications**.
 
+Sous Linux et Windows, les raisons sont autres ; voir [Manta sous Linux](21-linux.md#updates-linux) et [Manta sous Windows](22-windows.md#updates-windows).
+
 ## Cloud : « Supprimer le téléchargement » ne fonctionne pas {#cloud}
 
 Pour Google Drive, OneDrive, Dropbox et les autres, c’est l’app du fournisseur qui décide. Utilisez le Finder : clic droit → **Supprimer le téléchargement**. Voir [Stockage cloud](09-cloud.md#download-entfernen).
@@ -184,3 +190,5 @@ En dernier recours :
 3. Lancez Manta. Il démarre comme s’il s’agissait du premier lancement.
 
 Vos favoris et vos actions rapides se trouvent toujours dans le dossier renommé.
+
+Sous Linux, ce dossier est `~/.config/Manta` ; sous Windows, `%APPDATA%\Manta`.

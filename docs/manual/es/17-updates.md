@@ -2,6 +2,9 @@
 
 Manta busca discretamente una versión nueva en cada arranque y solo la instala si estás de acuerdo. Este capítulo explica cómo funciona, qué se envía por la red y qué hacer si una actualización falla.
 
+> [!NOTE]
+> Este capítulo describe el Mac, donde Manta sustituye la app. En Linux sustituye el archivo AppImage y en Windows ejecuta su instalador; lo que hace falta para ello se explica en [Manta en Linux](21-linux.md#updates-linux) y [Manta en Windows](22-windows.md#updates-windows). Allí no hay barra de menús: **Buscar actualizaciones…** está en la paleta de comandos.
+
 ## Cómo te enteras de una actualización {#hinweis}
 
 Cuando hay una versión nueva, ves:

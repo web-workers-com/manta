@@ -23,6 +23,8 @@ Manta 向你显示的每条错误信息都会连同技术错误、路径和位�
 
 插件有自己的日志：**设置** → **插件** → 插件卡片上的 **显示日志**。
 
+在 Linux 上，日志文件位于 `~/.local/share/Manta/logs/manta.log`；在 Windows 上位于 `%LOCALAPPDATA%\Manta\logs\manta.log`。崩溃报告在同一个文件夹中。这些系统上没有菜单栏：命令面板中的命令会在系统的文件管理器中打开该文件夹。
+
 ## 报告错误 {#fehler-melden}
 
 发现了错误？请在 GitHub 上报告。最简单的方法是 **帮助** → **报告问题…**（也可以在命令面板中输入“bug”或“错误”，或者在 **设置** → **通用** → **关于 Manta** → **反馈** 中找到）。Manta 会在浏览器中打开错误报告表单，并预先填好 Manta 版本、macOS 版本和芯片（Apple 芯片或 Intel）。Manta 本身不会发送任何内容：你会看到表单，并自行决定提交什么。你需要一个免费的 GitHub 账户。
@@ -73,6 +75,8 @@ Manta 向你显示的每条错误信息都会连同技术错误、路径和位�
 如果没有 **仍要打开**，请再次启动 Manta 并立即查看，此按钮只保留约一小时。所有步骤的图示以及通过终端的方法，请参阅[首次启动：Gatekeeper](01-erste-schritte.md#gatekeeper)。
 
 macOS 15 之前：在 **应用程序** 文件夹中右键点按（或按住 Control 键点按）Manta → **打开** → **打开**。
+
+在 Windows 上，与之对应的是首次运行安装程序时 SmartScreen 的提示；见[在 Windows 上使用 Manta](22-windows.md#installieren-windows)。
 
 ## “macOS 阻止了访问” {#berechtigungen}
 
@@ -167,6 +171,8 @@ macOS 15 之前：在 **应用程序** 文件夹中右键点按（或按住 Cont
 
 请参阅[更新](17-updates.md#blockiert)。通常是因为 Manta 不是从“应用程序”文件夹运行的。
 
+在 Linux 和 Windows 上原因有所不同；见[在 Linux 上使用 Manta](21-linux.md#updates-linux)和[在 Windows 上使用 Manta](22-windows.md#updates-windows)。
+
 ## 云端：“移除下载”不起作用 {#cloud}
 
 对于 Google Drive、OneDrive、Dropbox 等，由服务提供商的 App 决定。请使用访达：右键点按 → **移除下载项**。请参阅[云存储](09-cloud.md#download-entfernen)。
@@ -184,3 +190,5 @@ macOS 15 之前：在 **应用程序** 文件夹中右键点按（或按住 Cont
 3. 启动 Manta。它会像首次启动一样运行。
 
 你的个人收藏和快速操作仍保存在重新命名后的文件夹中。
+
+在 Linux 上，这个文件夹是 `~/.config/Manta`；在 Windows 上是 `%APPDATA%\Manta`。

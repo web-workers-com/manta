@@ -128,3 +128,5 @@ Manta применяет изменения сразу, без перезапу�
 
 > [!TIP]
 > Чтобы перенести Manta на другой Mac, скопируйте эту папку, пока Manta не запущена.
+
+В Linux это папка `~/.config/Manta` (`transfers.json` лежит в `~/.local/share/Manta`), а миниатюры хранятся в `~/.cache/Manta/thumbs`. В Windows это `%APPDATA%\Manta`, а миниатюры хранятся в `%LOCALAPPDATA%\Manta\thumbs`.

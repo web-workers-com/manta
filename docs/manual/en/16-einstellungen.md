@@ -128,3 +128,5 @@ Thumbnails are kept separately in `~/Library/Caches/Manta/thumbs` and can be del
 
 > [!TIP]
 > To move Manta to another Mac, copy this folder while Manta isn't running.
+
+On Linux this folder is `~/.config/Manta` (`transfers.json` is in `~/.local/share/Manta`), and thumbnails are in `~/.cache/Manta/thumbs`. On Windows it is `%APPDATA%\Manta`, and thumbnails are in `%LOCALAPPDATA%\Manta\thumbs`.

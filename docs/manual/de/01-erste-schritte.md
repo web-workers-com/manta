@@ -1,6 +1,9 @@
 # Erste Schritte {#erste-schritte}
 
-Manta ist ein Dateimanager für den Mac mit mehreren Bereichen nebeneinander. Dieses Kapitel zeigt, wie du Manta installierst, was beim ersten Start passiert und warum macOS dich um Erlaubnis fragt.
+Manta ist ein Dateimanager für macOS, Linux und Windows mit mehreren Bereichen nebeneinander. Dieses Kapitel zeigt, wie du Manta installierst, was beim ersten Start passiert und warum macOS dich um Erlaubnis fragt.
+
+> [!NOTE]
+> Dieses Kapitel beschreibt Manta auf dem Mac. Manta gibt es auch für Linux und Windows: Wie du es dort installierst und was dort anders ist, steht in [Manta unter Linux](21-linux.md) und [Manta unter Windows](22-windows.md).
 
 ![Manta mit zwei Bereichen und Seitenleiste](images/overview-two-panes.png)
 
@@ -8,6 +11,8 @@ Manta ist ein Dateimanager für den Mac mit mehreren Bereichen nebeneinander. Di
 
 - macOS 11 (Big Sur) oder neuer.
 - Ein Mac mit Apple-Chip (M1 oder neuer).
+
+Das sind die Voraussetzungen der Mac-Fassung. Für Linux (x86_64, glibc 2.36 oder neuer) siehe [Manta unter Linux](21-linux.md), für Windows (Windows 10 oder neuer, x64) siehe [Manta unter Windows](22-windows.md).
 
 ## So installierst du Manta {#installieren}
 

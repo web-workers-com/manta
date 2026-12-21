@@ -138,6 +138,9 @@ Conviene saber:
 
 ![Diálogo de conexión para SMB con la lista de recursos compartidos](images/connect-smb.png)
 
+> [!NOTE]
+> Esta sección describe el Mac. En Linux, Manta conecta los recursos SMB mediante GVfs ([Manta en Linux](21-linux.md#anders)). En Windows, Manta todavía no conecta por sí mismo los recursos SMB: conecta el recurso como unidad de red en el Explorador de archivos y aparecerá en **Dispositivos** ([Manta en Windows](22-windows.md#anders-windows)).
+
 ### Volúmenes de red en la barra lateral {#netzwerk-volumes}
 
 Los recursos compartidos que conectaste en el Finder (SMB, AFP, NFS, WebDAV) aparecen en **Dispositivos** con un icono de red. Pasa el puntero por encima y haz clic en el icono de expulsión (**Expulsar**) para desmontarlo. Si has montado algo nuevo, haz clic en la flecha junto a **Dispositivos**.

@@ -138,6 +138,9 @@ Good to know:
 
 ![Connect dialog for SMB with the list of shares](images/connect-smb.png)
 
+> [!NOTE]
+> This section describes the Mac. On Linux, Manta connects SMB shares through GVfs ([Manta on Linux](21-linux.md#anders)). On Windows, Manta doesn't connect SMB shares itself yet: connect the share as a network drive in Explorer, and it appears under **Devices** ([Manta on Windows](22-windows.md#anders-windows)).
+
 ### Network volumes in the sidebar {#netzwerk-volumes}
 
 Shares you connected in Finder (SMB, AFP, NFS, WebDAV) appear under **Devices** with a network icon. Hover over one and click the eject icon (**Eject**) to unmount it. Click the refresh arrow next to **Devices** after you mounted something new.

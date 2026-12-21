@@ -83,8 +83,10 @@ Both:
 - Image Tools is built around `sips` and `mdls`: it needs another engine.
 - GPU load in the System Load plugin.
 - The search for a tag on this computer walks the home folder (no index knows the tags).
-- Texts that name macOS where they now mean any system, the manual's Windows chapter in the
-  seven languages, the website's copy, release notes.
+- Texts in the app that name macOS where they now mean any system (the Standard symbol style
+  rewrites most of them; some come out oddly). The manual has a chapter for Linux and one for
+  Windows in the seven languages, and the website's copy names all three systems.
+- Tags in the Info window (macOS only so far).
 - `scripts/third-party-licenses.py` for the Linux and Windows dependencies.
 - `linux-port.md` in English.
 

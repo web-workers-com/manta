@@ -2,6 +2,9 @@
 
 Manta 会显示你的 Mac 已经在同步的 iCloud Drive、Google Drive、OneDrive、Dropbox 和其他云存储。你可以看到哪些文件仅在云端，可以下载它们，也可以再次移除本地下载。
 
+> [!NOTE]
+> 本章介绍的是 Mac。在 Linux 和 Windows 上，Manta 同样在 **云端** 下显示同步程序的文件夹，但没有同步标记，也没有 **立即下载** 和 **移除下载**。Manta 在这些系统上能找到哪些文件夹，见[在 Linux 上使用 Manta](21-linux.md#anders)和[在 Windows 上使用 Manta](22-windows.md#anders-windows)。
+
 ![边栏中的“云端”部分以及列表中的同步标记](images/cloud-sidebar-badges.png)
 
 ## Manta 如何访问云存储 {#prinzip}

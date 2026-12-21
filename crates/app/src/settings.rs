@@ -2198,8 +2198,8 @@ fn cloud_section(
         "16-einstellungen.md#cloud",
     );
     setting_card(ui, |ui| {
-        // Google Drive for desktop exists for macOS only; elsewhere the
-        // connection through Google's API (below) is the way.
+        // The hint to install Google Drive for desktop is the Mac's: there
+        // its folder appears by itself. Elsewhere this row is left out.
         if c.drive_accounts.is_empty() && cfg!(not(target_os = "macos")) {
         } else if c.drive_accounts.is_empty() {
             setting_row_w(
@@ -2371,9 +2371,8 @@ fn about_section(ui: &mut egui::Ui, open_link: &mut Option<String>) {
                 }
             },
         );
-        // The issue forms are the macOS app's project's: not for reports
-        // about the Linux port.
-        if cfg!(target_os = "macos") {
+        // The issue forms take reports for all three systems.
+        {
             ui.add_space(space::SM);
             setting_row(
                 ui,

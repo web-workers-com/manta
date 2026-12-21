@@ -2,6 +2,9 @@
 
 Tutte le scorciatoie di Manta a colpo d’occhio, raggruppate per argomento. La palette dei comandi (**⇧⌘P**) mostra la scorciatoia accanto a ogni comando, anche per i comandi dei plug-in. Anche la barra dei menu elenca ogni comando con la sua scorciatoia (**File**, **Modifica**, **Vista**, **Vai**, **Finestra**), come il Finder; così le app che mostrano le scorciatoie dell’app attiva trovano tutte quelle di Manta. Un clic su un comando di menu lo esegue.
 
+> [!NOTE]
+> Qui le scorciatoie sono scritte con i simboli del Mac. Su Linux e Windows ⌘ e ⌃ sono il tasto Ctrl, ⌥ è Alt e ⇧ è Maiusc; lì non c’è una barra dei menu. Vedi [Manta su Linux](21-linux.md#tasten-linux) e [Manta su Windows](22-windows.md#tasten-windows).
+
 Simboli: **⌘** Comando · **⇧** Maiuscole · **⌥** Opzione · **⌃** Controllo · **↩** A capo · **⌫** Elimina (backspace) · **⌦** Cancella in avanti · **⇥** Tab
 
 ## Generali {#allgemein}

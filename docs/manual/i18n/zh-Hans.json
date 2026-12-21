@@ -407,7 +407,37 @@
         "secret service",
         "gvfs",
         "bubblewrap",
-        "更新源"
+        "更新源",
+        "glibc",
+        "x11",
+        "wayland",
+        "locate"
+      ]
+    },
+    "windows": {
+      "title": "在 Windows 上使用 Manta",
+      "keywords": [
+        "windows",
+        "windows 10",
+        "windows 11",
+        "安装程序",
+        "仍要运行",
+        "符号样式",
+        "ctrl",
+        "按键名称",
+        "回收站",
+        "放回原处",
+        "凭据管理器",
+        "文件资源管理器",
+        "盘符",
+        "网络驱动器",
+        "windows 搜索",
+        "smartscreen",
+        "powershell",
+        "onedrive",
+        "sandbox",
+        "unc",
+        "setup"
       ]
     }
   }

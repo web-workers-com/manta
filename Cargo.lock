@@ -2756,7 +2756,7 @@ dependencies = [
 
 [[package]]
 name = "manta"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "block2 0.6.2",
  "chrono",
@@ -2812,7 +2812,7 @@ dependencies = [
 
 [[package]]
 name = "manta-core"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "chrono",
  "serde",
@@ -2823,7 +2823,7 @@ dependencies = [
 
 [[package]]
 name = "manta-ops"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "block2 0.6.2",
  "chrono",
@@ -2843,7 +2843,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "base64 0.22.1",
  "dirs",
@@ -2864,7 +2864,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin-duplicates"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "chrono",
  "egui",
@@ -2881,7 +2881,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin-foldersize"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "egui",
  "egui-wgpu",
@@ -2898,7 +2898,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin-git"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "egui",
  "egui-wgpu",
@@ -2912,7 +2912,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin-imagetools"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2934,7 +2934,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin-markdown"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "egui",
  "egui-wgpu",
@@ -2953,7 +2953,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin-projectinfo"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "egui",
  "log",
@@ -2977,7 +2977,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin-quickactions"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "egui",
  "libc",
@@ -2990,7 +2990,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin-rename"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "chrono",
  "egui",
@@ -3005,7 +3005,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin-sysstats"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "core-foundation-sys",
  "egui",
@@ -3020,7 +3020,7 @@ dependencies = [
 
 [[package]]
 name = "manta-plugin-terminal"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "alacritty_terminal",
  "egui",
@@ -3037,7 +3037,7 @@ dependencies = [
 
 [[package]]
 name = "manta-update-upload"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "manta-core",
  "manta-vfs",
@@ -3046,7 +3046,7 @@ dependencies = [
 
 [[package]]
 name = "manta-updater"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -3068,7 +3068,7 @@ dependencies = [
 
 [[package]]
 name = "manta-vfs"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "base64 0.22.1",
  "bzip2",

@@ -2,6 +2,9 @@
 
 Manta muestra iCloud Drive, Google Drive, OneDrive, Dropbox y otros almacenamientos en la nube que tu Mac ya sincroniza. Puedes ver qué archivos están solo en la nube, descargarlos o volver a eliminar la descarga local.
 
+> [!NOTE]
+> Este capítulo describe el Mac. En Linux y Windows, Manta también muestra en **Nube** las carpetas de los programas de sincronización, pero sin las insignias de sincronización y sin **Descargar ahora** ni **Eliminar descarga**. Qué carpetas encuentra Manta allí se indica en [Manta en Linux](21-linux.md#anders) y [Manta en Windows](22-windows.md#anders-windows).
+
 ![Sección Nube en la barra lateral e insignias de sincronización en la lista](images/cloud-sidebar-badges.png)
 
 ## Cómo accede Manta al almacenamiento en la nube {#prinzip}

@@ -1,6 +1,9 @@
 # Primeros pasos {#erste-schritte}
 
-Manta es un gestor de archivos para Mac con varios paneles uno al lado del otro. Este capítulo explica cómo instalar Manta, qué ocurre al abrirlo por primera vez y por qué macOS te pide permisos.
+Manta es un gestor de archivos para macOS, Linux y Windows con varios paneles uno al lado del otro. Este capítulo explica cómo instalar Manta, qué ocurre al abrirlo por primera vez y por qué macOS te pide permisos.
+
+> [!NOTE]
+> Este capítulo describe Manta en el Mac. Manta también está disponible para Linux y Windows: cómo instalarlo allí y qué cambia se explica en [Manta en Linux](21-linux.md) y [Manta en Windows](22-windows.md).
 
 ![Manta con dos paneles y la barra lateral](images/overview-two-panes.png)
 
@@ -8,6 +11,8 @@ Manta es un gestor de archivos para Mac con varios paneles uno al lado del otro.
 
 - macOS 11 (Big Sur) o posterior.
 - Un Mac con chip de Apple (M1 o posterior).
+
+Estos son los requisitos de la versión para Mac. Para Linux (x86_64, glibc 2.36 o posterior), consulta [Manta en Linux](21-linux.md); para Windows (Windows 10 o posterior, x64), consulta [Manta en Windows](22-windows.md).
 
 ## Instalar Manta {#installieren}
 

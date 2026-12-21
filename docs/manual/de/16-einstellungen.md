@@ -128,3 +128,5 @@ Vorschaubilder liegen getrennt davon in `~/Library/Caches/Manta/thumbs` und dür
 
 > [!TIP]
 > Um Manta auf einen anderen Mac umzuziehen, kopiere diesen Ordner, während Manta beendet ist.
+
+Unter Linux ist dieser Ordner `~/.config/Manta` (`transfers.json` liegt in `~/.local/share/Manta`), die Vorschaubilder liegen in `~/.cache/Manta/thumbs`. Unter Windows ist es `%APPDATA%\Manta`, die Vorschaubilder liegen in `%LOCALAPPDATA%\Manta\thumbs`.

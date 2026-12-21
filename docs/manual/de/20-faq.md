@@ -8,6 +8,8 @@ Kurze Antworten auf Fragen, die oft gestellt werden. Ausführliches findest du i
 
 Nicht ganz. Du kannst Manta als Standard-Dateimanager festlegen; dann öffnen sich „Im Finder anzeigen“ und (bis macOS 15) Ordner aus anderen Apps in Manta. Schreibtisch, Finder-Symbol im Dock und Doppelklicks in Finder-Fenstern bleiben aber immer beim Finder – das erlaubt macOS keiner App. Siehe [Standard-Dateimanager](01-erste-schritte.md#standard-dateimanager).
 
+Unter Linux und Windows läuft Manta neben dem Dateimanager des Systems; die Einstellung **Standard-Dateimanager** gibt es nur auf dem Mac.
+
 ### Kostet Manta etwas oder sammelt es Daten? {#daten}
 
 Manta sammelt keine Nutzungsdaten. Ins Netz geht es nur für deine eigenen Verbindungen und die Update-Suche, die nur deine IP-Adresse und die Manta-Version übermittelt. Siehe [Datenschutz](17-updates.md#datenschutz).
@@ -28,11 +30,21 @@ Ja. **Einstellungen** → **Allgemein** → **Sprache**: **System** (Standard, f
 
 So viele, wie in dein Fenster passen – jeder braucht etwa 280 Punkte Breite. Mindestens einer bleibt immer offen. Siehe [Bereiche & Tabs](02-bereiche-tabs.md).
 
+### Auf welchen Systemen läuft Manta? {#systeme}
+
+Auf macOS 11 oder neuer (Macs mit Apple-Chip), auf Linux (x86_64, glibc 2.36 oder neuer; gebaut und geprüft für Linux Mint 22 und Ubuntu 24.04 mit X11) und auf Windows 10 oder neuer (x64). Für den Mac gibt es ein Disk-Image, für Linux ein AppImage, für Windows ein Installationsprogramm für dein Benutzerkonto. Jedes System hat seinen eigenen Download und seine eigenen Updates. Siehe [Erste Schritte](01-erste-schritte.md), [Manta unter Linux](21-linux.md) und [Manta unter Windows](22-windows.md).
+
+### Das Handbuch zeigt Mac-Kürzel – was drücke ich unter Linux und Windows? {#tasten-systeme}
+
+⌘ ist dort Strg, ⌥ ist Alt, ⇧ ist die Umschalttaste: Aus **⇧⌘P** wird **Strg+Umschalt+P**. Manta selbst zeigt unter Linux und Windows Tastennamen und neutrale Begriffe; **Einstellungen** → **Symbolstil** stellt auf die Symbole des Mac um. Siehe [Manta unter Linux](21-linux.md#tasten-linux) und [Manta unter Windows](22-windows.md#tasten-windows).
+
 ## Dateien
 
 ### Wo ist der Papierkorb? Kann ich Gelöschtes wiederherstellen? {#papierkorb}
 
 Ja, für Objekte auf deinem Mac: **⌘⌫** legt sie wie im Finder in den Papierkorb von macOS. Direkt danach legt **⌘Z** (**Widerrufen**) sie wieder zurück; später geht es mit **Zurücklegen** im Finder. **⌥⌘⌫** (**Sofort löschen …**) löscht nach Rückfrage endgültig. Server, S3 und Container haben keinen Papierkorb: Dort ist Löschen immer endgültig, und Manta fragt vorher nach. Siehe [Löschen](05-dateien.md#loeschen).
+
+Unter Linux nutzt Manta den Papierkorb des Desktops, unter Windows den Papierkorb von Windows. Dort gibt es **Zurücklegen** in Manta selbst: Es bringt ein Objekt aus dem Papierkorb an seinen alten Platz. Siehe [Manta unter Linux](21-linux.md#anders) und [Manta unter Windows](22-windows.md#anders-windows).
 
 ### Wird beim Ziehen kopiert oder bewegt? {#ziehen}
 
@@ -68,13 +80,19 @@ Unsichtbare Teildateien, in die Manta beim Kopieren schreibt. Erst die fertige D
 
 Ja. Mit **Passwort merken** speichert Manta Passwörter, Passphrasen und geheime S3-Schlüssel im macOS-Schlüsselbund, nicht in einer Datei. Ältere, unverschlüsselt gespeicherte Passwörter verschiebt Manta beim Start dorthin. Ohne **Passwort merken** fragt Manta bei jeder Verbindung. Ganz ohne gespeichertes Passwort kommt SFTP mit dem ssh-agent aus. Siehe [Verbindungen](08-verbindungen.md#favoriten).
 
+Unter Linux ist das der Passwortspeicher des Desktops (Secret Service), unter Windows die Anmeldeinformationsverwaltung.
+
 ### Kann ich mich direkt bei Google Drive anmelden? {#google}
 
 Nein. Installiere **Google Drive für den Desktop** und melde dich dort an; Manta zeigt dann den Google-Drive-Ordner. Siehe [Cloud-Speicher](09-cloud.md#google-drive).
 
+Unter Linux zeigt Manta ein Google Drive, das der Desktop über seine Online-Konten eingebunden hat; siehe [Manta unter Linux](21-linux.md#anders).
+
 ### Unterstützt Manta WebDAV, SMB oder Dropbox ohne App? {#protokolle}
 
 Ja. Direkt verbinden kann Manta mit SFTP, FTP, FTPS, [WebDAV](08-verbindungen.md#webdav), [SMB](08-verbindungen.md#smb), S3 und Containern – mit **⌘K** (**Mit Server verbinden …**). Im Finder eingebundene Freigaben erscheinen außerdem unter **Geräte**. Dropbox, OneDrive & Co. zeigt Manta über die Apps der Anbieter.
+
+Unter Windows verbindet Manta SMB-Freigaben noch nicht selbst: Ein im Explorer verbundenes Netzlaufwerk steht unter **Geräte**.
 
 ### Warum steht ein Warnschild am FTP-Chip? {#ftp-warnung}
 
@@ -93,3 +111,5 @@ Ja, mit **Schnellaktionen**: Ein Eintrag in `actions.json` mit einem Shell-Befeh
 ### Sind Plugins sicher? {#plugins-sicher}
 
 Eingebaute Plugins sind Teil von Manta. Externe Plugins laufen in einer macOS-Sandbox und können nur, was ihre Berechtigungen erlauben – installiere trotzdem nur, was du vertraust. Siehe [Eigene Plugins](15-eigene-plugins.md#sicherheit).
+
+Unter Linux ist die Sandbox bubblewrap. Unter Windows kann die Sandbox einem Plugin weder das Lesen deiner Dateien noch das Netzwerk verwehren; siehe [Manta unter Windows](22-windows.md#sandbox-windows).

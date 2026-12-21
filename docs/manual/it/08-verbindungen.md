@@ -138,6 +138,9 @@ Buono a sapersi:
 
 ![Finestra di connessione SMB con l’elenco delle condivisioni](images/connect-smb.png)
 
+> [!NOTE]
+> Questa sezione descrive il Mac. Su Linux Manta collega le condivisioni SMB tramite GVfs ([Manta su Linux](21-linux.md#anders)). Su Windows Manta non collega ancora da sé le condivisioni SMB: collega la condivisione come unità di rete in Esplora file e comparirà in **Dispositivi** ([Manta su Windows](22-windows.md#anders-windows)).
+
 ### Volumi di rete nella barra laterale {#netzwerk-volumes}
 
 Le condivisioni collegate nel Finder (SMB, AFP, NFS, WebDAV) compaiono in **Dispositivi** con un’icona di rete. Passa il puntatore sopra una di esse e fai clic sull’icona di espulsione (**Espelli**) per smontarla. Dopo aver montato qualcosa di nuovo, fai clic sulla freccia accanto a **Dispositivi**.

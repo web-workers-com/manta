@@ -138,6 +138,9 @@ Gut zu wissen:
 
 ![Verbindungsdialog für SMB mit der Liste der Freigaben](images/connect-smb.png)
 
+> [!NOTE]
+> Dieser Abschnitt beschreibt den Mac. Unter Linux verbindet Manta SMB-Freigaben über GVfs ([Manta unter Linux](21-linux.md#anders)). Unter Windows verbindet Manta SMB-Freigaben noch nicht selbst: Verbinde die Freigabe im Explorer als Netzlaufwerk, dann steht sie unter **Geräte** ([Manta unter Windows](22-windows.md#anders-windows)).
+
 ### Netzwerk-Volumes in der Seitenleiste {#netzwerk-volumes}
 
 Freigaben, die du im Finder verbunden hast (SMB, AFP, NFS, WebDAV), erscheinen unter **Geräte** mit einem Netzwerk-Symbol. Fahre darüber und klicke auf das Auswerfen-Symbol (**Auswerfen**), um sie zu deaktivieren. Hast du etwas Neues verbunden, klicke auf den Pfeil neben **Geräte**.

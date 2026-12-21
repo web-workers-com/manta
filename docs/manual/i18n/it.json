@@ -401,7 +401,37 @@
         "secret service",
         "gvfs",
         "bubblewrap",
-        "fonte degli aggiornamenti"
+        "fonte degli aggiornamenti",
+        "glibc",
+        "x11",
+        "wayland",
+        "locate"
+      ]
+    },
+    "windows": {
+      "title": "Manta su Windows",
+      "keywords": [
+        "windows",
+        "windows 10",
+        "windows 11",
+        "programma di installazione",
+        "esegui comunque",
+        "stile dei simboli",
+        "ctrl",
+        "nomi dei tasti",
+        "cestino",
+        "rimetti",
+        "gestione credenziali",
+        "esplora file",
+        "lettera di unità",
+        "unità di rete",
+        "ricerca di windows",
+        "smartscreen",
+        "powershell",
+        "onedrive",
+        "sandbox",
+        "unc",
+        "setup"
       ]
     }
   }

@@ -2,6 +2,9 @@
 
 Manta sucht bei jedem Start leise nach einer neuen Version und installiert sie nur, wenn du zustimmst. Dieses Kapitel erklärt den Ablauf, was dabei über das Netz geht und was zu tun ist, wenn ein Update nicht klappt.
 
+> [!NOTE]
+> Dieses Kapitel beschreibt den Mac, wo Manta die App ersetzt. Unter Linux ersetzt es die AppImage-Datei, unter Windows startet es sein Installationsprogramm; was dafür gegeben sein muss, steht in [Manta unter Linux](21-linux.md#updates-linux) und [Manta unter Windows](22-windows.md#updates-windows). Eine Menüleiste gibt es dort nicht: **Nach Updates suchen …** steht in der Befehlspalette.
+
 ## Wie du von einem Update erfährst {#hinweis}
 
 Gibt es eine neue Version, erscheinen:

@@ -23,6 +23,8 @@ Every error message Manta shows you is in there with the technical error, the pa
 
 Plugins have logs of their own: **Settings** → **Plugins** → **Show Log** on the plugin's card.
 
+On Linux the log file is `~/.local/share/Manta/logs/manta.log`, on Windows `%LOCALAPPDATA%\Manta\logs\manta.log`. Crash reports are in the same folder. There is no menu bar there: the command from the command palette opens the folder in the system's file manager.
+
 ## Report a bug {#fehler-melden}
 
 Found a bug? Report it on GitHub – the easiest way is **Help** → **Report an Issue…** (also in the command palette – type "bug" – and in **Settings** → **General** → **About Manta** → **Feedback**). Manta opens the bug report form in your browser with the Manta version, the macOS version and the chip (Apple silicon or Intel) already filled in. Manta itself sends nothing: you see the form and decide what to submit. You need a free GitHub account.
@@ -73,6 +75,8 @@ The next time you start Manta, a notice appears once in the bottom right corner:
 If there's no **Open Anyway**, start Manta again and look right after – the button only stays for about an hour. Every step with pictures, and the Terminal way, is in [The first launch: Gatekeeper](01-erste-schritte.md#gatekeeper).
 
 Before macOS 15: right-click (or Control-click) Manta in the **Applications** folder → **Open** → **Open**.
+
+On Windows, the counterpart is the SmartScreen message at the first start of the installer; see [Manta on Windows](22-windows.md#installieren-windows).
 
 ## "macOS blocked access" {#berechtigungen}
 
@@ -167,6 +171,8 @@ See [Pause and resume transfers](05-dateien.md#pausieren).
 
 See [Updates](17-updates.md#blockiert). Usually Manta isn't running from the **Applications** folder.
 
+On Linux and Windows the reasons are different ones; see [Manta on Linux](21-linux.md#updates-linux) and [Manta on Windows](22-windows.md#updates-windows).
+
 ## Cloud: "Remove Download" doesn't work {#cloud}
 
 For Google Drive, OneDrive, Dropbox and others the provider's app decides. Use Finder: right-click → **Remove Download**. See [Cloud Storage](09-cloud.md#download-entfernen).
@@ -184,3 +190,5 @@ As a last resort:
 3. Start Manta. It starts as if for the first time.
 
 Your favorites and Quick Actions are still in the renamed folder.
+
+On Linux the folder is `~/.config/Manta`, on Windows `%APPDATA%\Manta`.

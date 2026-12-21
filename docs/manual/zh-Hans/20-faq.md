@@ -8,6 +8,8 @@
 
 不能完全取代。你可以将 Manta 设为默认文件管理器；这样，“在访达中显示”以及（macOS 15 及更早版本中）来自其他 App 的文件夹都会在 Manta 中打开。但桌面、程序坞中的访达图标以及访达窗口中的连按操作始终由访达处理，macOS 不允许任何 App 接管它们。请参阅[默认文件管理器](01-erste-schritte.md#standard-dateimanager)。
 
+在 Linux 和 Windows 上，Manta 与系统的文件管理器并存；**默认文件管理器** 设置只在 Mac 上提供。
+
 ### Manta 收费吗？会收集数据吗？ {#daten}
 
 Manta 不收集任何使用数据。它只会为你自己的连接和检查更新而联网，检查更新时只发送你的 IP 地址和 Manta 版本。请参阅[隐私](17-updates.md#datenschutz)。
@@ -28,11 +30,21 @@ Manta 基于开源组件构建。它们的许可声明位于 **帮助** → **�
 
 窗口能容纳多少就可以打开多少，每个面板大约需要 280 点的宽度。至少会始终保留一个面板。请参阅[面板与标签页](02-bereiche-tabs.md)。
 
+### Manta 可以在哪些系统上运行？ {#systeme}
+
+可以在 macOS 11 或更高版本（搭载 Apple 芯片的 Mac）、Linux（x86_64，glibc 2.36 或更高版本；针对 Linux Mint 22 和 Ubuntu 24.04、X11 构建并验证）以及 Windows 10 或更高版本（x64）上运行。Mac 版是磁盘映像，Linux 版是 AppImage，Windows 版是为你的用户账户安装的安装程序。每个系统都有自己的下载和自己的更新。见[入门](01-erste-schritte.md)、[在 Linux 上使用 Manta](21-linux.md)和[在 Windows 上使用 Manta](22-windows.md)。
+
+### 手册里写的是 Mac 快捷键，在 Linux 和 Windows 上该按什么？ {#tasten-systeme}
+
+在这些系统上，⌘ 是 Ctrl，⌥ 是 Alt，⇧ 是 Shift：**⇧⌘P** 就是 **Ctrl+Shift+P**。在 Linux 和 Windows 上，Manta 自己显示的是按键名称和通用术语；**设置** → **符号样式** 可以切换为 Mac 的符号。见[在 Linux 上使用 Manta](21-linux.md#tasten-linux)和[在 Windows 上使用 Manta](22-windows.md#tasten-windows)。
+
 ## 文件
 
 ### 废纸篓在哪里？能找回已删除的文件吗？ {#papierkorb}
 
 对于 Mac 上的项目可以：**⌘⌫** 会像访达一样将它们移到 macOS 的废纸篓。删除后立即按 **⌘Z**（**撤销**）即可将其放回原处；之后也可以使用访达的 **放回原处** 恢复。**⌥⌘⌫**（**立即删除…**）会在询问后永久删除。服务器、S3 和容器没有废纸篓：在那里删除始终是永久性的，Manta 会先询问你。请参阅[删除](05-dateien.md#loeschen)。
+
+在 Linux 上，Manta 使用桌面环境的回收站；在 Windows 上使用 Windows 的回收站。在这些系统上，Manta 自己就有 **放回原处**：它把项目从废纸篓送回原来的位置。见[在 Linux 上使用 Manta](21-linux.md#anders)和[在 Windows 上使用 Manta](22-windows.md#anders-windows)。
 
 ### 拖移是拷贝还是移动？ {#ziehen}
 
@@ -68,13 +80,19 @@ Manta 会询问你，并预选 **拷贝**，即使在同一宗卷上也是如此
 
 安全。打开 **记住密码** 后，Manta 会将密码、密码短语和 S3 私密密钥存储在 macOS 钥匙串中，而不是文件中。旧版本以未加密方式存储的密码会在启动时迁移到钥匙串。如果不打开 **记住密码**，Manta 每次都会询问。使用 ssh-agent 的 SFTP 则完全不需要存储密码。请参阅[连接](08-verbindungen.md#favoriten)。
 
+在 Linux 上，这是桌面环境的密码存储（Secret Service）；在 Windows 上是凭据管理器。
+
 ### 我可以直接登录 Google Drive 吗？ {#google}
 
 不可以。请安装 **Google Drive 桌面版** 并在其中登录；之后 Manta 就会显示 Google Drive 文件夹。请参阅[云存储](09-cloud.md#google-drive)。
 
+在 Linux 上，Manta 显示桌面环境通过在线账户挂载的 Google Drive；见[在 Linux 上使用 Manta](21-linux.md#anders)。
+
 ### Manta 是否支持 WebDAV、SMB，或在没有其 App 的情况下支持 Dropbox？ {#protokolle}
 
 支持。Manta 可直接连接 SFTP、FTP、FTPS、[WebDAV](08-verbindungen.md#webdav)、[SMB](08-verbindungen.md#smb)、S3 和容器——按 **⌘K**（**连接服务器…**）。在访达中装载的共享也会显示在 **设备** 下。Dropbox、OneDrive 等则由 Manta 通过服务提供商的 App 显示。
+
+在 Windows 上，Manta 还不能自己连接 SMB 共享：在文件资源管理器中映射的网络驱动器会出现在 **设备** 下。
 
 ### 为什么 FTP 标签上有警告盾牌图标？ {#ftp-warnung}
 
@@ -93,3 +111,5 @@ Manta 会询问你，并预选 **拷贝**，即使在同一宗卷上也是如此
 ### 插件安全吗？ {#plugins-sicher}
 
 内建插件是 Manta 的一部分。外部插件在 macOS 沙盒中运行，只能执行其权限允许的操作——不过仍请只安装你信任的插件。请参阅[自定插件](15-eigene-plugins.md#sicherheit)。
+
+在 Linux 上，沙盒是 bubblewrap。在 Windows 上，沙盒既不能阻止插件读取你的文件，也不能阻止它访问网络；见[在 Windows 上使用 Manta](22-windows.md#sandbox-windows)。

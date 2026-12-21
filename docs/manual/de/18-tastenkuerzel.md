@@ -2,6 +2,9 @@
 
 Alle Tastenkürzel von Manta auf einen Blick, nach Themen geordnet. Die Befehlspalette (**⇧⌘P**) zeigt neben jedem Befehl sein Kürzel – auch die der Plugins. Auch die Menüleiste listet alle Befehle mit ihren Kürzeln (**Ablage**, **Bearbeiten**, **Darstellung**, **Gehe zu**, **Fenster**), wie im Finder – so finden auch Apps, die die Kürzel der aktiven App anzeigen, alle Kürzel von Manta. Ein Klick auf einen Menübefehl führt ihn aus.
 
+> [!NOTE]
+> Die Kürzel stehen hier mit den Symbolen des Mac. Unter Linux und Windows sind ⌘ und ⌃ die Strg-Taste, ⌥ ist Alt und ⇧ ist Umschalt; eine Menüleiste gibt es dort nicht. Siehe [Manta unter Linux](21-linux.md#tasten-linux) und [Manta unter Windows](22-windows.md#tasten-windows).
+
 Zeichen: **⌘** Befehl · **⇧** Umschalt · **⌥** Wahl · **⌃** Control · **↩** Zeilenschalter · **⌫** Rückschritt · **⌦** Entfernen · **⇥** Tabulator
 
 ## Allgemein {#allgemein}

@@ -2,6 +2,9 @@
 
 Manta quietly checks for a new version at every launch and only installs it when you agree. This chapter explains how it works, what goes over the network, and what to do when an update fails.
 
+> [!NOTE]
+> This chapter describes the Mac, where Manta replaces the app. On Linux it replaces the AppImage file, on Windows it runs its installer; what has to be in place for that is described in [Manta on Linux](21-linux.md#updates-linux) and [Manta on Windows](22-windows.md#updates-windows). There is no menu bar there: **Check for Updates…** is in the command palette.
+
 ## How you hear about an update {#hinweis}
 
 When there's a new version you see:

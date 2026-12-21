@@ -404,7 +404,37 @@
         "secret service",
         "gvfs",
         "bubblewrap",
-        "источник обновлений"
+        "источник обновлений",
+        "glibc",
+        "x11",
+        "wayland",
+        "locate"
+      ]
+    },
+    "windows": {
+      "title": "Manta в Windows",
+      "keywords": [
+        "windows",
+        "windows 10",
+        "windows 11",
+        "программа установки",
+        "выполнить в любом случае",
+        "стиль символов",
+        "ctrl",
+        "названия клавиш",
+        "корзина",
+        "вернуть из корзины",
+        "диспетчер учётных данных",
+        "проводник",
+        "буква диска",
+        "сетевой диск",
+        "поиск windows",
+        "smartscreen",
+        "powershell",
+        "onedrive",
+        "sandbox",
+        "unc",
+        "setup"
       ]
     }
   }

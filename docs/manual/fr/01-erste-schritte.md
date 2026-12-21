@@ -1,6 +1,9 @@
 # Premiers pas {#erste-schritte}
 
-Manta est un gestionnaire de fichiers pour Mac qui affiche plusieurs sous-fenêtres côte à côte. Ce chapitre explique comment installer Manta, ce qui se passe au premier lancement et pourquoi macOS vous demande des autorisations.
+Manta est un gestionnaire de fichiers pour macOS, Linux et Windows qui affiche plusieurs sous-fenêtres côte à côte. Ce chapitre explique comment installer Manta, ce qui se passe au premier lancement et pourquoi macOS vous demande des autorisations.
+
+> [!NOTE]
+> Ce chapitre décrit Manta sur le Mac. Manta existe aussi pour Linux et Windows : son installation et ce qui y diffère sont décrits dans [Manta sous Linux](21-linux.md) et [Manta sous Windows](22-windows.md).
 
 ![Manta avec deux sous-fenêtres et la barre latérale](images/overview-two-panes.png)
 
@@ -8,6 +11,8 @@ Manta est un gestionnaire de fichiers pour Mac qui affiche plusieurs sous-fenêt
 
 - macOS 11 (Big Sur) ou ultérieur.
 - Un Mac avec puce Apple (M1 ou ultérieure).
+
+Ce sont les exigences de la version Mac. Pour Linux (x86_64, glibc 2.36 ou ultérieure), voir [Manta sous Linux](21-linux.md) ; pour Windows (Windows 10 ou ultérieur, x64), voir [Manta sous Windows](22-windows.md).
 
 ## Installer Manta {#installieren}
 

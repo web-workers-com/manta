@@ -128,3 +128,5 @@ Les vignettes sont conservées séparément dans `~/Library/Caches/Manta/thumbs`
 
 > [!TIP]
 > Pour transférer Manta sur un autre Mac, copiez ce dossier pendant que Manta n’est pas ouvert.
+
+Sous Linux, ce dossier est `~/.config/Manta` (`transfers.json` se trouve dans `~/.local/share/Manta`) et les vignettes sont dans `~/.cache/Manta/thumbs`. Sous Windows, c’est `%APPDATA%\Manta` et les vignettes sont dans `%LOCALAPPDATA%\Manta\thumbs`.

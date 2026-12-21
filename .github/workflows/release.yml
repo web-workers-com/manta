@@ -190,7 +190,7 @@ jobs:
           umask 077
           printf '%s\n' "$UPDATE_KEY" > "$RUNNER_TEMP/update-signing-key"
           MANTA_UPDATE_KEY="$RUNNER_TEMP/update-signing-key" \
-            scripts/stage-update.sh linux "dist/Manta-$VERSION-x86_64.AppImage"
+            bash scripts/stage-update.sh linux "dist/Manta-$VERSION-x86_64.AppImage"
           rm -f "$RUNNER_TEMP/update-signing-key"
           grep -q "\"version\": \"$VERSION\"" dist/update-staging-linux/update.json \
             || { echo "update.json has no $VERSION"; exit 1; }
@@ -268,7 +268,7 @@ jobs:
           VERSION=${TAG#v}
           printf '%s\n' "$UPDATE_KEY" > "$RUNNER_TEMP/update-signing-key"
           MANTA_UPDATE_KEY="$RUNNER_TEMP/update-signing-key" \
-            scripts/stage-update.sh windows "dist/Manta-$VERSION-x64-setup.exe"
+            bash scripts/stage-update.sh windows "dist/Manta-$VERSION-x64-setup.exe"
           rm -f "$RUNNER_TEMP/update-signing-key"
           grep -q "\"version\": \"$VERSION\"" dist/update-staging-windows/update.json \
             || { echo "update.json has no $VERSION"; exit 1; }

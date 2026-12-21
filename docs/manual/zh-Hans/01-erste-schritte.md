@@ -1,6 +1,9 @@
 # 入门 {#erste-schritte}
 
-Manta 是一款 Mac 文件管理器，可以并排显示多个面板。本章介绍如何安装 Manta、首次启动时会发生什么，以及 macOS 为什么会向你请求权限。
+Manta 是一款适用于 macOS、Linux 和 Windows 的文件管理器，可以并排显示多个面板。本章介绍如何安装 Manta、首次启动时会发生什么，以及 macOS 为什么会向你请求权限。
+
+> [!NOTE]
+> 本章介绍的是 Mac 上的 Manta。Manta 也有 Linux 版和 Windows 版：如何在这些系统上安装以及有哪些不同，见[在 Linux 上使用 Manta](21-linux.md)和[在 Windows 上使用 Manta](22-windows.md)。
 
 ![带有两个面板和边栏的 Manta](images/overview-two-panes.png)
 
@@ -8,6 +11,8 @@ Manta 是一款 Mac 文件管理器，可以并排显示多个面板。本章介
 
 - macOS 11（Big Sur）或更高版本。
 - 搭载 Apple 芯片（M1 或更新）的 Mac。
+
+以上是 Mac 版的要求。Linux 版（x86_64，glibc 2.36 或更高版本）见[在 Linux 上使用 Manta](21-linux.md)，Windows 版（Windows 10 或更高版本，x64）见[在 Windows 上使用 Manta](22-windows.md)。
 
 ## 安装 Manta {#installieren}
 

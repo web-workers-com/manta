@@ -23,6 +23,8 @@ Jede Fehlermeldung, die Manta dir anzeigt, steht dort mit dem technischen Fehler
 
 Plugins haben eigene Protokolle: **Einstellungen** → **Plugins** → **Protokoll einblenden** auf der Karte des Plugins.
 
+Unter Linux liegt die Protokolldatei in `~/.local/share/Manta/logs/manta.log`, unter Windows in `%LOCALAPPDATA%\Manta\logs\manta.log`. Die Absturzberichte liegen im selben Ordner. Eine Menüleiste gibt es dort nicht: Der Befehl aus der Befehlspalette öffnet den Ordner im Dateimanager des Systems.
+
 ## Fehler melden {#fehler-melden}
 
 Hast du einen Fehler gefunden? Melde ihn auf GitHub – am einfachsten mit **Hilfe** → **Fehler melden …** (auch in der Befehlspalette, Stichwort „Fehler“, und unter **Einstellungen** → **Allgemein** → **Über Manta** → **Rückmeldung**). Manta öffnet das Formular für Fehlerberichte im Browser und trägt die Manta-Version, die macOS-Version und den Chip (Apple Silicon oder Intel) schon ein. Manta selbst sendet dabei nichts: Du siehst das Formular und entscheidest, was du abschickst. Du brauchst ein kostenloses GitHub-Konto.
@@ -73,6 +75,8 @@ Beim nächsten Start zeigt Manta unten rechts einmal den Hinweis **Manta wurde b
 Fehlt **Dennoch öffnen**, starte Manta noch einmal und schau gleich danach nach – die Taste bleibt nur etwa eine Stunde da. Alle Schritte mit Bildern und den Weg über das Terminal findest du unter [Der erste Start: Gatekeeper](01-erste-schritte.md#gatekeeper).
 
 Vor macOS 15: Rechtsklick (oder Control-Klick) auf Manta im Ordner **Programme** → **Öffnen** → **Öffnen**.
+
+Unter Windows entspricht dem die Meldung von SmartScreen beim ersten Start des Installationsprogramms; siehe [Manta unter Windows](22-windows.md#installieren-windows).
 
 ## „macOS hat den Zugriff blockiert“ {#berechtigungen}
 
@@ -167,6 +171,8 @@ Mehr in [Übertragungen pausieren und fortsetzen](05-dateien.md#pausieren).
 
 Siehe [Updates](17-updates.md#blockiert). Meist läuft Manta nicht aus dem Ordner **Programme**.
 
+Unter Linux und Windows sind die Gründe andere; siehe [Manta unter Linux](21-linux.md#updates-linux) und [Manta unter Windows](22-windows.md#updates-windows).
+
 ## Cloud: „Download entfernen“ geht nicht {#cloud}
 
 Bei Google Drive, OneDrive, Dropbox und anderen entscheidet die App des Anbieters. Nutze im Finder Rechtsklick → **Download entfernen**. Siehe [Cloud-Speicher](09-cloud.md#download-entfernen).
@@ -184,3 +190,5 @@ Als letzte Möglichkeit:
 3. Starte Manta. Es beginnt wie beim ersten Start.
 
 Deine Favoriten und Schnellaktionen findest du dann im umbenannten Ordner.
+
+Unter Linux ist das der Ordner `~/.config/Manta`, unter Windows `%APPDATA%\Manta`.

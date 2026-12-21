@@ -2,6 +2,9 @@
 
 Manta 每次启动时都会静默检查是否有新版本，并且只在你同意后才安装。本章介绍更新的工作方式、哪些数据会通过网络传输，以及更新失败时该怎么办。
 
+> [!NOTE]
+> 本章介绍的是 Mac，在 Mac 上 Manta 会替换 App 本身。在 Linux 上它替换 AppImage 文件，在 Windows 上它运行自己的安装程序；所需的条件见[在 Linux 上使用 Manta](21-linux.md#updates-linux)和[在 Windows 上使用 Manta](22-windows.md#updates-windows)。这些系统上没有菜单栏：**检查更新…** 位于命令面板中。
+
 ## 如何得知有更新 {#hinweis}
 
 有新版本时，你会看到：

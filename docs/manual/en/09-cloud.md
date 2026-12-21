@@ -2,6 +2,9 @@
 
 Manta shows iCloud Drive, Google Drive, OneDrive, Dropbox and other cloud storage that your Mac already syncs. You can see which files are only in the cloud, download them, or remove the local download again.
 
+> [!NOTE]
+> This chapter describes the Mac. On Linux and Windows, Manta also shows the folders of the sync programs under **Cloud**, but without the sync badges and without **Download Now** and **Remove Download**. Which folders Manta finds there is listed in [Manta on Linux](21-linux.md#anders) and [Manta on Windows](22-windows.md#anders-windows).
+
 ![Cloud section in the sidebar and sync badges in the list](images/cloud-sidebar-badges.png)
 
 ## How Manta reaches cloud storage {#prinzip}

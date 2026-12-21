@@ -2,6 +2,9 @@
 
 Manta mostra iCloud Drive, Google Drive, OneDrive, Dropbox e gli altri servizi cloud che il tuo Mac sincronizza già. Puoi vedere quali file sono solo nel cloud, scaricarli o rimuovere di nuovo il download locale.
 
+> [!NOTE]
+> Questo capitolo descrive il Mac. Su Linux e Windows Manta mostra anch’esso in **Cloud** le cartelle dei programmi di sincronizzazione, ma senza i contrassegni di sincronizzazione e senza **Scarica ora** e **Rimuovi download**. Quali cartelle Manta trova lì è indicato in [Manta su Linux](21-linux.md#anders) e [Manta su Windows](22-windows.md#anders-windows).
+
 ![Sezione Cloud nella barra laterale e contrassegni di sincronizzazione nell’elenco](images/cloud-sidebar-badges.png)
 
 ## Come Manta raggiunge il cloud {#prinzip}
