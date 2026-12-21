@@ -1460,13 +1460,10 @@ impl Shared {
     }
 }
 
-/// Windows: end a process and everything it started (`taskkill /T /F`).
+/// Windows: end a process and everything it started.
 #[cfg(windows)]
 fn end_process_tree(pid: i32) {
-    let _ = manta_core::process::NoWindow::no_window(&mut std::process::Command::new("taskkill"))
-        .args(["/PID", &pid.to_string(), "/T", "/F"])
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status();
+    if let Ok(pid) = u32::try_from(pid) {
+        manta_core::process::end_tree(pid);
+    }
 }

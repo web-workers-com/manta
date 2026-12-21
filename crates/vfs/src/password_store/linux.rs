@@ -242,3 +242,28 @@ pub fn delete(service: &str, account: &str) -> Result<(), Error> {
 pub fn available() -> bool {
     Store::open().is_ok()
 }
+
+// ---------------------------------------------------------------- for the parent module
+
+pub const NAME: &str = "password store";
+
+/// Without a running service there is nothing stored: `None`.
+pub(super) fn load(service: &str, account: &str) -> Result<Option<String>, String> {
+    match get(service, account) {
+        Ok(secret) => Ok(secret),
+        Err(Error::Unavailable(_)) => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Without a running service this reports why nothing was stored.
+pub(super) fn save(service: &str, account: &str, label: &str, secret: &str) -> Result<(), String> {
+    set(service, account, label, secret).map_err(|e| e.to_string())
+}
+
+pub(super) fn remove(service: &str, account: &str) -> Result<(), String> {
+    match delete(service, account) {
+        Ok(()) | Err(Error::Unavailable(_)) => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
+}

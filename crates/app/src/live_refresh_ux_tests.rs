@@ -103,6 +103,27 @@ fn outside_changes_show_up_and_the_selection_stays() {
 fn no_reload_while_a_name_is_typed() {
     let fx = fixture();
     let mut h = live(&fx);
+    // A listing that is still on its way (the fixture was written a moment
+    // ago, and its events can come late) must be in before the dialog
+    // opens: only what happens after that is this test's subject.
+    let (mut last, mut quiet) = (0, 0);
+    let start = Instant::now();
+    while quiet < 60 {
+        assert!(
+            start.elapsed() < crate::test_support::wait(),
+            "timed out waiting for the listing to rest"
+        );
+        h.step();
+        std::thread::sleep(Duration::from_millis(10));
+        let a = app(&mut h);
+        let gen = a.pane(Side::Left).tab().listing_gen;
+        quiet = if gen == last && !a.live.has_pending() {
+            quiet + 1
+        } else {
+            0
+        };
+        last = gen;
+    }
     // Rename dialog open for the left tab.
     let a = app(&mut h);
     let tab = a.pane(Side::Left).tab();

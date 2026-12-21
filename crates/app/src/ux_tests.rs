@@ -2321,28 +2321,33 @@ fn context_menu_creates_inside_the_clicked_folder() {
         ("New Folder in “Design”", false, "Made Inside"),
         ("New File in “Design”", true, "made-inside.txt"),
     ] {
-        // After the first item was made, the listing may still be
-        // settling: under load (the whole suite on Windows) the menu of
-        // a single right-click was not there three frames later. The
-        // click is repeated until the menu shows.
-        wait_until(&mut h, "the folder's context menu", |h| {
-            select(h, Side::Left, &["Design"]);
-            h.run_steps(2);
-            let pos = egui::pos2(330.0, row_y(h, "Design"));
-            h.hover_at(pos);
-            for pressed in [true, false] {
-                h.event(egui::Event::PointerButton {
-                    pos,
-                    button: egui::PointerButton::Secondary,
-                    pressed,
-                    modifiers: Default::default(),
-                });
+        // The listing is read again in the background after the first
+        // item was made (and, on Windows, at times once more): a menu that
+        // is open then closes with the rows it belongs to. So the whole
+        // gesture is repeated until it got through: right-click, the menu
+        // entry, the dialog.
+        wait_until(&mut h, "the name dialog from the context menu", |h| {
+            if h.query_by_label_contains(item).is_none() {
+                select(h, Side::Left, &["Design"]);
+                h.run_steps(2);
+                let pos = egui::pos2(330.0, row_y(h, "Design"));
+                h.hover_at(pos);
+                for pressed in [true, false] {
+                    h.event(egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Secondary,
+                        pressed,
+                        modifiers: Default::default(),
+                    });
+                }
+                h.run_steps(3);
             }
-            h.run_steps(3);
-            h.query_by_label_contains(item).is_some()
+            if let Some(entry) = h.query_by_label_contains(item) {
+                entry.click();
+                h.run_steps(2);
+            }
+            matches!(app(h).dialog, Some(Dialog::Name(_)))
         });
-        h.get_by_label_contains(item).click();
-        h.run_steps(2);
         let Some(Dialog::Name(f)) = &mut app(&mut h).dialog else {
             panic!("{item} opens the name dialog");
         };

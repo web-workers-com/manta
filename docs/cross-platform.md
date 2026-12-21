@@ -31,14 +31,14 @@ log of decisions and tests is [linux-port.md](linux-port.md) (German, to be tran
   In the app a feature is a module and its systems are files below it, always with these
   names: `trash.rs` with `trash/macos.rs`, `trash/linux.rs`, `trash/windows.rs`; the same for
   `thumbs`, `open_with`, `file_clipboard` and `crash` (there `crash/unix.rs` holds what macOS
-  and Linux share). No `_win` or `_xdg` in a file name, and no module that compiles on a system
+  and Linux share). The file-system crate does the same for `volumes`, `smb` and `password_store`. No `_win` or `_xdg` in a file name, and no module that compiles on a system
   it isn't for.
 
 ## What each system uses
 
 | Area | macOS | Linux | Windows |
 |---|---|---|---|
-| Saved passwords, tokens | Keychain | Secret Service | Credential Manager (`crates/vfs/src/wincred.rs`) |
+| Saved passwords, tokens | Keychain | Secret Service | Credential Manager (`crates/vfs/src/password_store/windows.rs`) |
 | Trash, Put Back, Empty | Finder's trash | freedesktop trash | Recycle Bin (`crates/core/src/recycle_bin.rs`) |
 | Thumbnails, file icons | Quick Look, NSWorkspace | the desktop's thumbnailers | the shell (`crates/app/src/thumbs/windows.rs`) |
 | Open With, default program | NSWorkspace | desktop entries (`gio`) | the shell's handlers (`open_with/windows.rs`) |
@@ -46,7 +46,7 @@ log of decisions and tests is [linux-port.md](linux-port.md) (German, to be tran
 | Drag to other programs | AppKit | X11 | OLE drag (`native_drag/win.rs`) |
 | Search on this computer | Spotlight | `locate`, else a walk of the home folder | Windows Search index, else the walk |
 | Tags | extended attribute | the same attribute in `user.` | the same value in an NTFS stream |
-| Volumes, eject | the system's volumes | the mounted file systems | drive letters (`crates/vfs/src/volumes_win.rs`) |
+| Volumes, eject | the system's volumes | the mounted file systems | drive letters (`crates/vfs/src/volumes/windows.rs`) |
 | Cloud folders | iCloud and the clients' folders | sync folders of the clients | sync folders of the clients (`crates/vfs/src/cloud_local.rs`) |
 | Plugin sandbox | `sandbox-exec` | bubblewrap | low integrity + job object (`crates/plugin/src/sandbox/win.rs`) |
 | System Load plugin | Mach | `/proc` | `NtQuerySystemInformation` (`plugin-sysstats/src/windows.rs`) |

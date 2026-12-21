@@ -12,7 +12,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use manta_vfs::secret_service::{self, Error};
+use manta_vfs::password_store::linux::{self as secret_service, Error};
 
 const SERVICE: &str = "com.manta-filemanager.manta.test";
 

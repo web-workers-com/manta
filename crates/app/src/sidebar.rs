@@ -22,7 +22,7 @@ pub const VOLUMES_DIR: &str = "/Volumes";
 fn volume_name(v: &manta_vfs::volumes::Volume) -> String {
     #[cfg(windows)]
     {
-        manta_vfs::volumes_win::display_name(v)
+        manta_vfs::volumes::windows::display_name(v)
     }
     #[cfg(not(windows))]
     {
@@ -52,7 +52,7 @@ pub fn drives_changed() -> bool {
     {
         return false;
     }
-    let now: Vec<PathBuf> = manta_vfs::volumes_win::drive_roots();
+    let now: Vec<PathBuf> = manta_vfs::volumes::windows::drive_roots();
     let changed = last.as_ref().is_some_and(|(_, before)| *before != now);
     *last = Some((Instant::now(), now));
     changed

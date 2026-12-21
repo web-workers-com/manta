@@ -189,18 +189,12 @@ fn kill_group(pgid: i32) {
     }
 }
 
-/// Windows has no process groups to signal: `taskkill /T` ends the process
-/// and everything it started.
+/// Windows has no process groups to signal: the process and everything
+/// it started are ended.
 #[cfg(windows)]
 fn kill_group(pid: i32) {
-    if pid > 1 {
-        let _ =
-            manta_core::process::NoWindow::no_window(&mut std::process::Command::new("taskkill"))
-                .args(["/PID", &pid.to_string(), "/T", "/F"])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
+    if let Ok(pid) = u32::try_from(pid) {
+        manta_core::process::end_tree(pid);
     }
 }
 

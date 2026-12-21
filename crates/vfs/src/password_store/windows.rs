@@ -105,6 +105,24 @@ pub fn delete(service: &str, account: &str) -> Result<(), String> {
     Ok(())
 }
 
+// ---------------------------------------------------------------- for the parent module
+
+pub const NAME: &str = "Credential Manager";
+
+pub(super) fn load(service: &str, account: &str) -> Result<Option<String>, String> {
+    get(service, account)
+}
+
+// A credential is listed under its target name (service and account); it
+// has no label of its own here.
+pub(super) fn save(service: &str, account: &str, _label: &str, secret: &str) -> Result<(), String> {
+    set(service, account, secret)
+}
+
+pub(super) fn remove(service: &str, account: &str) -> Result<(), String> {
+    delete(service, account)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

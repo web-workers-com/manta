@@ -40,11 +40,11 @@ getrandom = "0.3"
 libc = "0.2"
 
 # The desktop's password store (Secret Service) over D-Bus, see
-# secret_service.rs. The version rfd's file dialogs already bring in.
+# password_store/linux.rs. The version rfd's file dialogs already bring in.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5"
 
-# The Credential Manager as password store (wincred.rs). The version the
+# The Credential Manager as password store (password_store/windows.rs). The version the
 # dependencies already bring in.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_NetworkManagement_WNet", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_IO", "Win32_System_Ioctl"] }

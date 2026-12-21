@@ -709,16 +709,15 @@ fn empty_trash_asks_with_count_and_size_then_deletes_everything() {
     wait_for(&mut h, "emptied", |_| {
         !fake.dir.join("b.txt").exists() && !fake.dir.join("folder").exists()
     });
-    h.run_steps(2);
-    assert!(
-        app(&mut h)
+    // The files are gone before the worker's answer has reached the app:
+    // the toast is waited for, not expected two frames later.
+    wait_for(&mut h, "the toast that says it is emptied", |h| {
+        app(h)
             .toasts
             .titles()
             .iter()
-            .any(|t| t.contains("Emptied the Trash (2 items)")),
-        "{:?}",
-        app(&mut h).toasts.titles()
-    );
+            .any(|t| t.contains("Emptied the Trash (2 items)"))
+    });
     assert_eq!(trash_items(&mut h), Some(0));
     assert_eq!(
         fake.finder_empties

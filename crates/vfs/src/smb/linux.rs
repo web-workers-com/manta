@@ -5,7 +5,7 @@
 //! every mount.
 //!
 //! - A share that is already mounted (by the file manager) is reused; a
-//!   share Manta mounted is unmounted again on disconnect (`smb.rs`).
+//!   share Manta mounted is unmounted again on disconnect (the parent module).
 //! - Shares of a server are listed with `gio list` on the server's root.
 //! - The password goes to `gio` on its standard input, never on the
 //!   command line.
@@ -21,13 +21,16 @@ use std::time::{Duration, Instant};
 
 use manta_core::{VfsError, VfsResult};
 
-use crate::smb::{MountRequest, Mounter, Share};
+use super::{MountRequest, Mounter, Share};
 
 /// How long `gio` may take to mount or list before we give up on it.
 const GIO_TIMEOUT: Duration = Duration::from_secs(45);
 
 /// The Linux implementation of [`Mounter`].
 pub struct GioMounter;
+
+/// This system's mounter.
+pub use GioMounter as SystemMounter;
 
 /// The folder where GVfs shows its mounts: `$XDG_RUNTIME_DIR/gvfs`, on
 /// old systems `~/.gvfs`.

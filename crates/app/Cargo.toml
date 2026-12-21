@@ -48,8 +48,6 @@ manta-updater.workspace = true
 # Native Quick Look (QLPreviewPanel) and native drag & drop (native_drag.rs).
 # Versions match the winit used by eframe.
 [target.'cfg(target_os = "macos")'.dependencies]
-# Server passwords of favorites (secrets.rs). Same major as manta-vfs.
-security-framework = "3"
 objc2 = "0.6.3"
 block2 = "0.6.2"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSURL", "NSObject", "NSArray", "NSError", "NSFileManager", "NSGeometry", "NSOperation", "NSDictionary", "NSValue", "NSProcessInfo", "NSNotification", "block2"] }

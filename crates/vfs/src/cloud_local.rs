@@ -188,7 +188,7 @@ pub fn discover_in(home: &Path) -> Vec<CloudLocation> {
             onedrive_personal: var("OneDriveConsumer").or_else(|| var("OneDrive")),
             onedrive_business: var("OneDriveCommercial"),
             drives: own
-                .then(crate::volumes_win::mounted)
+                .then(crate::volumes::windows::mounted)
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|v| !v.is_network())

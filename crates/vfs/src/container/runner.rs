@@ -344,6 +344,10 @@ pub fn map_error(program: &str, stderr: &str, what: &str) -> VfsError {
         "is the docker daemon running",
         "docker daemon is not running",
         "error during connect",
+        // Docker Desktop on Windows, not started.
+        "failed to connect to the docker api",
+        "check if the path is correct and if the daemon is running",
+        "dockerdesktoplinuxengine",
     ]) {
         return VfsError::Connection(
             "Docker daemon not running — start Docker Desktop and try again".into(),
@@ -518,6 +522,10 @@ mod tests {
         let daemon = "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?";
         assert!(
             matches!(map_error("docker", daemon, "x"), VfsError::Connection(m) if m.contains("daemon not running"))
+        );
+        let desktop_off = "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.";
+        assert!(
+            matches!(map_error("docker", desktop_off, "x"), VfsError::Connection(m) if m.contains("daemon not running"))
         );
         assert!(
             matches!(map_error("docker", "Error response from daemon: No such container: web", "web"), VfsError::NotFound(m) if m.contains("container web"))
