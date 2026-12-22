@@ -56,6 +56,11 @@ log of decisions and tests is [linux-port.md](linux-port.md) (German, to be tran
 | Updates | DMG, own feed | AppImage, feed `updates/linux` | installer, feed `updates/windows` |
 | Package | DMG | AppImage; deb and rpm from own repositories ([packages.md](packages.md)) | Inno Setup installer for the current user |
 
+On Windows the C runtime is linked into the program (`crt-static` in `.cargo/config.toml`):
+`VCRUNTIME140.dll` is not part of Windows, and up to 0.5.6 Manta didn't start without it. The
+machines that build and test have it, so `scripts/windows-installer.ps1` looks into the finished
+program and stops if it asks for the runtime.
+
 ## Texts
 
 The symbol style only changes names (Finder → file manager, ⌘ → Ctrl). What really happens

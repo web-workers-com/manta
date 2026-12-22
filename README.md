@@ -171,6 +171,8 @@ x86-64 with glibc 2.36 or later. Built and checked for Ubuntu 24.04 and Linux Mi
 Install the package if there is one for your distribution, otherwise take the
 [AppImage](#appimage-every-other-distribution).
 
+![Manta on Linux in light mode: a project folder, a Docker container with a terminal below it, and a Git repository with the Git panel open](docs/images/readme-linux.png)
+
 ### Debian, Ubuntu, Linux Mint
 
 Debian 12, Ubuntu 24.04, Linux Mint 22 or later:
@@ -248,6 +250,8 @@ The Linux version builds on the port [dfroeleke](https://github.com/dfroeleke) o
 ## Windows
 
 Windows 10 or later, x64.
+
+![Manta on Windows in dark mode: a project folder, a Docker container and a Git repository with the Git panel open](docs/images/readme-windows.png)
 
 ### Install on Windows
 

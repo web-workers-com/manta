@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/web-workers-com/manta"
 SITE = "https://manta-filemanager.com/"
 WINGET_ID = "MantaFilemanager.Manta"
-WINGET_SCHEMA = "1.6.0"
+WINGET_SCHEMA = "1.28.0"
 # The AppId of packaging/windows/manta.iss, as Windows lists the installed program.
 APP_ID = "{8E6B0B5C-4D0E-4C6A-9E57-6F1E7C2B3A41}"
 AUR = "manta-filemanager-bin"

@@ -9,6 +9,12 @@
 //!
 //! `MANTA_README_IMAGES=1 cargo test -p manta render_readme_images`
 //!
+//! These two are drawn on the Mac. `render_readme_system_image` draws the
+//! picture of the system it runs on, `readme-windows.png` or
+//! `readme-linux.png`, with that system's names and keys:
+//!
+//! `MANTA_README_IMAGES=1 cargo test -p manta render_readme_system_image`
+//!
 //! Child of `ux_tests`.
 
 use std::io;
@@ -129,7 +135,11 @@ fn put(root: &Path, rel: &str, text: &str) {
 }
 
 pub(super) fn home() -> Home {
-    let fx = fixture_at("Users/anna/Projects");
+    let fx = fixture_at(if cfg!(target_os = "linux") {
+        "home/anna/Projects"
+    } else {
+        "Users/anna/Projects"
+    });
     let home = fx.root.parent().unwrap().to_path_buf();
 
     // A small Laravel shop with work in progress.
@@ -385,13 +395,15 @@ fn plugins() -> Box<dyn FnOnce(&egui::Context) -> PluginHost> {
             swap_used: Some(0),
             pressure: Some(Pressure::Normal),
         };
+        // Only the Mac version can measure the GPU.
+        let gpu = cfg!(target_os = "macos").then_some(0.08);
         PluginHost::new(
             ctx.clone(),
             vec![
                 Box::new(manta_plugin_git::GitPlugin::new()),
                 Box::new(TerminalPlugin::new().with_remote_override(Arc::new(scripted_shell))),
                 Box::new(SysStatsPlugin::with_sampler(
-                    Box::new(move || Box::new(FakeSampler::new(0.23, Some(0.08), Some(mem)))),
+                    Box::new(move || Box::new(FakeSampler::new(0.23, gpu, Some(mem)))),
                     Duration::from_millis(40),
                 )),
             ],
@@ -466,7 +478,7 @@ fn connected_server(h: &mut H) {
 
 #[test]
 fn render_readme_images() {
-    if !enabled() {
+    if !enabled() || !cfg!(target_os = "macos") {
         return;
     }
     set_locale(Locale::En);
@@ -524,6 +536,64 @@ fn render_readme_images() {
     step_for(&mut h, Duration::from_secs(3));
     app(&mut h).toasts.clear();
     shot(&mut h, "readme-full");
+}
+
+/// Projects, a container and a Git repository, as Manta looks on Linux
+/// (light) and on Windows (dark).
+#[test]
+fn render_readme_system_image() {
+    if !enabled() || cfg!(target_os = "macos") {
+        return;
+    }
+    set_locale(Locale::En);
+    manta_plugin::symbol_style::with_style(
+        manta_plugin::symbol_style::SymbolStyle::Standard,
+        system_image,
+    );
+}
+
+fn system_image() {
+    let (name, theme, disk, second) = if cfg!(windows) {
+        ("readme-windows", Theme::Dark, "Windows (C:)", "Data (D:)")
+    } else {
+        ("readme-linux", Theme::Light, "File System", "Backup Drive")
+    };
+    let h0 = home();
+    let (locations, mut devices) = places(&h0.fx.root);
+    devices[0].name = disk.into();
+    devices[1].name = second.into();
+    let mut h = harness_init_ppp(&h0.fx, SIZE, PPP, theme, true, plugins(), move |init| {
+        init.places = Some((locations, devices));
+    });
+    act_split(&mut h);
+    for (p, w) in app(&mut h).panes.iter_mut().zip([0.36, 0.36, 0.28]) {
+        p.weight = w;
+    }
+    let order = app(&mut h).pane_order();
+    let (left, middle, right) = (order[0], order[1], order[2]);
+    app(&mut h).navigate_path(left, VfsPath::from_local(&h0.fx.root));
+    settle(&mut h);
+    open_container(&mut h, middle);
+    app(&mut h).navigate_path(right, VfsPath::from_local(&h0.repo));
+    settle(&mut h);
+    connected_server(&mut h);
+    {
+        let a = app(&mut h);
+        for p in a.plugins.pane_ids() {
+            // The scripted shell needs `/bin/sh`.
+            let open = p == middle && cfg!(unix);
+            a.plugins
+                .set_panel_open("manta.terminal", "terminal", Some(p), open);
+        }
+        a.plugins.set_panel_open("manta.git", "git", None, true);
+        a.activate(right);
+        a.layout.sidebar_width = 270.0;
+        a.layout.pane_bottom_height = 330.0;
+    }
+    select(&mut h, right, &["routes"]);
+    step_for(&mut h, Duration::from_secs(3));
+    app(&mut h).toasts.clear();
+    shot(&mut h, name);
 }
 
 fn act_split(h: &mut H) {

@@ -45,6 +45,13 @@ $profile_ = if ($Fast) { 'perf' } else { 'release' }
 cargo build --profile $profile_ -p manta
 if ($LASTEXITCODE -ne 0) { throw 'the build failed' }
 
+# The program must not need the Visual C++ runtime: Windows doesn't bring it, and the
+# machines that build and test have it, so a start test doesn't notice (.cargo/config.toml).
+$text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$root\target\$profile_\manta.exe"))
+if ($text -match '(?i)(vcruntime|msvcp)\d+(_\d+)?\.dll') {
+    throw "manta.exe needs $($Matches[0]), which is not part of Windows (crt-static is missing)"
+}
+
 New-Item -ItemType Directory -Force dist | Out-Null
 & $iscc /Qp "/DAppVersion=$version" "/DAppVersionNumeric=$numeric" "/DSourceDir=$root" "/DBinDir=$root\target\$profile_" `
     "/DOutputDir=$root\dist" packaging\windows\manta.iss
