@@ -226,6 +226,9 @@ version it needs, its permissions and a link to its source code.
 "On the Web" opens the [plugin directory](https://manta-filemanager.com/plugins/)
 on the website.
 
+The table shows the Mac's folders. On Linux Manta's settings folder is
+`~/.config/Manta`, on Windows `%APPDATA%\Manta`.
+
 | What | Where (macOS) |
 |---|---|
 | Installed plugins | `~/Library/Application Support/Manta/plugins/<id>/` |
@@ -1015,8 +1018,24 @@ templates do the same.
 
 ## Security
 
-**External plugins run in a macOS sandbox that enforces their declared
-`permissions`.** Manta starts the plugin's program through
+**External plugins run in a sandbox built from their declared
+`permissions`.** Each system has its own:
+
+- **Linux:** bubblewrap (`bwrap`). The plugin sees only the system's
+  programs and libraries, its own folder and its data folder. `read_files`
+  shows it the whole file system, `write_files` makes that writable, and
+  without `network` it has no network. One difference to macOS: without
+  `run_programs` it can still run the system's programs, inside the same
+  sandbox. Without a working `bwrap` plugins run unsandboxed, and Settings
+  says so.
+- **Windows:** a job object, and low integrity without `write_files`: the
+  plugin can then write only to its data folder. Without `run_programs` it
+  can't start another program. Windows **can't** keep a plugin from reading
+  files or from the network, whatever it declares. A plugin written in
+  Windows PowerShell needs `write_files` and `run_programs`.
+- **macOS:** `sandbox-exec`, described in the rest of this section.
+
+On macOS Manta starts the plugin's program through
 `/usr/bin/sandbox-exec` with a profile generated from `plugin.toml`. The
 profile denies everything by default and allows:
 
