@@ -1,0 +1,65 @@
+name: Retry
+
+# Starts the failed jobs of a release again, at most three times. The usual reason is GitHub
+# itself: "The job was not acquired by Runner of type hosted", no macOS runner was free. A
+# CI run is started again for that reason only: a test that fails should stay red.
+#
+# By hand: Actions -> Retry -> Run workflow, with the number of the run.
+
+on:
+  workflow_run:
+    workflows: [Release, CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Number of the run whose failed jobs start again"
+        required: true
+
+permissions:
+  actions: write
+  checks: read
+
+concurrency:
+  group: retry-${{ github.event.workflow_run.id || inputs.run_id }}
+
+jobs:
+  retry:
+    # Later attempts are watched by the loop below, so only the first one starts it.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion != 'success' &&
+       github.event.workflow_run.run_attempt == 1 &&
+       github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Start the failed jobs again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: |
+          set -eu
+          case "$RUN" in ''|*[!0-9]*) echo "not a run number"; exit 1 ;; esac
+          api="repos/$GH_REPO/actions/runs/$RUN"
+          name=$(gh api "$api" -q .name)
+          for try in 1 2 3; do
+            failed=$(gh api "$api/jobs?filter=latest&per_page=100" \
+              -q '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')
+            [ -n "$failed" ] || { echo "$name $RUN: every job succeeded"; exit 0; }
+            if [ "$name" != Release ]; then
+              for job in $failed; do
+                gh api "repos/$GH_REPO/check-runs/$job/annotations" -q '.[].message' \
+                  | grep -q 'not acquired by Runner' \
+                  || { echo "$name $RUN: job $job failed by itself, left as it is"; exit 0; }
+              done
+            fi
+            echo "$name $RUN: start $try of 3 of the failed jobs"
+            sleep 60
+            gh run rerun "$RUN" --failed
+            sleep 60
+            until [ "$(gh api "$api" -q .status || true)" = completed ]; do sleep 60; done
+          done
+          [ "$(gh api "$api" -q .conclusion)" = success ] \
+            || echo "::warning::$name $RUN still has failed jobs after three more attempts"
