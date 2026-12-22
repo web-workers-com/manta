@@ -7,8 +7,8 @@ Besides the downloads, Manta comes through package managers. The package is call
 |---|---|---|
 | manta-filemanager.com/packages/apt | Debian 12+, Ubuntu 24.04+, Mint 22+ | every stable release, by itself |
 | manta-filemanager.com/packages/rpm | Fedora, openSUSE | every stable release, by itself |
-| winget (`MantaFilemanager.Manta`) | Windows | a pull request per version, by hand |
-| AUR (`manta-filemanager-bin`) | Arch, Manjaro | a push per version, by hand |
+| winget (`MantaFilemanager.Manta`) | Windows | a pull request per version, by hand (the first one is in review) |
+| AUR (`manta-filemanager-bin`) | Arch, Manjaro | a push per version, by hand (not there yet) |
 
 ## deb, rpm and the repositories
 
@@ -53,8 +53,12 @@ It reads the release's files and checksums from GitHub. Nothing is submitted by 
 
 - **winget:** check with `winget validate --manifest <folder>`, then a pull request to
   [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with the folder
-  `manifests/m/MantaFilemanager/Manta/<version>`. Manta also updates itself on Windows; both use
+  `manifests/m/MantaFilemanager/Manta/<version>`. The first one is
+  [#514417](https://github.com/microsoft/winget-pkgs/pull/514417). winget starts the program on a
+  clean Windows: it must not need anything Windows doesn't bring, such as `VCRUNTIME140.dll`
+  ([cross-platform.md](cross-platform.md)). Manta also updates itself on Windows; both use
   the same installer and get along.
 - **AUR:** test with `makepkg -si` on Arch, then push `PKGBUILD` and `.SRCINFO` to
   the AUR's git repository `manta-filemanager-bin` (over SSH, with the key of the AUR account). The
-  first push creates the package.
+  first push creates the package. In December 2026 the AUR took no new accounts, so the package
+  isn't there yet.

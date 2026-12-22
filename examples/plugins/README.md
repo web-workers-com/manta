@@ -8,7 +8,7 @@ Copy one to start your own; the protocol (JSON lines over stdin/stdout,
 | --- | --- | --- | --- |
 | [`hello-python`](hello-python) | Python 3, standard library | `python3` | badges, chips, palette and context-menu commands, a side panel |
 | [`hello-node`](hello-node) | Node.js, no npm packages | `node` | chips, palette and context-menu commands |
-| [`hello-shell`](hello-shell) | bash + `jq` | `jq` (macOS 15+ built in) | chips, palette and context-menu commands |
+| [`hello-shell`](hello-shell) | bash + `jq` | macOS or Linux, `jq` (macOS 15+ built in) | chips, palette and context-menu commands |
 | [`hello-rust`](hello-rust) | Rust, [`manta-plugin-protocol`](../../crates/plugin-protocol) crate | `cargo build --release` | chips, palette and context-menu commands |
 
 All of them follow Manta's language (English and German), declare

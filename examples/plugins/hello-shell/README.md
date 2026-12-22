@@ -19,8 +19,11 @@ Files: `plugin.toml` (the manifest) and `main.sh` (the plugin, commented).
 
 ## Requirements
 
+- macOS or Linux. Windows doesn't start shell scripts by itself: take
+  [`hello-python`](../hello-python) or [`hello-node`](../hello-node) there.
 - `jq`: part of macOS 15 and newer (`/usr/bin/jq`). On older macOS:
-  `brew install jq`.
+  `brew install jq`. On Linux: from your package manager, e.g.
+  `sudo apt install jq`.
 - `main.sh` must be executable, because `command = ["./main.sh"]` runs it
   directly (relative to the plugin folder):
 

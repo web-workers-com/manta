@@ -18,8 +18,9 @@ Files: `plugin.toml` (the manifest) and `main.js` (the plugin, commented).
 
 ## Requirements
 
-Node.js 18 or newer on the `PATH` (Manta also looks in `/opt/homebrew/bin`
-and `/usr/local/bin`): `brew install node`.
+Node.js 18 or newer on the `PATH` (on macOS Manta also looks in
+`/opt/homebrew/bin` and `/usr/local/bin`): from [nodejs.org](https://nodejs.org/),
+or with `brew install node` on macOS and your package manager on Linux.
 
 ## Test it without Manta
 
