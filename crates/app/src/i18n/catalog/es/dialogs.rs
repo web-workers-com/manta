@@ -55,6 +55,8 @@ pub const ENTRIES: Translations = &[
     ("connect.smb.none", "No se han encontrado recursos compartidos"),
     ("connect.smb.list_failed", "No se han podido mostrar los recursos compartidos: {error}"),
     ("connect.smb.note", "macOS monta el recurso compartido en /Volumes, como el Finder. Manta lo expulsa de nuevo al desconectarte."),
+    ("connect.smb.note.linux", "El recurso compartido se monta mediante GVfs, como en el gestor de archivos. Manta lo desmonta de nuevo al desconectarte."),
+    ("connect.smb.note.windows", "En Windows, Manta aún no puede conectar recursos compartidos SMB por sí mismo. Conecta el recurso como unidad de red en el Explorador: aparecerá en la barra lateral, en “Dispositivos”."),
     ("connect.smb.guest.note", "Se conecta como invitado, o con tu tíquet de Kerberos o la contraseña guardada en tu Llavero."),
     ("connect.auth.password", "Contraseña"),
     ("connect.auth.key_file", "Archivo de clave"),

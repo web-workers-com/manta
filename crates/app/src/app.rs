@@ -1704,6 +1704,25 @@ impl MantaApp {
     // ------------------------------------------------------------ workers
 
     fn poll_worker(&mut self) {
+        // A context menu belongs to a row and to the selection. A folder
+        // that is read again under it could take both away: the menu would
+        // close under the pointer, or act on something else. The new
+        // listing waits until the menu is closed.
+        let menu_open = egui::Popup::is_any_open(self.worker.ctx());
+        if !menu_open {
+            for tab in self.panes.iter_mut().flat_map(|p| p.tabs.iter_mut()) {
+                tab.take_held();
+            }
+        } else if self
+            .panes
+            .iter()
+            .any(|p| p.tabs.iter().any(|t| t.held_listing.is_some()))
+        {
+            // Closing the menu must not wait for the next mouse move.
+            self.worker
+                .ctx()
+                .request_repaint_after(Duration::from_millis(250));
+        }
         for msg in self.worker.poll() {
             match msg {
                 WorkResult::Listing {
@@ -1723,6 +1742,11 @@ impl MantaApp {
                         continue; // stale
                     }
                     match result {
+                        Ok((path, entries))
+                            if menu_open && path == tab.loc.path && !tab.entries.is_empty() =>
+                        {
+                            tab.held_listing = Some((gen, path, entries));
+                        }
                         Ok((path, entries)) => tab.apply_listing(path, entries),
                         Err(e) => {
                             log::warn!(

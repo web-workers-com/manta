@@ -1247,6 +1247,7 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `uri.unreadable` | can't read the file | Die Datei kann nicht gelesen werden | 无法读取该文件 | no se puede leer el archivo | impossible de lire le fichier | impossibile leggere il file | не удается прочитать файл |
 | `uri.format` | browsers can't show this format | Browser können dieses Format nicht anzeigen | 浏览器无法显示此格式 | los navegadores no pueden mostrar este formato | les navigateurs ne peuvent pas afficher ce format | i browser non possono mostrare questo formato | браузеры не могут показать этот формат |
 | `webp.needs_cwebp` | WebP needs cwebp (brew install webp) | WebP braucht cwebp (brew install webp) | WebP 需要 cwebp（brew install webp） | WebP requiere cwebp (brew install webp) | WebP nécessite cwebp (brew install webp) | WebP richiede cwebp (brew install webp) | Для WebP нужен cwebp (brew install webp) |
+| `webp.needs_cwebp.plain` | WebP needs the program cwebp | WebP braucht das Programm cwebp | WebP 需要 cwebp 程序 | WebP requiere el programa cwebp | WebP nécessite le programme cwebp | WebP richiede il programma cwebp | Для WebP нужна программа cwebp |
 
 ## Plugin: Markdown Preview
 

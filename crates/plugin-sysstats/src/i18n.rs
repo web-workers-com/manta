@@ -32,7 +32,7 @@ const ENTRIES: Entries = &[
     ("plugin.description", "CPU load, GPU load and memory used in the status bar. Click to open Activity Monitor.", "CPU-Last, GPU-Last und belegten Speicher in der Statusleiste anzeigen. Ein Klick öffnet die Aktivitätsanzeige."),
     // Settings
     ("settings.show_gpu", "Show GPU load", "GPU-Last anzeigen"),
-    ("settings.show_gpu.tip", "Hidden automatically on Macs without GPU statistics.", "Wird auf Macs ohne GPU-Statistik automatisch ausgeblendet."),
+    ("settings.show_gpu.tip", "Hidden automatically when there are no GPU statistics.", "Wird automatisch ausgeblendet, wenn es keine GPU-Statistik gibt."),
     // Status bar
     ("label.cpu", "CPU", "CPU"),
     ("label.gpu", "GPU", "GPU"),

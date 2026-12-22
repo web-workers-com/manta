@@ -252,3 +252,81 @@ fn columns_parents_are_refreshed() {
         .as_str()
         .ends_with("/Design"));
 }
+
+/// A context menu that is open stays open, and keeps its item, while the
+/// folder changes on disk; the changes show once it is closed. In the
+/// Icons, List and Gallery views alike.
+#[test]
+fn an_open_context_menu_survives_outside_changes() {
+    use egui_kittest::kittest::Queryable;
+    for mode in [
+        crate::views::ViewMode::List,
+        crate::views::ViewMode::Icons,
+        crate::views::ViewMode::Gallery,
+    ] {
+        let fx = fixture();
+        let mut h = live(&fx);
+        act(&mut h, Action::SetView(Side::Left, mode));
+        h.run_steps(5);
+        select(&mut h, Side::Left, &["src"]);
+        app(&mut h).pane_mut(Side::Left).tab_mut().scroll_to_cursor = true;
+        h.run_steps(5);
+        // The item itself: its row or cell, or the Gallery's strip.
+        let rect = h
+            .query_all_by_label_contains("src, Folder")
+            .next_back()
+            .unwrap_or_else(|| panic!("{mode:?}: src is shown"))
+            .rect();
+        h.hover_at(rect.center());
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: rect.center(),
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Default::default(),
+            });
+        }
+        h.run_steps(3);
+        let item = "New Folder in “src”";
+        assert!(
+            h.query_by_label_contains(item).is_some(),
+            "{mode:?}: the menu opened"
+        );
+
+        // Everything else goes, and a new file comes: no row keeps its place.
+        for e in std::fs::read_dir(&fx.root).unwrap().flatten() {
+            if e.file_name() == "src" {
+                continue;
+            }
+            if e.path().is_dir() {
+                std::fs::remove_dir_all(e.path()).unwrap();
+            } else {
+                std::fs::remove_file(e.path()).unwrap();
+            }
+        }
+        std::fs::write(fx.root.join("from-outside.txt"), "x").unwrap();
+        // Long enough for the change to be noticed and read; the menu has
+        // to be there in every frame of it.
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(2500) {
+            h.step();
+            assert!(
+                h.query_by_label_contains(item).is_some(),
+                "{mode:?}: the menu closed after {:?}",
+                start.elapsed()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        h.get_by_label_contains(item).click();
+        h.run_steps(2);
+        match &app(&mut h).dialog {
+            Some(Dialog::Name(f)) => assert!(f.dir.as_str().ends_with("/src"), "{mode:?}"),
+            _ => panic!("{mode:?}: the menu's command ran"),
+        }
+        app(&mut h).dialog = None;
+        wait_until(&mut h, "the change, once the menu is closed", |a| {
+            let n = names(a, Side::Left);
+            n.len() <= 3 && n.iter().any(|n| n == "from-outside.txt")
+        });
+    }
+}

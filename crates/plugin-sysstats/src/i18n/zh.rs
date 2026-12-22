@@ -10,10 +10,7 @@ pub const ENTRIES: Translations = &[
         "在状态栏中显示 CPU 负载、GPU 负载和已使用内存。点按可打开“活动监视器”。",
     ),
     ("settings.show_gpu", "显示 GPU 负载"),
-    (
-        "settings.show_gpu.tip",
-        "在没有 GPU 统计数据的 Mac 上会自动隐藏。",
-    ),
+    ("settings.show_gpu.tip", "没有 GPU 统计数据时会自动隐藏。"),
     ("label.cpu", "CPU"),
     ("label.gpu", "GPU"),
     ("label.ram", "内存"),

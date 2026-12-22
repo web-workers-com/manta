@@ -55,6 +55,8 @@ pub const ENTRIES: Translations = &[
     ("connect.smb.none", "未找到共享点"),
     ("connect.smb.list_failed", "无法列出共享点：{error}"),
     ("connect.smb.note", "macOS 会像 Finder 一样将共享点装载到 /Volumes 中。断开连接时，Manta 会再次将其推出。"),
+    ("connect.smb.note.linux", "共享点通过 GVfs 装载，与文件管理器相同。断开连接时，Manta 会再次将其卸载。"),
+    ("connect.smb.note.windows", "在 Windows 上，Manta 目前还不能自行连接 SMB 共享。请在资源管理器中将共享映射为网络驱动器：它随后会显示在边栏的“设备”下。"),
     ("connect.smb.guest.note", "以客人身份连接，或使用你的 Kerberos 票据或存储在钥匙串中的密码连接。"),
     ("connect.auth.password", "密码"),
     ("connect.auth.key_file", "密钥文件"),

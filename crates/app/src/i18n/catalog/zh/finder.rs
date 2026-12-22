@@ -90,6 +90,10 @@ pub const ENTRIES: Translations = &[
         "info.open_with_tip",
         "使用其他应用打开该文件一次。macOS 不允许在访达之外更改单个文件的应用。",
     ),
+    (
+        "info.open_with_tip.plain",
+        "使用其他应用打开该文件一次。默认应用保持不变。",
+    ),
     ("info.permissions", "共享与权限"),
     ("info.no_permissions", "服务器未提供权限信息。"),
     ("info.owner", "所有者"),

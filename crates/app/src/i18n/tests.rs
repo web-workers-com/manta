@@ -571,7 +571,9 @@ fn standard_style_rewords_the_mac_sentences_in_every_language() {
             with_style(SymbolStyle::Standard, || {
                 let smb = tr("connect.smb.note");
                 assert!(
-                    smb.contains("GVfs") && !smb.contains("/Volumes"),
+                    // Where the share goes is the system's doing: the
+                    // style only changes the names.
+                    smb.contains("/Volumes") && !smb.contains("GVfs"),
                     "{l:?}: {smb}"
                 );
                 assert!(

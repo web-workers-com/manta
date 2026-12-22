@@ -55,6 +55,8 @@ pub const ENTRIES: Translations = &[
     ("connect.smb.none", "Общие ресурсы не найдены"),
     ("connect.smb.list_failed", "Не удалось показать общие ресурсы: {error}"),
     ("connect.smb.note", "macOS подключает общий ресурс в /Volumes, как Finder. Manta извлекает его снова при отключении."),
+    ("connect.smb.note.linux", "Общий ресурс подключается через GVfs, как в файловом менеджере. Manta отключает его снова при отключении."),
+    ("connect.smb.note.windows", "В Windows Manta пока не может сама подключать общие ресурсы SMB. Подключите ресурс как сетевой диск в Проводнике: он появится на боковой панели в разделе «Устройства»."),
     ("connect.smb.guest.note", "Подключение в качестве гостя либо с вашим билетом Kerberos или паролем из Связки ключей."),
     ("connect.auth.password", "Пароль"),
     ("connect.auth.key_file", "Файл ключа"),

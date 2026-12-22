@@ -55,6 +55,8 @@ pub const ENTRIES: Translations = &[
     ("connect.smb.none", "Nessuna condivisione trovata"),
     ("connect.smb.list_failed", "Impossibile mostrare le condivisioni: {error}"),
     ("connect.smb.note", "macOS monta la condivisione in /Volumes, come il Finder. Manta la espelle di nuovo quando ti disconnetti."),
+    ("connect.smb.note.linux", "La condivisione viene montata tramite GVfs, come nel gestore file. Manta la smonta di nuovo quando ti disconnetti."),
+    ("connect.smb.note.windows", "Su Windows Manta non può ancora collegare da sé le condivisioni SMB. Collega la condivisione come unità di rete in Esplora file: comparirà nella barra laterale, in “Dispositivi”."),
     ("connect.smb.guest.note", "Si connette come ospite, oppure con il tuo ticket Kerberos o la password salvata nel Portachiavi."),
     ("connect.auth.password", "Password"),
     ("connect.auth.key_file", "File chiave"),

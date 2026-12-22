@@ -81,6 +81,7 @@ pub const ENTRIES: Entries = &[
     ("info.open_with_menu", "Open With", "Öffnen mit"),
     ("info.app_default", "{app} (default)", "{app} (Standard)"),
     ("info.open_with_tip", "Opens the file once with another app. macOS has no way to change the app for a single file from outside Finder.", "Öffnet die Datei einmal mit einem anderen Programm. macOS bietet außerhalb des Finders keine Möglichkeit, das Programm für eine einzelne Datei zu ändern."),
+    ("info.open_with_tip.plain", "Opens the file once with another app. The default app stays the same.", "Öffnet die Datei einmal mit einem anderen Programm. Das Standardprogramm bleibt dasselbe."),
     ("info.permissions", "Sharing & Permissions", "Freigabe & Zugriffsrechte"),
     ("info.no_permissions", "The server doesn't report permissions.", "Der Server gibt keine Zugriffsrechte an."),
     ("info.owner", "Owner", "Eigentümer"),

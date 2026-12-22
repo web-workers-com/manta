@@ -56,6 +56,13 @@ log of decisions and tests is [linux-port.md](linux-port.md) (German, to be tran
 | Updates | DMG, own feed | AppImage, feed `updates/linux` | installer, feed `updates/windows` |
 | Package | DMG | AppImage | Inno Setup installer for the current user |
 
+## Texts
+
+The symbol style only changes names (Finder → file manager, ⌘ → Ctrl). What really happens
+differently on a system is not a question of style: such a sentence has a key of its own per system
+(`connect.smb.note`, `.linux`, `.windows`; `….plain` for the version without a Mac tool) and the
+code picks it with `cfg!`.
+
 ## Still missing
 
 Windows:
@@ -83,9 +90,6 @@ Both:
 - Image Tools is built around `sips` and `mdls`: it needs another engine.
 - GPU load in the System Load plugin.
 - The search for a tag on this computer walks the home folder (no index knows the tags).
-- Texts in the app that name macOS where they now mean any system (the Standard symbol style
-  rewrites most of them; some come out oddly). The manual has a chapter for Linux and one for
-  Windows in the seven languages, and the website's copy names all three systems.
 - `scripts/third-party-licenses.py` for the Linux and Windows dependencies.
 - `linux-port.md` in English.
 
@@ -97,7 +101,6 @@ and a crashing child process are part of the Windows tests.
 
 Not tested yet: the Windows installer and the update through it, the `linux` and `windows` jobs
 of `release.yml`, the clipboard and drag and drop together with Explorer by hand, a release build
-for flashing console windows, the website in a browser. Two UI tests failed once each in full
-Windows runs and passed alone (`live_refresh_ux_tests::no_reload_while_a_name_is_typed`,
-`ux_tests::context_menu_creates_inside_the_clicked_folder`): timing under load, cause not
-looked into.
+for flashing console windows, the website in a browser. One UI test failed once in a full
+Windows run and passed alone (`live_refresh_ux_tests::no_reload_while_a_name_is_typed`): timing
+under load, cause not looked into.

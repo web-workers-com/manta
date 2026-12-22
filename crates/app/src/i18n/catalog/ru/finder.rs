@@ -92,6 +92,7 @@ pub const ENTRIES: Translations = &[
     ("info.open_with_menu", "Открыть в программе"),
     ("info.app_default", "{app} (по умолчанию)"),
     ("info.open_with_tip", "Открывает файл один раз в другой программе. macOS не позволяет менять программу для отдельного файла вне Finder."),
+    ("info.open_with_tip.plain", "Открывает файл один раз в другой программе. Программа по умолчанию не меняется."),
     ("info.permissions", "Общий доступ и права доступа"),
     ("info.no_permissions", "Сервер не сообщает права доступа."),
     ("info.owner", "Владелец"),

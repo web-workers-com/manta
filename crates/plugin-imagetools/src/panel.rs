@@ -622,7 +622,12 @@ fn sheet_body(ui: &mut Ui, m: &mut Modal) -> String {
                 o.format = formats[i].0.into();
             }
             if !m.have_cwebp {
-                kit::note(ui, tr!("convert.webp_needs"), Tone::Muted);
+                let note = if cfg!(target_os = "macos") {
+                    tr!("convert.webp_needs")
+                } else {
+                    tr!("webp.needs_cwebp.plain")
+                };
+                kit::note(ui, note, Tone::Muted);
             }
             if matches!(o.format.as_str(), "jpeg" | "heic" | "webp") {
                 kit::section(
@@ -674,7 +679,12 @@ fn sheet_body(ui: &mut Ui, m: &mut Modal) -> String {
             kit::section(ui, tr!("strip.what"), Some(how), false);
             kit::note(ui, tr!("strip.note"), Tone::Neutral);
             if !m.have_exiftool {
-                kit::note(ui, tr!("strip.heic_note"), Tone::Muted);
+                let note = if cfg!(target_os = "macos") {
+                    tr!("strip.heic_note")
+                } else {
+                    tr!("strip.heic_note.plain")
+                };
+                kit::note(ui, note, Tone::Muted);
             }
         }
         "optimize" => {

@@ -57,6 +57,8 @@ pub const ENTRIES: Entries = &[
     ("connect.smb.none", "No shares found", "Keine Freigaben gefunden"),
     ("connect.smb.list_failed", "Couldn't list the shares: {error}", "Die Freigaben konnten nicht angezeigt werden: {error}"),
     ("connect.smb.note", "macOS mounts the share in /Volumes, as Finder does. Manta ejects it again when you disconnect.", "macOS aktiviert die Freigabe in /Volumes wie der Finder. Manta wirft sie wieder aus, wenn du die Verbindung trennst."),
+    ("connect.smb.note.linux", "The share is mounted through GVfs, like in the file manager. Manta unmounts it again when you disconnect.", "Die Freigabe wird über GVfs eingebunden, wie im Dateimanager. Manta hängt sie wieder aus, wenn du die Verbindung trennst."),
+    ("connect.smb.note.windows", "Manta can't connect SMB shares itself on Windows yet. Connect the share as a network drive in Explorer: it then appears in the sidebar under “Devices”.", "Unter Windows kann Manta SMB-Freigaben noch nicht selbst verbinden. Verbinde die Freigabe im Explorer als Netzlaufwerk: Sie erscheint dann in der Seitenleiste unter „Geräte“."),
     ("connect.smb.guest.note", "Connects as a guest, or with your Kerberos ticket or the password saved in your Keychain.", "Verbindet als Gast oder mit deinem Kerberos-Ticket bzw. dem Passwort aus deinem Schlüsselbund."),
     ("connect.auth.password", "Password", "Passwort"),
     ("connect.auth.key_file", "Key File", "Schlüsseldatei"),

@@ -1381,6 +1381,7 @@ impl ConnectForm {
                 });
             }
             AuthKind::Agent => field_note(ui, t!("connect.agent.note")),
+            AuthKind::Anonymous if self.protocol == Protocol::Smb && cfg!(windows) => {}
             AuthKind::Anonymous if self.protocol == Protocol::Smb => {
                 field_note_wrapped(ui, t!("connect.smb.guest.note"))
             }
@@ -1583,7 +1584,16 @@ impl ConnectForm {
                 None => {}
             }
         }
-        field_note_wrapped(ui, t!("connect.smb.note"));
+        // What happens with the share depends on the system, not on the
+        // symbol style.
+        let note = if cfg!(target_os = "macos") {
+            t!("connect.smb.note")
+        } else if cfg!(windows) {
+            t!("connect.smb.note.windows")
+        } else {
+            t!("connect.smb.note.linux")
+        };
+        field_note_wrapped(ui, note);
     }
 
     /// FTPS options: the data channel policy.
@@ -2559,7 +2569,8 @@ impl EmptyTrashForm {
                 )
                 .wrap(),
             );
-            if !self.readable {
+            // Full Disk Access and Finder: the Mac only.
+            if !self.readable && cfg!(target_os = "macos") {
                 ui.add_space(space::XS);
                 ui.add(
                     egui::Label::new(

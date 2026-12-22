@@ -196,7 +196,15 @@ impl ImageToolsPlugin {
             let mut opts = {
                 let st = lock(&shared);
                 if !st.tools.has("sips") && op != "strip" {
-                    return toast(ToastLevel::Error, tr!("toast.needs_sips"));
+                    // `sips` is a part of macOS, nothing to install elsewhere.
+                    return toast(
+                        ToastLevel::Error,
+                        if cfg!(target_os = "macos") {
+                            tr!("toast.needs_sips")
+                        } else {
+                            tr!("toast.needs_sips.plain")
+                        },
+                    );
                 }
                 if st.busy() {
                     return toast(ToastLevel::Warning, tr!("toast.busy"));

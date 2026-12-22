@@ -472,6 +472,9 @@ pub struct Tab {
     /// When the newest listing was started (live refresh skips events
     /// older than that).
     pub listed_at: Option<Instant>,
+    /// The folder read again while a menu is open, with the `gen` it was
+    /// read for: shown once the menu is closed (see [`Tab::take_held`]).
+    pub held_listing: Option<(u64, VfsPath, Vec<Entry>)>,
     /// Sync states of the items (by name) when the folder is in a cloud
     /// folder (iCloud Drive, `~/Library/CloudStorage`); set by the app.
     pub cloud: Option<std::sync::Arc<crate::cloud::FolderSync>>,
@@ -532,6 +535,7 @@ impl Tab {
             pending_select: None,
             pending_select_many: Vec::new(),
             listing_gen: 0,
+            held_listing: None,
             dir_sizes: HashMap::new(),
             sizes_gen: None,
             opening: None,
@@ -763,6 +767,16 @@ impl Tab {
         drop_later(std::mem::replace(&mut self.entries, entries));
         self.view.clear();
         self.rebuild_view_keeping(cursor_name, anchor_name);
+    }
+
+    /// Show the listing kept back while a menu was open, unless a newer one
+    /// is on its way or the tab went elsewhere.
+    pub fn take_held(&mut self) {
+        if let Some((gen, path, entries)) = self.held_listing.take() {
+            if gen == self.gen && path == self.loc.path {
+                self.apply_listing(path, entries);
+            }
+        }
     }
 
     /// Replace the listing (keeps selection by name where possible).
@@ -2684,8 +2698,11 @@ pub(crate) fn blocking_state(
     }
 
     if let Some(err) = tab.error.clone() {
-        // The Trash without Full Disk Access: say what to do about it.
-        if crate::trash::is_permission_error(&err) && crate::app::shows_trash(ui.ctx(), &tab.loc) {
+        // The Trash without Full Disk Access (macOS): say what to do about it.
+        if cfg!(target_os = "macos")
+            && crate::trash::is_permission_error(&err)
+            && crate::app::shows_trash(ui.ctx(), &tab.loc)
+        {
             let buttons = [
                 (t!("trash.fda.open_settings"), ButtonKind::Primary),
                 (t!("trash.fda.show_in_finder"), ButtonKind::Secondary),

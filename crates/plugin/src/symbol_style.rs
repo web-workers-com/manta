@@ -261,14 +261,16 @@ fn terms(l: Lang) -> &'static [(&'static str, &'static str)] {
             // Whole sentences that describe how macOS does something:
             // the wording for other systems.
             (
-                "macOS mounts the share in /Volumes, as Finder does. Manta ejects it again when you disconnect.",
-                "The share is mounted through GVfs, like in the file manager. Manta unmounts it again when you disconnect.",
-            ),
-            (
                 "For ⌘T, “New Tab” in the Dock menu and a start without a saved session.",
                 "For ⌘T and a start without a saved session.",
             ),
             ("in System Settings", "in the system settings"),
+            ("Only available on macOS.", "Only available on macOS."),
+            ("The Desktop, the Finder icon", "The Desktop, the file manager icon"),
+            ("the Finder icon", "the file manager icon"),
+            ("inside Finder windows", "inside file manager windows"),
+            ("Use Option as", "Use Alt as"),
+            ("Option+key", "Alt+key"),
             ("Docker Desktop", "Docker"),
             ("Activity Monitor", "the system monitor"),
             ("Terminal.app", "Terminal"),
@@ -299,14 +301,17 @@ fn terms(l: Lang) -> &'static [(&'static str, &'static str)] {
             // Whole sentences that describe how macOS does something:
             // the wording for other systems.
             (
-                "macOS aktiviert die Freigabe in /Volumes wie der Finder. Manta wirft sie wieder aus, wenn du die Verbindung trennst.",
-                "Die Freigabe wird über GVfs eingebunden, wie im Dateimanager. Manta hängt sie wieder aus, wenn du die Verbindung trennst.",
-            ),
-            (
                 "Für ⌘T, „Neuer Tab“ im Dock-Menü und einen Start ohne gespeicherte Sitzung.",
                 "Für ⌘T und einen Start ohne gespeicherte Sitzung.",
             ),
             ("In Terminal.app öffnen", "Im Terminal öffnen"),
+            ("Nur unter macOS verfügbar.", "Nur unter macOS verfügbar."),
+            ("zu macOS", "zum System"),
+            ("von macOS", "vom System"),
+            ("deines Mac ", "deines Computers "),
+            ("dieses Macs", "dieses Computers"),
+            ("Wahltaste+Taste", "Alt+Taste"),
+            ("Wahltaste", "Alt-Taste"),
             ("Docker Desktop", "Docker"),
             ("Aktivitätsanzeige", "Systemüberwachung"),
             ("Terminal.app", "Terminal"),
@@ -331,13 +336,23 @@ fn terms(l: Lang) -> &'static [(&'static str, &'static str)] {
             // Whole sentences that describe how macOS does something:
             // the wording for other systems.
             (
-                "macOS 会像 Finder 一样将共享点装载到 /Volumes 中。断开连接时，Manta 会再次将其推出。",
-                "共享点通过 GVfs 装载，与文件管理器相同。断开连接时，Manta 会再次将其卸载。",
-            ),
-            (
                 "用于 ⌘T、程序坞菜单中的“新建标签页”以及没有已存储会话时的启动。",
                 "用于 ⌘T 以及没有已存储会话时的启动。",
             ),
+            ("仅在 macOS 上可用。", "仅在 macOS 上可用。"),
+            ("在 Terminal.app 中", "在终端中"),
+            ("返回 Mac 的", "返回电脑的"),
+            (" macOS 沙盒", "沙盒"),
+            ("macOS 沙盒", "沙盒"),
+            ("此 Mac ", "此电脑"),
+            ("这台 Mac ", "这台电脑"),
+            ("你的 Mac ", "你的电脑"),
+            (" macOS ", "系统"),
+            (" macOS", "系统"),
+            ("macOS ", "系统"),
+            ("Option 键", "Alt 键"),
+            ("Option+", "Alt+"),
+            ("像 Finder 一样", "像文件管理器一样"),
             ("Docker Desktop", "Docker"),
             ("活动监视器", "系统监视器"),
             ("Terminal.app", "Terminal"),
@@ -349,21 +364,20 @@ fn terms(l: Lang) -> &'static [(&'static str, &'static str)] {
             ("此 Mac", "此电脑"),
             ("这台 Mac", "这台电脑"),
             ("你的 Mac", "你的电脑"),
-            ("macOS 沙盒", "沙盒"),
             ("macOS", "系统"),
         ],
         Lang::Es => &[
             // Whole sentences that describe how macOS does something:
             // the wording for other systems.
             (
-                "macOS monta el recurso compartido en /Volumes, como el Finder. Manta lo expulsa de nuevo al desconectarte.",
-                "El recurso compartido se monta mediante GVfs, como en el gestor de archivos. Manta lo desmonta de nuevo al desconectarte.",
-            ),
-            (
                 "Para ⌘T, «Nueva pestaña» en el menú del Dock y un inicio sin sesión guardada.",
                 "Para ⌘T y un inicio sin sesión guardada.",
             ),
             ("en Ajustes del Sistema", "en los ajustes del sistema"),
+            ("Solo disponible en macOS.", "Solo disponible en macOS."),
+            ("en Terminal.app", "en el terminal"),
+            ("Opción+tecla", "Alt+tecla"),
+            ("Usar Opción", "Usar Alt"),
             ("Docker Desktop", "Docker"),
             ("Monitor de Actividad", "el monitor del sistema"),
             ("Terminal.app", "Terminal"),
@@ -390,14 +404,14 @@ fn terms(l: Lang) -> &'static [(&'static str, &'static str)] {
             // Whole sentences that describe how macOS does something:
             // the wording for other systems.
             (
-                "macOS monte le partage dans /Volumes, comme le Finder. Manta l’éjecte à nouveau lorsque vous vous déconnectez.",
-                "Le partage est monté via GVfs, comme dans le gestionnaire de fichiers. Manta le démonte à nouveau lorsque vous vous déconnectez.",
-            ),
-            (
                 "Pour ⌘T, «\u{a0}Nouvel onglet\u{a0}» dans le menu du Dock et un démarrage sans session enregistrée.",
                 "Pour ⌘T et un démarrage sans session enregistrée.",
             ),
             ("dans Réglages Système", "dans les réglages du système"),
+            ("Disponible uniquement sur macOS.", "Disponible uniquement sur macOS."),
+            ("dans Terminal.app", "dans le terminal"),
+            ("Utiliser Option", "Utiliser Alt"),
+            ("Option+touche", "Alt+touche"),
             ("Docker Desktop", "Docker"),
             ("Moniteur d’activité", "le moniteur système"),
             ("Terminal.app", "Terminal"),
@@ -428,14 +442,16 @@ fn terms(l: Lang) -> &'static [(&'static str, &'static str)] {
             // Whole sentences that describe how macOS does something:
             // the wording for other systems.
             (
-                "macOS monta la condivisione in /Volumes, come il Finder. Manta la espelle di nuovo quando ti disconnetti.",
-                "La condivisione viene montata tramite GVfs, come nel gestore file. Manta la smonta di nuovo quando ti disconnetti.",
-            ),
-            (
                 "Per ⌘T, «Nuova scheda» nel menu del Dock e un avvio senza sessione salvata.",
                 "Per ⌘T e un avvio senza sessione salvata.",
             ),
             ("in Impostazioni di Sistema", "nelle impostazioni di sistema"),
+            ("Disponibile solo su macOS.", "Disponibile solo su macOS."),
+            ("in Terminal.app", "nel terminale"),
+            ("in macOS", "nel sistema"),
+            ("orologio del Mac", "orologio del computer"),
+            ("Opzione+tasto", "Alt+tasto"),
+            ("Usa Opzione", "Usa Alt"),
             ("Docker Desktop", "Docker"),
             ("Monitoraggio Attività", "il monitor di sistema"),
             ("Terminal.app", "Terminal"),
@@ -465,13 +481,25 @@ fn terms(l: Lang) -> &'static [(&'static str, &'static str)] {
             // Whole sentences that describe how macOS does something:
             // the wording for other systems.
             (
-                "macOS подключает общий ресурс в /Volumes, как Finder. Manta извлекает его снова при отключении.",
-                "Общий ресурс подключается через GVfs, как в файловом менеджере. Manta отключает его снова при отключении.",
-            ),
-            (
                 "Для ⌘T, «Новая вкладка» в меню Dock и запуска без сохранённого сеанса.",
                 "Для ⌘T и запуска без сохранённого сеанса.",
             ),
+            ("Доступно только в macOS.", "Доступно только в macOS."),
+            ("в Terminal.app", "в терминале"),
+            ("язык macOS", "язык системы"),
+            ("файлов macOS", "файлов системы"),
+            ("метку macOS", "метку системы"),
+            ("песочницей macOS", "песочницей"),
+            ("вашем Mac", "вашем компьютере"),
+            ("ваш Mac", "ваш компьютер"),
+            ("этот Mac", "этот компьютер"),
+            ("этого Mac", "этого компьютера"),
+            ("вне Finder", "вне файлового менеджера"),
+            ("окнах Finder", "окнах файлового менеджера"),
+            ("за Finder", "за файловым менеджером"),
+            ("значок Finder", "значок файлового менеджера"),
+            ("Использовать Option", "Использовать Alt"),
+            ("Option+клавиша", "Alt+клавиша"),
             ("Docker Desktop", "Docker"),
             ("Terminal.app", "Terminal"),
             ("Macintosh HD", "Файловая система"),
@@ -498,6 +526,14 @@ fn terms(l: Lang) -> &'static [(&'static str, &'static str)] {
 /// `s` with the Mac terms of language `l` replaced. A replacement that
 /// starts the text or a sentence starts with a capital letter.
 fn terms_in(s: &str, l: Lang) -> Cow<'_, str> {
+    // A button with nothing but the name: no article.
+    if s == "Finder" {
+        match l {
+            Lang::En => return Cow::Owned("File Manager".into()),
+            Lang::Es => return Cow::Owned("Gestor de archivos".into()),
+            _ => {}
+        }
+    }
     let table = terms(l);
     if !table.iter().any(|(from, _)| s.contains(from)) {
         return Cow::Borrowed(s);
@@ -511,7 +547,10 @@ fn terms_in(s: &str, l: Lang) -> Cow<'_, str> {
                     || out.ends_with(". ")
                     || out.ends_with(": ")
                     || out.ends_with('\n');
-                let from_upper = from.chars().next().is_some_and(char::is_uppercase);
+                let from_upper = from.chars().next().is_some_and(char::is_uppercase)
+                    // A name with a small letter, at the start of a sentence
+                    // too. After a colon only German goes on with a capital.
+                    || (*from == "macOS" && (l == Lang::De || !out.ends_with(": ")));
                 let mut to_chars = to.chars();
                 match to_chars.next() {
                     Some(first) if sentence_start && from_upper => {
@@ -703,7 +742,7 @@ mod tests {
                 "macOS mounts the share in /Volumes, as Finder does. Manta ejects it again when you disconnect.",
                 Lang::En
             ),
-            "The share is mounted through GVfs, like in the file manager. Manta unmounts it again when you disconnect."
+            "The system mounts the share in /Volumes, as the file manager does. Manta ejects it again when you disconnect."
         );
         assert_eq!(
             std("Start Docker Desktop, then try again.", Lang::En),
@@ -729,9 +768,58 @@ mod tests {
         with_style(SymbolStyle::Standard, || {
             let s: &'static str = "Finder";
             let en = static_text_in(s, Lang::En);
-            assert_eq!(en, "The file manager");
+            assert_eq!(en, "File Manager");
             assert!(std::ptr::eq(en, static_text_in(s, Lang::En)));
             assert_eq!(static_text_in(s, Lang::De), "Dateimanager");
         });
+    }
+
+    /// The replacements fit the sentence: capitals, articles, cases.
+    #[test]
+    fn the_new_words_fit_the_sentence() {
+        for (l, mac, neutral) in [
+            (
+                Lang::En,
+                "Opens it once. macOS has no other way.",
+                "Opens it once. The system has no other way.",
+            ),
+            (
+                Lang::En,
+                "Downloaded: macOS keeps it.",
+                "Downloaded: the system keeps it.",
+            ),
+            (Lang::En, "Finder", "File Manager"),
+            (Lang::En, "the Finder icon", "the file manager icon"),
+            (Lang::En, "Use Option as Meta key", "Use Alt as Meta key"),
+            (
+                Lang::En,
+                "Only available on macOS.",
+                "Only available on macOS.",
+            ),
+            (
+                Lang::De,
+                "Geladen: macOS hält es.",
+                "Geladen: Das System hält es.",
+            ),
+            (
+                Lang::De,
+                "Dateisymbole von macOS",
+                "Dateisymbole vom System",
+            ),
+            (Lang::De, "Das gehört zu macOS", "Das gehört zum System"),
+            (
+                Lang::De,
+                "Die Uhr deines Mac geht falsch",
+                "Die Uhr deines Computers geht falsch",
+            ),
+            (Lang::It, "incluso in macOS", "incluso nel sistema"),
+            (Lang::Ru, "Значки файлов macOS", "Значки файлов системы"),
+            (Lang::Zh, "使用 macOS 文件图标", "使用系统文件图标"),
+            (Lang::Zh, "在这台 Mac 上运行", "在这台电脑上运行"),
+        ] {
+            with_style(SymbolStyle::Standard, || {
+                assert_eq!(text_in(mac, l), neutral);
+            });
+        }
     }
 }

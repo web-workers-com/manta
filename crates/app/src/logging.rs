@@ -217,8 +217,11 @@ pub(crate) fn finder_open_args(dir: &std::path::Path) -> Vec<std::ffi::OsString>
 /// kinds of "permission" failures on macOS.
 pub fn describe_open_error(name: &str, err: &std::io::Error) -> String {
     match err.raw_os_error() {
-        Some(1) => t!("logging.blocked", name = name),
-        Some(13) => t!("logging.no_read_permission", name = name),
+        // EPERM on a Mac: the privacy settings.
+        Some(1) if cfg!(target_os = "macos") => t!("logging.blocked", name = name),
+        _ if err.kind() == std::io::ErrorKind::PermissionDenied => {
+            t!("logging.no_read_permission", name = name)
+        }
         _ if err.kind() == std::io::ErrorKind::NotFound => t!("logging.gone", name = name),
         _ => err.to_string(),
     }
@@ -351,10 +354,19 @@ mod tests {
 
     #[test]
     fn open_errors_are_precise() {
-        let eperm = std::io::Error::from_raw_os_error(1);
-        assert!(describe_open_error("a.png", &eperm)
-            .starts_with("macOS blocked access to “a.png” (Operation not permitted)"));
-        let eacces = std::io::Error::from_raw_os_error(13);
+        // The privacy settings exist on a Mac only.
+        #[cfg(target_os = "macos")]
+        assert!(
+            describe_open_error("a.png", &std::io::Error::from_raw_os_error(1))
+                .starts_with("macOS blocked access to “a.png” (Operation not permitted)")
+        );
+        #[cfg(target_os = "linux")]
+        assert_eq!(
+            describe_open_error("a.png", &std::io::Error::from_raw_os_error(1)),
+            "You don't have read permission for “a.png”."
+        );
+        // EACCES; Windows: ERROR_ACCESS_DENIED.
+        let eacces = std::io::Error::from_raw_os_error(if cfg!(windows) { 5 } else { 13 });
         assert_eq!(
             describe_open_error("a.png", &eacces),
             "You don't have read permission for “a.png”."

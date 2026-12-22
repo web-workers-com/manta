@@ -177,6 +177,7 @@ const ENTRIES: Entries = &[
     ("strip.builtin", "built in, lossless (JPEG, PNG, WebP)", "integriert, verlustfrei (JPEG, PNG, WebP)"),
     ("strip.note", "Removes EXIF (camera, GPS location, dates), XMP, IPTC and comments. Pixels are untouched; the colour profile and orientation are kept.", "Entfernt EXIF (Kamera, GPS-Standort, Datumsangaben), XMP, IPTC und Kommentare. Die Pixel bleiben unverändert; Farbprofil und Ausrichtung bleiben erhalten."),
     ("strip.heic_note", "HEIC and TIFF need exiftool (brew install exiftool). sips can't do it: it copies the EXIF data, GPS included, into every file it writes.", "HEIC und TIFF brauchen exiftool (brew install exiftool). Mit sips geht es nicht: Es kopiert die EXIF-Daten samt GPS in jede Datei, die es schreibt."),
+    ("strip.heic_note.plain", "HEIC and TIFF need the program exiftool.", "HEIC und TIFF brauchen das Programm exiftool."),
     ("opt.size", "longest edge at most {px} px (never enlarged)", "längste Kante höchstens {px} px (nie vergrößert)"),
     ("opt.format", "JPEG, quality {q} (PNG kept for transparency)", "JPEG, Qualität {q} (PNG bleibt bei Transparenz)"),
     ("opt.colours", "converted to sRGB", "in sRGB umgewandelt"),
@@ -212,6 +213,7 @@ const ENTRIES: Entries = &[
     ("toast.local_only", "Image Tools works on local folders only", "Die Bildwerkzeuge funktionieren nur mit lokalen Ordnern"),
     ("toast.select_first", "Select one or more images first", "Wähle zuerst ein oder mehrere Bilder aus"),
     ("toast.needs_sips", "Image Tools needs sips (part of macOS)", "Die Bildwerkzeuge brauchen sips (Teil von macOS)"),
+    ("toast.needs_sips.plain", "Image Tools can convert and resize images only on a Mac so far", "Die Bildwerkzeuge können Bilder bisher nur auf einem Mac umwandeln und skalieren"),
     ("toast.busy", "Image Tools is still working on the last job", "Die Bildwerkzeuge arbeiten noch am letzten Auftrag"),
     ("toast.select_one", "Select one image to copy it as a data URI", "Wähle ein Bild aus, um es als Data-URI zu kopieren"),
     ("toast.cant_copy", "Can't copy as a data URI: {why}", "Kopieren als Data-URI nicht möglich: {why}"),
@@ -224,7 +226,9 @@ const ENTRIES: Entries = &[
     ("uri.too_big", "{size} is too big for a data URI (max {max})", "{size} ist zu groß für eine Data-URI (max. {max})"),
     ("uri.format", "browsers can't show this format", "Browser können dieses Format nicht anzeigen"),
     ("strip.needs_exiftool", "Stripping {format} files needs exiftool (brew install exiftool)", "Zum Entfernen bei {format}-Dateien wird exiftool gebraucht (brew install exiftool)"),
+    ("strip.needs_exiftool.plain", "Stripping {format} files needs the program exiftool", "Zum Entfernen bei {format}-Dateien wird das Programm exiftool gebraucht"),
     ("webp.needs_cwebp", "WebP needs cwebp (brew install webp)", "WebP braucht cwebp (brew install webp)"),
+    ("webp.needs_cwebp.plain", "WebP needs the program cwebp", "WebP braucht das Programm cwebp"),
 ];
 
 /// Abbreviated month name for 1..12 ("Sep" / "Sept." / "sept." / "9月"),

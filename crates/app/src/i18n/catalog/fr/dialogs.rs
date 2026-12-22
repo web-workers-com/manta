@@ -55,6 +55,8 @@ pub const ENTRIES: Translations = &[
     ("connect.smb.none", "Aucun partage trouvé"),
     ("connect.smb.list_failed", "Impossible d’afficher les partages\u{a0}: {error}"),
     ("connect.smb.note", "macOS monte le partage dans /Volumes, comme le Finder. Manta l’éjecte à nouveau lorsque vous vous déconnectez."),
+    ("connect.smb.note.linux", "Le partage est monté via GVfs, comme dans le gestionnaire de fichiers. Manta le démonte à nouveau lorsque vous vous déconnectez."),
+    ("connect.smb.note.windows", "Sous Windows, Manta ne peut pas encore connecter lui-même les partages SMB. Connectez le partage comme lecteur réseau dans l’Explorateur\u{a0}: il apparaît alors dans la barre latérale, sous «\u{a0}Appareils\u{a0}»."),
     ("connect.smb.guest.note", "Se connecte en tant qu’invité, ou avec votre ticket Kerberos ou le mot de passe enregistré dans votre trousseau."),
     ("connect.auth.password", "Mot de passe"),
     ("connect.auth.key_file", "Fichier de clé"),

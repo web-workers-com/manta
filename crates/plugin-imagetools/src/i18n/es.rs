@@ -153,6 +153,7 @@ pub const ENTRIES: Translations = &[
     ("strip.builtin", "integrado, sin pérdida (JPEG, PNG, WebP)"),
     ("strip.note", "Elimina EXIF (cámara, ubicación GPS, fechas), XMP, IPTC y comentarios. Los píxeles no se modifican; se conservan el perfil de color y la orientación."),
     ("strip.heic_note", "HEIC y TIFF requieren exiftool (brew install exiftool). sips no sirve: copia los datos EXIF, incluido el GPS, en cada archivo que escribe."),
+    ("strip.heic_note.plain", "HEIC y TIFF requieren el programa exiftool."),
     ("opt.size", "lado más largo de {px} px como máximo (nunca se amplía)"),
     ("opt.format", "JPEG, calidad {q} (PNG se mantiene si hay transparencia)"),
     ("opt.colours", "convertido a sRGB"),
@@ -188,6 +189,7 @@ pub const ENTRIES: Translations = &[
     ("toast.local_only", "Herramientas de imagen solo funciona con carpetas locales"),
     ("toast.select_first", "Selecciona primero una o varias imágenes"),
     ("toast.needs_sips", "Herramientas de imagen requiere sips (incluido en macOS)"),
+    ("toast.needs_sips.plain", "Por ahora, Herramientas de imagen solo puede convertir y redimensionar imágenes en un Mac"),
     ("toast.busy", "Herramientas de imagen aún está procesando la última tarea"),
     ("toast.select_one", "Selecciona una imagen para copiarla como URI de datos"),
     ("toast.cant_copy", "No se puede copiar como URI de datos: {why}"),
@@ -200,5 +202,7 @@ pub const ENTRIES: Translations = &[
     ("uri.too_big", "{size} es demasiado para una URI de datos (máx. {max})"),
     ("uri.format", "los navegadores no pueden mostrar este formato"),
     ("strip.needs_exiftool", "Para eliminar metadatos de archivos {format} se necesita exiftool (brew install exiftool)"),
+    ("strip.needs_exiftool.plain", "Para eliminar metadatos de archivos {format} se necesita el programa exiftool"),
     ("webp.needs_cwebp", "WebP requiere cwebp (brew install webp)"),
+    ("webp.needs_cwebp.plain", "WebP requiere el programa cwebp"),
 ];

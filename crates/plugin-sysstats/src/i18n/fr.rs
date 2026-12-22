@@ -7,7 +7,7 @@ pub const ENTRIES: Translations = &[
     ("plugin.name", "Charge du système"),
     ("plugin.description", "Charge du processeur, charge de la carte graphique et mémoire utilisée dans la barre d’état. Cliquez pour ouvrir Moniteur d’activité."),
     ("settings.show_gpu", "Afficher la charge de la carte graphique"),
-    ("settings.show_gpu.tip", "Masquée automatiquement sur les Mac sans statistiques de carte graphique."),
+    ("settings.show_gpu.tip", "Masquée automatiquement en l’absence de statistiques de carte graphique."),
     ("label.cpu", "CPU"),
     ("label.gpu", "GPU"),
     ("label.ram", "RAM"),

@@ -345,6 +345,24 @@ pub fn retarget(argv: &[String], out: &Path, target: &Path) -> Option<Vec<String
     Some(v)
 }
 
+/// "WebP needs cwebp", with the Homebrew command on a Mac.
+fn needs_cwebp() -> &'static str {
+    if cfg!(target_os = "macos") {
+        tr!("webp.needs_cwebp")
+    } else {
+        tr!("webp.needs_cwebp.plain")
+    }
+}
+
+/// "Stripping … needs exiftool", with the Homebrew command on a Mac.
+fn needs_exiftool(format: &str) -> String {
+    if cfg!(target_os = "macos") {
+        tr!("strip.needs_exiftool", format = format)
+    } else {
+        tr!("strip.needs_exiftool.plain", format = format)
+    }
+}
+
 pub fn sips(args: &[String], src: &Path, out: &Path) -> Vec<String> {
     let mut v = vec!["sips".to_string()];
     v.extend(args.iter().cloned());
@@ -371,7 +389,7 @@ pub fn convert_cmd(
     .to_string();
     let Some(fmt) = sips_fmt else {
         if !have_cwebp {
-            return Err(tr!("webp.needs_cwebp").into());
+            return Err(needs_cwebp().into());
         }
         return Ok([
             s(&["cwebp", "-quiet", "-metadata", "icc", "-q"]),
@@ -466,7 +484,7 @@ pub fn strip_bytes(data: &[u8], fmt: &str) -> Result<Vec<u8>, String> {
         "JPEG" => strip_jpeg(data),
         "PNG" => strip_png(data),
         "WebP" => strip_webp(data),
-        other => Err(tr!("strip.needs_exiftool", format = other)),
+        other => Err(needs_exiftool(other)),
     }
 }
 
@@ -721,7 +739,7 @@ pub fn plan(
                         .or_else(|| meta::format_name(&meta::ext_of(&p(src))).map(String::from))
                         .unwrap_or_else(|| "?".into());
                     if !matches!(fmt.as_str(), "JPEG" | "PNG" | "WebP") {
-                        return Err(tr!("strip.needs_exiftool", format = fmt));
+                        return Err(needs_exiftool(&fmt));
                     }
                     step(out, Work::Strip, None)
                 }

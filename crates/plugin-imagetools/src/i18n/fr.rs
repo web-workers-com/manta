@@ -153,6 +153,7 @@ pub const ENTRIES: Translations = &[
     ("strip.builtin", "intégré, sans perte (JPEG, PNG, WebP)"),
     ("strip.note", "Supprime les données EXIF (appareil photo, position GPS, dates), XMP, IPTC et les commentaires. Les pixels ne sont pas modifiés\u{a0}; le profil colorimétrique et l’orientation sont conservés."),
     ("strip.heic_note", "Les fichiers HEIC et TIFF nécessitent exiftool (brew install exiftool). sips ne convient pas\u{a0}: il copie les données EXIF, GPS compris, dans chaque fichier qu’il écrit."),
+    ("strip.heic_note.plain", "Les fichiers HEIC et TIFF nécessitent le programme exiftool."),
     ("opt.size", "plus grand côté de {px}\u{a0}px maximum (jamais agrandi)"),
     ("opt.format", "JPEG, qualité {q} (PNG conservé pour la transparence)"),
     ("opt.colours", "converti en sRGB"),
@@ -188,6 +189,7 @@ pub const ENTRIES: Translations = &[
     ("toast.local_only", "Outils d’image fonctionne uniquement avec les dossiers locaux"),
     ("toast.select_first", "Sélectionnez d’abord une ou plusieurs images"),
     ("toast.needs_sips", "Outils d’image nécessite sips (inclus dans macOS)"),
+    ("toast.needs_sips.plain", "Pour l’instant, Outils d’image ne peut convertir et redimensionner des images que sur un Mac"),
     ("toast.busy", "Outils d’image traite encore la tâche précédente"),
     ("toast.select_one", "Sélectionnez une image pour la copier comme URI de données"),
     ("toast.cant_copy", "Impossible de copier comme URI de données\u{a0}: {why}"),
@@ -200,5 +202,7 @@ pub const ENTRIES: Translations = &[
     ("uri.too_big", "{size}, c’est trop pour une URI de données (max. {max})"),
     ("uri.format", "les navigateurs ne peuvent pas afficher ce format"),
     ("strip.needs_exiftool", "La suppression des métadonnées des fichiers {format} nécessite exiftool (brew install exiftool)"),
+    ("strip.needs_exiftool.plain", "La suppression des métadonnées des fichiers {format} nécessite le programme exiftool"),
     ("webp.needs_cwebp", "WebP nécessite cwebp (brew install webp)"),
+    ("webp.needs_cwebp.plain", "WebP nécessite le programme cwebp"),
 ];

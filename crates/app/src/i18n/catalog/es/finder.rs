@@ -78,6 +78,7 @@ pub const ENTRIES: Translations = &[
     ("info.open_with_menu", "Abrir con"),
     ("info.app_default", "{app} (por omisión)"),
     ("info.open_with_tip", "Abre el archivo una vez con otra app. macOS no permite cambiar la app de un único archivo fuera del Finder."),
+    ("info.open_with_tip.plain", "Abre el archivo una vez con otra app. La app predeterminada no cambia."),
     ("info.permissions", "Compartir y permisos"),
     ("info.no_permissions", "El servidor no indica permisos."),
     ("info.owner", "Propietario"),

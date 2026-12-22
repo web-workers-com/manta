@@ -2321,33 +2321,23 @@ fn context_menu_creates_inside_the_clicked_folder() {
         ("New Folder in “Design”", false, "Made Inside"),
         ("New File in “Design”", true, "made-inside.txt"),
     ] {
-        // The listing is read again in the background after the first
-        // item was made (and, on Windows, at times once more): a menu that
-        // is open then closes with the rows it belongs to. So the whole
-        // gesture is repeated until it got through: right-click, the menu
-        // entry, the dialog.
-        wait_until(&mut h, "the name dialog from the context menu", |h| {
-            if h.query_by_label_contains(item).is_none() {
-                select(h, Side::Left, &["Design"]);
-                h.run_steps(2);
-                let pos = egui::pos2(330.0, row_y(h, "Design"));
-                h.hover_at(pos);
-                for pressed in [true, false] {
-                    h.event(egui::Event::PointerButton {
-                        pos,
-                        button: egui::PointerButton::Secondary,
-                        pressed,
-                        modifiers: Default::default(),
-                    });
-                }
-                h.run_steps(3);
-            }
-            if let Some(entry) = h.query_by_label_contains(item) {
-                entry.click();
-                h.run_steps(2);
-            }
-            matches!(app(h).dialog, Some(Dialog::Name(_)))
-        });
+        // The listing may be read again in the background meanwhile (the
+        // first item was just made): the menu stays open over that.
+        select(&mut h, Side::Left, &["Design"]);
+        h.run_steps(2);
+        let pos = egui::pos2(330.0, row_y(&mut h, "Design"));
+        h.hover_at(pos);
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Default::default(),
+            });
+        }
+        h.run_steps(3);
+        h.get_by_label_contains(item).click();
+        h.run_steps(2);
         let Some(Dialog::Name(f)) = &mut app(&mut h).dialog else {
             panic!("{item} opens the name dialog");
         };

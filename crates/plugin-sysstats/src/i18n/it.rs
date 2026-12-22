@@ -7,7 +7,7 @@ pub const ENTRIES: Translations = &[
     ("plugin.name", "Carico di sistema"),
     ("plugin.description", "Carico della CPU, carico della GPU e memoria utilizzata nella barra di stato. Fai clic per aprire Monitoraggio Attività."),
     ("settings.show_gpu", "Mostra il carico della GPU"),
-    ("settings.show_gpu.tip", "Nascosto automaticamente sui Mac senza statistiche della GPU."),
+    ("settings.show_gpu.tip", "Nascosto automaticamente se non ci sono statistiche della GPU."),
     ("label.cpu", "CPU"),
     ("label.gpu", "GPU"),
     ("label.ram", "RAM"),

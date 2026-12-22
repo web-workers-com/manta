@@ -953,7 +953,11 @@ impl InfoWindow {
             }
         })
         .response
-        .on_hover_text(t!("info.open_with_tip"));
+        .on_hover_text(if cfg!(target_os = "macos") {
+            t!("info.open_with_tip")
+        } else {
+            t!("info.open_with_tip.plain")
+        });
     }
 
     fn permissions_ui(

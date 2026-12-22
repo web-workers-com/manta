@@ -153,6 +153,7 @@ pub const ENTRIES: Translations = &[
     ("strip.builtin", "内建，无损（JPEG、PNG、WebP）"),
     ("strip.note", "移除 EXIF（相机、GPS 位置、日期）、XMP、IPTC 和注释。像素保持不变；颜色描述文件和方向会被保留。"),
     ("strip.heic_note", "HEIC 和 TIFF 需要 exiftool（brew install exiftool）。sips 无法做到：它会将 EXIF 数据（包括 GPS）拷贝到它写入的每个文件中。"),
+    ("strip.heic_note.plain", "HEIC 和 TIFF 需要 exiftool 程序。"),
     ("opt.size", "最长边不超过 {px} 像素（从不放大）"),
     ("opt.format", "JPEG，品质 {q}（带透明度的 PNG 保持不变）"),
     ("opt.colours", "转换为 sRGB"),
@@ -188,6 +189,7 @@ pub const ENTRIES: Translations = &[
     ("toast.local_only", "图像工具仅适用于本地文件夹"),
     ("toast.select_first", "请先选择一个或多个图像"),
     ("toast.needs_sips", "图像工具需要 sips（macOS 自带）"),
+    ("toast.needs_sips.plain", "图像工具目前只能在 Mac 上转换图像和调整图像大小"),
     ("toast.busy", "图像工具仍在处理上一个任务"),
     ("toast.select_one", "选择一个图像以将其拷贝为 Data URI"),
     ("toast.cant_copy", "无法拷贝为 Data URI：{why}"),
@@ -200,5 +202,7 @@ pub const ENTRIES: Translations = &[
     ("uri.too_big", "{size} 对于 Data URI 来说太大（最大 {max}）"),
     ("uri.format", "浏览器无法显示此格式"),
     ("strip.needs_exiftool", "移除 {format} 文件的元数据需要 exiftool（brew install exiftool）"),
+    ("strip.needs_exiftool.plain", "移除 {format} 文件的元数据需要 exiftool 程序"),
     ("webp.needs_cwebp", "WebP 需要 cwebp（brew install webp）"),
+    ("webp.needs_cwebp.plain", "WebP 需要 cwebp 程序"),
 ];
