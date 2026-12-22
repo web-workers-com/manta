@@ -26,24 +26,26 @@
 
 ![Manta in dark mode with three panes: a Google Drive folder with sync badges, a Docker container with a terminal below it, and a Git repository with the Git panel open; the status bar shows a running copy and CPU, GPU and RAM load](docs/images/readme-full.png)
 
-Manta brings your Mac, servers, containers and cloud folders into one window, with as many
-panes as you need. It is free and open source: no ads, no tracking, no account. Manta collects
-no usage data; it only goes online for the connections you open yourself and to check for
+Manta brings your computer, servers, containers and cloud folders into one window, with as many
+panes as you need. It runs on **macOS, Linux and Windows** and is free and open source: no ads,
+no tracking, no account. Manta collects no usage data; it only goes online for the connections you open yourself and to check for
 updates.
 
 ## Features
+
+Manta uses what each system offers: its trash, its password store, its "Open With". Where a
+feature exists on one system only, the list says so. Shortcuts are given as on the Mac; on Linux
+and Windows ⌘ is Ctrl, ⌥ is Alt and ⇧ is Shift.
 
 **Panes and views**
 - Any number of panes side by side, each with tabs, history, a breadcrumb path bar, filter,
   sorting and hidden files; panes, tabs and widths come back at the next launch; the
   mouse's thumb buttons go back and forward
-- Four views like Finder, per pane: Icons (with thumbnails), List, Columns and Gallery;
-  files and apps show their macOS icons, like Finder
+- Four views per pane: Icons (with thumbnails), List, Columns and Gallery
 - Command palette (⇧⌘P) with every action and its shortcut, Go to Path (⇧⌘G), and a full
   menu bar generated from the same commands
-- Local folders refresh by themselves when other apps change them (FSEvents)
-- Disk images, USB sticks and external drives under Ejectable in the sidebar, with their
-  own icon and an eject button, like Finder
+- Local folders refresh by themselves when other apps change them
+- Drives, USB sticks and network drives in the sidebar, removable ones with an eject button
 
 ![Manta in light mode with two local panes side by side and the sidebar with Favorites, Locations, Devices and Servers](docs/images/readme-overview.png)
 
@@ -52,18 +54,18 @@ updates.
   FTPS (explicit TLS)
 - WebDAV over HTTPS or HTTP (Basic and Digest sign-in, Nextcloud / ownCloud presets,
   resumable downloads, server-side copy)
-- SMB shares mounted through macOS (NetFS: Kerberos, Keychain, SMB 2/3), with a share
-  picker; network volumes mounted in Finder show up under Devices with an eject button
+- SMB shares: connected by Manta on macOS (NetFS) and Linux (GVfs); on Windows, network drives
+  connected in Explorer show up under Devices
 - Amazon S3 and S3-compatible storage (Cloudflare R2, MinIO, Backblaze B2, Wasabi,
   DigitalOcean Spaces, Hetzner)
 - Docker containers and Kubernetes pods as folders, through the `docker` / `kubectl` CLIs;
   start, restart and stop Docker containers from the sidebar
-- iCloud Drive, Google Drive, OneDrive, Dropbox, Box and other cloud folders synced by
-  macOS, with download state and "Download now" / "Remove download"; iCloud Drive shows
-  the apps' folders by name and with their app's icon, like Finder
-- Free space in the status bar: the Mac's disk, the iCloud or Google Drive quota, a
-  server's disk (SFTP, SMB) or WebDAV quota
-- Passwords, key passphrases and S3 secret keys are kept in the macOS Keychain
+- The folders of Google Drive, OneDrive, Dropbox, Box, iCloud Drive and others, as far as the
+  provider's app syncs them on your system; on macOS also with download state and "Download
+  now" / "Remove download"
+- Free space in the status bar: the disk, a server's disk (SFTP, SMB) or the WebDAV quota
+- Passwords, key passphrases and S3 secret keys are kept in the system's password store: the
+  macOS Keychain, the Secret Service on Linux, the Windows Credential Manager
 
 **Files**
 - Background transfer queue for copy, move and delete across all backends, with progress,
@@ -72,10 +74,11 @@ updates.
 - Drag and drop between panes and to and from other apps (copy by default)
 - Archives as folders: zip, tar and compressed tars open right in the pane (read-only);
   Compress… creates zip, tar.gz, tar.xz or tar.zst
-- Move to Trash like Finder (Put Back works), Quick Look with Space
+- Move to the system's trash or Recycle Bin, with Put Back; a quick view with Space (Apple's
+  Quick Look on macOS, Manta's own preview on Linux and Windows)
 - New Folder (⇧⌘N) and New File (⌥⌘N), also in the context menu (right-click a folder to
-  create inside it); click a selected item again to rename it in place, like Finder
-- Undo (⌘Z) and Redo (⇧⌘Z) for Move to Trash, rename and new items, like Finder
+  create inside it); click a selected item again to rename it in place
+- Undo (⌘Z) and Redo (⇧⌘Z) for Move to Trash, rename and new items
 - Folder compare and sync, folder sizes (kept across restarts, updated live), a Disk Usage
   treemap, batch rename with a live preview and Undo, duplicate finder
 
@@ -83,12 +86,13 @@ updates.
 - A terminal below each pane that follows the pane in both directions, locally, in
   containers and over SSH
 - Git status badges, Markdown preview, Quick Actions (your own shell commands for the
-  selection), Project Info (scripts of Laravel, npm, Cargo, Make … projects), Image Tools
-  and System Load in the status bar
+  selection), Project Info (scripts of Laravel, npm, Cargo, Make … projects), System
+  Load in the status bar and, on macOS, Image Tools
 - A plugin system: write your own plugins in any language ([Plugins](#plugins))
 
-**Mac integration**
-- Can become the default file manager ("Show in Finder" in other apps opens Manta)
+**On your system**
+- Key names and terms that fit the system, or the Mac's symbols if you prefer them
+- On macOS Manta can become the default file manager ("Show in Finder" in other apps opens Manta)
 - Light and dark appearance with accent colours, and a UI in seven languages: English,
   German, Simplified Chinese, Spanish, French, Italian and Russian
 - Signed, verified in-app updates ([docs/updates.md](docs/updates.md))
@@ -240,8 +244,13 @@ Inno Setup 6. The installer is not code-signed yet.
 
 ## Building from source
 
-You need macOS with the Xcode Command Line Tools (`xcode-select --install`) and Rust via
-[rustup](https://rustup.rs/).
+You need Rust via [rustup](https://rustup.rs/) and:
+
+- **macOS:** the Xcode Command Line Tools (`xcode-select --install`)
+- **Linux:** Docker; `scripts/linux-docker.sh cargo build -p manta` builds in an image that has
+  every library ([details](#building-and-testing-on-linux)). Rust itself isn't needed then.
+- **Windows:** the MSVC toolchain (`x86_64-pc-windows-msvc`) and a Perl such as Strawberry Perl
+  ([details](#building-on-windows))
 
 ```sh
 git clone https://github.com/web-workers-com/manta.git
@@ -250,7 +259,7 @@ cargo run -p manta              # debug build
 cargo run -p manta --release    # optimised build
 ```
 
-To build `Manta.app` and a drag-to-install disk image:
+To build `Manta.app` and a drag-to-install disk image, on a Mac:
 
 ```sh
 scripts/build-release.sh        # → dist/Manta.app and dist/Manta-<version>.dmg
@@ -270,7 +279,7 @@ A Cargo workspace; the app is the `manta` package in `crates/app`.
 |---|---|
 | [`crates/app`](crates/app) | The egui/eframe GUI (binary `manta`) |
 | [`crates/core`](crates/core) | Shared types and the virtual file system abstraction (`Vfs` trait, `VfsPath`) |
-| [`crates/vfs`](crates/vfs) | Backends: local, SFTP, FTP/FTPS, WebDAV, SMB (macOS mounts), S3, Google Drive, Docker / Kubernetes, read-only archives, cloud folders synced by macOS |
+| [`crates/vfs`](crates/vfs) | Backends: local, SFTP, FTP/FTPS, WebDAV, SMB (mounted by the system), S3, Google Drive, Docker / Kubernetes, read-only archives, synced cloud folders |
 | [`crates/ops`](crates/ops) | File operations across backends: transfer queue, compare and sync |
 | [`crates/plugin`](crates/plugin) | Plugin system: contract, plugin host, external plugin processes, localisation helpers |
 | [`crates/plugin-protocol`](crates/plugin-protocol) | Message types and a small stdio loop for writing Manta plugins in Rust |
@@ -284,11 +293,11 @@ A Cargo workspace; the app is the `manta` package in `crates/app`.
 | [`crates/plugin-duplicates`](crates/plugin-duplicates) | Built-in Duplicates plugin |
 | [`crates/plugin-imagetools`](crates/plugin-imagetools) | Built-in Image Tools plugin |
 | [`crates/plugin-sysstats`](crates/plugin-sysstats) | Built-in System Load plugin |
-| [`crates/updater`](crates/updater) | Self-update engine: signed feed, download, verification, bundle swap (no UI) |
+| [`crates/updater`](crates/updater) | Self-update engine: signed feed, download, verification, installing on each system (no UI) |
 | [`crates/update-upload`](crates/update-upload) | `manta-update-upload`: uploads release files over FTPS with Manta's own FTP backend |
 
 Other folders: `docs/` (developer docs and the [user manual](docs/manual/) in seven
-languages), `examples/` (example plugins), `packaging/` (Info.plist, icons, DMG layout),
+languages), `examples/` (example plugins), `packaging/` (icons and what the Mac, Linux and Windows packages need),
 `plugins/` (plugin registry), `release-notes/` and `scripts/` (build, test, publish,
 translation tools).
 More detail: [docs/development.md](docs/development.md).
@@ -298,7 +307,7 @@ More detail: [docs/development.md](docs/development.md).
 Plugins add badges to file names, chips to the path bar, commands to the palette and context
 menu, items to the status bar and panels below a pane or in a right sidebar. External plugins
 are a folder with a `plugin.toml` and a program in any language that speaks JSON lines over
-stdin/stdout. They run in a macOS sandbox that enforces the permissions they declare, start
+stdin/stdout. They run in a sandbox (on Windows with weaker limits, see above), start
 switched off and Manta asks before the first start. Settings › Plugins › Discover installs
 community plugins (download checked against the directory's SHA-256); double-clicking a
 `.mantaplugin` file installs it too.

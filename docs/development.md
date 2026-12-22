@@ -8,7 +8,11 @@ the benchmark and the size of the update see [performance.md](performance.md).
 
 ## Building
 
-Requirements: macOS with the Xcode Command Line Tools and Rust via [rustup](https://rustup.rs/).
+Requirements: Rust via [rustup](https://rustup.rs/), and on macOS the Xcode Command Line Tools,
+on Windows the MSVC toolchain and a Perl for the bundled OpenSSL. On Linux
+`scripts/linux-docker.sh <command>` runs any command in an image with all libraries. How the code
+is divided between the systems is in [cross-platform.md](cross-platform.md); this page describes
+the Mac where it names no other system.
 
 ```sh
 cargo run -p manta              # debug build
@@ -16,7 +20,7 @@ cargo run -p manta --release    # optimised build
 ```
 
 Some features need the app bundle and are not available from `cargo run`, for example
-becoming the default file manager (that needs `Manta.app` in `/Applications` or
+becoming the default file manager (macOS only; that needs `Manta.app` in `/Applications` or
 `~/Applications`) and installing updates.
 
 ## Crates
@@ -43,6 +47,10 @@ becoming the default file manager (that needs `Manta.app` in `/Applications` or
 | `crates/app` | egui/eframe GUI (binary `manta`) |
 
 ## Building a release
+
+On Linux `scripts/linux-appimage.sh` builds the AppImage and `scripts/linux-packages.sh` the deb
+and rpm from it ([packages.md](packages.md)); on Windows `scripts/windows-installer.ps1` builds
+the installer. For the Mac,
 
 ```sh
 scripts/build-release.sh
@@ -234,7 +242,7 @@ Self-tests in a real run: `MANTA_MENU_SELFTEST=1` checks the generated menu bar;
 ## Crash reports
 
 On a panic or a fatal signal (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT) `crates/app/src/crash.rs`
-writes `~/Library/Logs/Manta/crash-<UTC date>.txt`: version, macOS version, architecture,
+writes `crash-<UTC date>.txt` next to the log file: version, system version, architecture,
 message and location, and the backtrace as raw frames (address, image + offset), plus the
 binary's UUID (`LC_UUID`) and load address. Home folder, other users' folders, `user@host`,
 URL hosts and the hosts / user names of this session's connections are scrubbed. Nothing is
@@ -257,6 +265,14 @@ complete `atos` line for its frames). System frames (`libsystem_kernel.dylib + 0
 need symbolication.
 
 ## Where Manta keeps its data
+
+The table shows the Mac's paths. On the other systems:
+
+| What | Linux | Windows |
+|---|---|---|
+| Settings and data | `~/.config/Manta` | `%APPDATA%\Manta` |
+| Log and crash reports | `~/.local/share/Manta/logs` | `%LOCALAPPDATA%\Manta\logs` |
+| Passwords | Secret Service | Credential Manager |
 
 | What | Where |
 |---|---|

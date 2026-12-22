@@ -12,9 +12,16 @@ code are all welcome. By taking part you agree to follow our
 
 ## Setup
 
-You need a Mac with Apple silicon, macOS with the Xcode Command Line Tools
-(`xcode-select --install`) and Rust via [rustup](https://rustup.rs/) with the `rustfmt` and
-`clippy` components.
+Manta runs on macOS, Linux and Windows, and you can work on it on any of them. You need Rust via
+[rustup](https://rustup.rs/) with the `rustfmt` and `clippy` components, and:
+
+- **macOS** (Apple silicon): the Xcode Command Line Tools (`xcode-select --install`)
+- **Linux:** Docker. `scripts/linux-docker.sh cargo build -p manta` builds in an image with all
+  libraries, `scripts/linux-check.sh` runs rustfmt, clippy and the tests
+- **Windows:** the MSVC toolchain (`x86_64-pc-windows-msvc`) and a Perl such as Strawberry Perl
+
+A change should work on all three systems. [docs/cross-platform.md](docs/cross-platform.md)
+explains how the code is divided between them; CI checks every system.
 
 ```sh
 git clone https://github.com/web-workers-com/manta.git
@@ -72,7 +79,8 @@ French, Italian and Russian. The rules:
   TODO markers, placeholder mismatches, untranslated copies of English, incomplete plural
   forms and punctuation that doesn't fit the language. `python3 scripts/i18n/check.py fr` checks one
   language, `--stats` shows the coverage.
-- **Use Apple's macOS terminology** in every language, and keep placeholders such as
+- **Use the terms of the system** in every language: Apple's in the Mac texts, neutral ones
+  ("file manager", "password store") in the variants for Linux and Windows. Keep placeholders such as
   `{count}` or `{name}` unchanged. Plurals use the CLDR forms of each language (`key.one`,
   `key.other`; Russian also `key.few` and `key.many`).
 - **Glossary:** [docs/i18n/glossary.md](docs/i18n/glossary.md) is generated from the catalogs;

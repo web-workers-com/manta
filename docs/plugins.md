@@ -102,7 +102,7 @@ still loads.
 | `api_version` | yes | `1`. See [compatibility](#versioning-and-compatibility). |
 | `command` | yes | Program and arguments (see below). |
 | `description`, `author` | no | Shown in Settings and the install sheet. |
-| `permissions` | no | What the plugin may do on the user's Mac: `read_files`, `write_files`, `network`, `run_programs`, `terminal` (uses `run_in_terminal`). Shown before install and when the plugin is switched on, and **enforced**: the plugin runs in a macOS sandbox that allows only these (see [Security](#security)). Declare what the plugin really needs; without a permission it simply can't do that. |
+| `permissions` | no | What the plugin may do on the user's computer: `read_files`, `write_files`, `network`, `run_programs`, `terminal` (uses `run_in_terminal`). Shown before install and when the plugin is switched on, and **enforced**: the plugin runs in a macOS sandbox that allows only these (see [Security](#security)). Declare what the plugin really needs; without a permission it simply can't do that. |
 | `license`, `repository`, `homepage` | no | Shown in the install sheet; `repository` and `homepage` must be `https://` URLs. |
 | `min_manta_version` | no | The oldest Manta the plugin works with. |
 | `capabilities` | no | Informational list (`decorations`, `chips`, `commands`, `panels`, …). |
@@ -219,7 +219,7 @@ version it needs, its permissions and a link to its source code.
   review sheet (which says "SHA-256 matches the plugin directory"), install
   and trust sheet follow.
 - An entry whose `min_manta_version` is newer than this Manta, or whose
-  `platforms` don't include this Mac, is shown but can't be installed.
+  `platforms` don't include this system, is shown but can't be installed.
 - When the directory lists a newer `version` of an installed plugin, the
   plugin's card and its Discover entry offer **Update**.
 
