@@ -6,18 +6,18 @@
 </p>
 
 <p align="center">
-  <strong>A fast multi-pane file manager and remote file client for macOS, written in Rust.</strong>
+  <strong>A fast multi-pane file manager and remote file client for macOS, Linux and Windows, written in Rust.</strong>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue.svg" alt="Licence: MIT"></a>
-  <img src="https://img.shields.io/badge/platform-macOS%2011%2B%20%7C%20Apple%20silicon-lightgrey.svg" alt="Platform: macOS 11+ | Apple silicon">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg" alt="Platforms: macOS, Linux, Windows">
   <img src="https://img.shields.io/badge/Rust-stable-orange.svg?logo=rust" alt="Rust">
   <a href="https://github.com/web-workers-com/manta/releases"><img src="https://img.shields.io/github/v/release/web-workers-com/manta" alt="Latest release"></a>
 </p>
 
 <p align="center">
-  <a href="https://manta-filemanager.com/download/Manta.dmg">Download</a> ·
+  <a href="#installation">Installation</a> ·
   <a href="https://manta-filemanager.com/">Website</a> ·
   <a href="https://manta-filemanager.com/manual/en/">Manual</a> ·
   <a href="docs/plugins.md">Plugins</a> ·
@@ -97,18 +97,69 @@ The [user manual](https://manta-filemanager.com/manual/en/) describes every feat
 (source: [docs/manual/en/](docs/manual/en/)); keyboard shortcuts are in
 [its shortcuts chapter](docs/manual/en/18-tastenkuerzel.md).
 
-## Download
+## Installation
 
-- **Website:** [Manta.dmg](https://manta-filemanager.com/download/Manta.dmg) (latest stable
-  release)
-- **GitHub:** [Releases](https://github.com/web-workers-com/manta/releases)
+| System | How | Updates |
+|---|---|---|
+| **macOS** 11 or later, Apple silicon (M1 or later) | [Manta.dmg](https://manta-filemanager.com/download/Manta.dmg) | in the app |
+| **Debian** 12+, **Ubuntu** 24.04+, **Linux Mint** 22+ (x86-64) | [`apt`](#debian-ubuntu-linux-mint) | with the system |
+| **Fedora** (x86-64) | [`dnf`](#fedora) | with the system |
+| **openSUSE** Tumbleweed (x86-64) | [`zypper`](#opensuse-tumbleweed) | with the system |
+| **Other Linux** with glibc 2.36 or later (x86-64) | [AppImage](https://manta-filemanager.com/download/Manta-x86_64.AppImage) | in the app |
+| **Windows** 10 or later (x64) | [Installer](https://manta-filemanager.com/download/Manta-x64-setup.exe) | in the app |
 
-Requirements: macOS 11 (Big Sur) or later on a Mac with Apple silicon (M1 or later).
+Every version, with checksums for Linux and Windows, is also under
+[Releases](https://github.com/web-workers-com/manta/releases). An update in the app is only
+installed when you agree.
 
-Open the disk image, drag **Manta** onto **Applications** and start it from there (only then
-can Manta update itself and become your default file manager).
+### Debian, Ubuntu, Linux Mint
 
-### First launch
+```sh
+sudo wget -O /etc/apt/sources.list.d/manta-filemanager.sources https://manta-filemanager.com/packages/manta-filemanager.sources
+sudo apt update
+sudo apt install manta-filemanager
+```
+
+### Fedora
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/manta-filemanager.repo https://manta-filemanager.com/packages/manta-filemanager.repo
+sudo dnf install manta-filemanager
+```
+
+### openSUSE Tumbleweed
+
+```sh
+sudo zypper addrepo https://manta-filemanager.com/packages/manta-filemanager.repo
+sudo zypper install manta-filemanager
+```
+
+The package source is signed. The command in a terminal is `manta-filemanager`.
+
+### AppImage
+
+One file, nothing is installed. Keep it in a folder you can write to, so that Manta can
+update it:
+
+```sh
+wget https://manta-filemanager.com/download/Manta-x86_64.AppImage
+chmod +x Manta-x86_64.AppImage
+./Manta-x86_64.AppImage
+```
+
+### Windows
+
+Run the [installer](https://manta-filemanager.com/download/Manta-x64-setup.exe). It installs
+Manta for your user account only, no administrator is needed. The installer is not code-signed,
+so SmartScreen may say "Windows protected your PC": click **More info**, then **Run anyway**.
+
+### macOS
+
+Open [Manta.dmg](https://manta-filemanager.com/download/Manta.dmg), drag **Manta** onto
+**Applications** and start it from there (only then can Manta update itself and become your
+default file manager).
+
+#### First launch on a Mac
 
 Manta is not notarized by Apple, so macOS blocks the first launch with a message such as
 "“Manta” Not Opened". To open it anyway:
@@ -122,7 +173,7 @@ On macOS versions before macOS 15, Control-click Manta in Finder and choose **Op
 You only need to do this once. See
 [Getting Started](docs/manual/en/01-erste-schritte.md#gatekeeper) in the manual.
 
-## Linux and Windows
+## The Linux and Windows versions
 
 From 0.5.1 on Manta has a Linux and a Windows version, each with its own release next to the
 Mac's. Both are first versions. The Linux version builds on the
@@ -130,13 +181,14 @@ port [dfroeleke](https://github.com/dfroeleke) offered in
 [issue 13](https://github.com/web-workers-com/manta/issues/13). What works, what is still
 missing and what was tested is in [docs/cross-platform.md](docs/cross-platform.md).
 
-### Linux
+### Building and testing on Linux
 
-Built and checked for Linux Mint 22 and Ubuntu 24.04 (X11, x86-64), as an AppImage:
+Built and checked for Linux Mint 22 and Ubuntu 24.04 (X11, x86-64):
 
 ```sh
 scripts/linux-appimage.sh         # → dist/Manta-<version>-x86_64.AppImage (built in Docker)
 scripts/linux-appimage-test.sh    # start test in a fresh Ubuntu 24.04 container
+scripts/linux-packages.sh         # deb and rpm from the AppImage (docs/packages.md)
 scripts/linux-check.sh            # cargo fmt, clippy and all tests, in Docker
 scripts/mac-check.sh              # clippy for the macOS build, from Linux (no Mac needed)
 ```
@@ -144,11 +196,6 @@ scripts/mac-check.sh              # clippy for the macOS build, from Linux (no M
 Nothing is installed on your machine: the Rust toolchain, the libraries and the test servers
 (sshd, Apache, vsftpd, Samba, an S3 server, GNOME Keyring) live in the image described by
 `packaging/linux/Dockerfile`; `scripts/linux-docker.sh <command>` runs any command in it.
-
-To use it, install the package `manta-filemanager` from Manta's package source for apt or dnf
-(commands in the [manual](docs/manual/en/21-linux.md#installieren-linux), background in
-[docs/packages.md](docs/packages.md)), or make the AppImage executable and start it
-(`chmod +x Manta-*.AppImage`).
 
 - **Replacements for macOS services:** the freedesktop trash with Put Back, the Secret Service
   as password store, thumbnails through the desktop's thumbnailers, SMB through GVfs, "Open
@@ -163,7 +210,7 @@ The manual has a chapter about it: [Manta on Linux](docs/manual/en/21-linux.md)
 ([Deutsch](docs/manual/de/21-linux.md)). The decisions of the original port, what was tested and
 what could not be tested are in [docs/linux-port.md](docs/linux-port.md) (in German).
 
-### Windows
+### Building on Windows
 
 Windows 10 and 11 (x86-64), as an installer for the current user (no administrator needed):
 
