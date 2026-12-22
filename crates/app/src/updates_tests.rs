@@ -494,6 +494,25 @@ fn blocker_keeps_install_off_and_says_what_to_do() {
     }
 }
 
+/// Installed as a package: Settings names the package manager, not a build
+/// without updates.
+#[test]
+fn a_package_leaves_updates_to_the_package_manager() {
+    let mut u = Updates::new(
+        None,
+        Some(Disabled::Package),
+        UpdateState::default(),
+        v("0.1.0"),
+    );
+    assert!(!u.check_now());
+    assert!(u.is_package());
+    let (title, reason) = with_locale(Locale::En, || {
+        (Disabled::Package.title(), Disabled::Package.reason())
+    });
+    assert_eq!(title, "Updates come through the package manager");
+    assert!(reason.contains("system's updates"), "{reason}");
+}
+
 #[test]
 fn disabled_build_never_checks() {
     let mut u = Updates::new(

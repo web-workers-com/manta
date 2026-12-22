@@ -44,6 +44,7 @@ Si algo falla, la ventana muestra el motivo, con **Reintentar**. Tu versión act
 | “Manta se ejecuta desde una imagen de disco” | Arrastra Manta a la carpeta **Aplicaciones** y ábrelo desde allí. |
 | “Manta se ejecuta desde una ubicación temporal” | macOS ha abierto Manta desde una copia de solo lectura (App Translocation). Traslada Manta a la carpeta **Aplicaciones** con Finder y ábrelo desde allí. |
 | “Las actualizaciones no están configuradas en esta versión” | Tu versión no puede verificar actualizaciones. Descarga las versiones nuevas del sitio web. |
+| “Las actualizaciones llegan por el gestor de paquetes” | No hay nada que hacer: en Linux, Manta está instalado como paquete y las versiones nuevas llegan con las actualizaciones del sistema ([Manta en Linux](21-linux.md#paket-linux)). |
 
 ## Canales: Estable y Beta {#kanaele}
 

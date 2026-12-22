@@ -4,7 +4,37 @@ Manta есть и для Linux: в виде AppImage для компьютеро
 
 ## Установка и запуск {#installieren-linux}
 
-Manta для Linux — это один файл, **AppImage**. Ничего не устанавливается.
+Есть два способа: как **пакет** из источника пакетов Manta — тогда новые версии приходят вместе с обновлениями системы; или как **AppImage** — один файл, который обновляет себя сам.
+
+### Как пакет {#paket-linux}
+
+Debian 12 или новее, Ubuntu 24.04 или новее, Linux Mint 22 или новее:
+
+```sh
+sudo wget -O /etc/apt/sources.list.d/manta-filemanager.sources https://manta-filemanager.com/packages/manta-filemanager.sources
+sudo apt update
+sudo apt install manta-filemanager
+```
+
+Fedora:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/manta-filemanager.repo https://manta-filemanager.com/packages/manta-filemanager.repo
+sudo dnf install manta-filemanager
+```
+
+openSUSE Tumbleweed:
+
+```sh
+sudo zypper addrepo https://manta-filemanager.com/packages/manta-filemanager.repo
+sudo zypper install manta-filemanager
+```
+
+После этого Manta появится в меню приложений. В терминале команда называется `manta-filemanager`; она принимает папки и файлы как аргументы. Источник пакетов подписан, и система проверяет подпись при каждой установке и каждом обновлении. openSUSE в первый раз спросит, доверять ли ключу.
+
+### Как AppImage {#appimage-linux}
+
+AppImage — это один файл. Ничего не устанавливается.
 
 1. Положите `Manta-<версия>-x86_64.AppImage` в свою папку, например `~/Applications`.
 2. Сделайте файл исполняемым: в файловом менеджере через свойства файла (права доступа) либо командой `chmod +x Manta-*.AppImage` в терминале.
@@ -82,6 +112,8 @@ Manta принимает папки и файлы как аргументы: `./
 - строка меню
 
 ## Обновления {#updates-linux}
+
+Если вы установили Manta как [пакет](#paket-linux), новые версии приходят вместе с обновлениями системы, и сама Manta их не ищет. Остальное в этом разделе относится к AppImage.
 
 В Linux Manta тоже получает обновления с manta-filemanager.com, из отдельного списка для Linux. Как вы узнаёте об обновлении и как его установить, описано в главе [Обновления](17-updates.md). При установке Manta загружает новый AppImage, проверяет размер, контрольную сумму и подпись и заменяет файл, из которого была запущена. Старый файл она перемещает в корзину (а если это невозможно, удаляет). Затем перезапускается.
 

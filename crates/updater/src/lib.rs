@@ -46,5 +46,14 @@ pub use updater::{
     UpdaterConfig,
 };
 
+/// Whether a package manager installed this copy (Linux only): it brings the
+/// new versions then, and updates in the app are off.
+pub fn runs_from_package() -> bool {
+    #[cfg(target_os = "linux")]
+    return linux::runs_from_package();
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
 #[cfg(test)]
 mod unit_tests;

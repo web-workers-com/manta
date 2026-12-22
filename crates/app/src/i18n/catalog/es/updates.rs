@@ -71,6 +71,8 @@ pub const ENTRIES: Translations = &[
     ("update.disabled.invalid", "Sus ajustes de actualización no son válidos: {error}"),
     ("update.installing.plain", "Instalando…"),
     ("update.disabled.no_feed.linux", "Esta compilación no tiene fuente de actualizaciones. Descarga las versiones nuevas del sitio web o indica una fuente propia en ~/.config/Manta/update-feed.json."),
+    ("update.package.title", "Las actualizaciones llegan por el gestor de paquetes"),
+    ("update.package.note", "Manta se instaló como paquete. Las versiones nuevas llegan con las actualizaciones del sistema, siempre que la fuente de paquetes de Manta esté configurada."),
     ("update.blocker.appimage", "Manta no se ejecuta como AppImage"),
     ("update.blocker.appimage.fix", "Las actualizaciones reemplazan el archivo AppImage. Inicia Manta desde su AppImage; una compilación de desarrollo o una copia descomprimida no puede actualizarse sola."),
     ("update.blocker.folder", "No se puede escribir en la carpeta del AppImage"),

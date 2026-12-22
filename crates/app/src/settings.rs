@@ -2456,7 +2456,7 @@ fn updates_section(
                 widgets::icon(ui, icons::INFO, 16.0, p.text_secondary);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = space::XXS;
-                    ui.label(RichText::new(t!("update.settings.disabled")).color(p.text));
+                    ui.label(RichText::new(d.title()).color(p.text));
                     ui.add(
                         egui::Label::new(
                             RichText::new(d.reason())

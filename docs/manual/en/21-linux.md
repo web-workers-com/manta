@@ -4,7 +4,37 @@ Manta is also available for Linux: as an AppImage for computers with a 64-bit In
 
 ## Installing and starting {#installieren-linux}
 
-Manta for Linux is a single file, an **AppImage**. Nothing is installed.
+There are two ways: as a **package** from Manta's package source, so that new versions arrive with your system's updates; or as an **AppImage**, a single file that updates itself.
+
+### As a package {#paket-linux}
+
+Debian 12 or later, Ubuntu 24.04 or later, Linux Mint 22 or later:
+
+```sh
+sudo wget -O /etc/apt/sources.list.d/manta-filemanager.sources https://manta-filemanager.com/packages/manta-filemanager.sources
+sudo apt update
+sudo apt install manta-filemanager
+```
+
+Fedora:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/manta-filemanager.repo https://manta-filemanager.com/packages/manta-filemanager.repo
+sudo dnf install manta-filemanager
+```
+
+openSUSE Tumbleweed:
+
+```sh
+sudo zypper addrepo https://manta-filemanager.com/packages/manta-filemanager.repo
+sudo zypper install manta-filemanager
+```
+
+Manta is then in the applications menu. In a terminal the command is `manta-filemanager`; it takes folders and files as arguments. The package source is signed, and your system checks the signature with every installation and update. openSUSE asks the first time whether to trust the key.
+
+### As an AppImage {#appimage-linux}
+
+The AppImage is a single file. Nothing is installed.
 
 1. Put `Manta-<version>-x86_64.AppImage` into a folder you own, for example `~/Applications`.
 2. Make the file executable: in the file manager through the file's properties (permissions), or with `chmod +x Manta-*.AppImage` in a terminal.
@@ -82,6 +112,8 @@ These features depend on macOS or haven't been built for Linux yet:
 - a menu bar
 
 ## Updates {#updates-linux}
+
+If you installed Manta as a [package](#paket-linux), new versions arrive with your system's updates, and Manta doesn't look for them itself. The rest of this section is about the AppImage.
 
 On Linux, too, Manta gets its updates from manta-filemanager.com, from a list of its own for Linux. How you hear about an update and install it is described in [Updates](17-updates.md). When installing, Manta downloads the new AppImage, checks its size, checksum and signature, and replaces the file it was started from. It moves the old file to the trash (or deletes it if that isn't possible). Then it restarts.
 

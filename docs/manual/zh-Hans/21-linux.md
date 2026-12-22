@@ -4,7 +4,37 @@ Manta 也有 Linux 版：它是一个 AppImage，适用于 64 位 Intel/AMD 处�
 
 ## 安装与启动 {#installieren-linux}
 
-Linux 版 Manta 只有一个文件，即 **AppImage**。不需要安装任何东西。
+有两种方式：从 Manta 的软件源安装**软件包**，新版本会随系统更新一起提供；或使用 **AppImage**，即一个可自行更新的单独文件。
+
+### 以软件包安装 {#paket-linux}
+
+Debian 12 或更高版本、Ubuntu 24.04 或更高版本、Linux Mint 22 或更高版本：
+
+```sh
+sudo wget -O /etc/apt/sources.list.d/manta-filemanager.sources https://manta-filemanager.com/packages/manta-filemanager.sources
+sudo apt update
+sudo apt install manta-filemanager
+```
+
+Fedora：
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/manta-filemanager.repo https://manta-filemanager.com/packages/manta-filemanager.repo
+sudo dnf install manta-filemanager
+```
+
+openSUSE Tumbleweed：
+
+```sh
+sudo zypper addrepo https://manta-filemanager.com/packages/manta-filemanager.repo
+sudo zypper install manta-filemanager
+```
+
+之后 Manta 会出现在应用程序菜单中。在终端中命令为 `manta-filemanager`，可将文件夹和文件作为参数。软件源带有签名，系统会在每次安装和更新时检查签名。openSUSE 首次会询问是否信任该密钥。
+
+### 使用 AppImage {#appimage-linux}
+
+AppImage 是一个单独的文件。不需要安装任何东西。
 
 1. 把 `Manta-<版本>-x86_64.AppImage` 放到属于你的文件夹中，例如 `~/Applications`。
 2. 让文件可执行：在文件管理器中通过文件的属性（权限）设置，或在终端中运行 `chmod +x Manta-*.AppImage`。
@@ -82,6 +112,8 @@ Mac 的符号在 Linux 上对应以下按键：
 - 菜单栏
 
 ## 更新 {#updates-linux}
+
+如果你以[软件包](#paket-linux)形式安装了 Manta，新版本会随系统更新一起提供，Manta 不会自行查找。本节其余内容适用于 AppImage。
 
 在 Linux 上，Manta 同样从 manta-filemanager.com 获取更新，使用 Linux 专用的版本列表。如何得知有更新以及如何安装，见[更新](17-updates.md)一章。安装时，Manta 会下载新的 AppImage，检查其大小、校验和与签名，并替换启动它的那个文件。旧文件会被移到回收站（做不到时则删除）。然后 Manta 重新启动。
 

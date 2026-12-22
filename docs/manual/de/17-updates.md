@@ -44,6 +44,7 @@ Geht etwas schief, steht der Grund im Fenster, mit **Erneut versuchen**. Die alt
 | „Manta läuft von einem Disk-Image“ | Zieh Manta in den Ordner **Programme** und öffne es von dort. |
 | „Manta läuft von einem temporären Ort“ | macOS hat Manta aus einer schreibgeschützten Kopie gestartet (App-Translocation). Bewege Manta im Finder in den Ordner **Programme** und öffne es von dort. |
 | „Updates sind in diesem Build nicht eingerichtet“ | Dein Build kann Updates nicht prüfen. Lade neue Versionen von der Website. |
+| „Updates kommen über die Paketverwaltung“ | Nichts zu tun: Manta ist unter Linux als Paket installiert, neue Versionen kommen mit den Updates des Systems ([Manta unter Linux](21-linux.md#paket-linux)). |
 
 ## Kanäle: Stabil und Beta {#kanaele}
 

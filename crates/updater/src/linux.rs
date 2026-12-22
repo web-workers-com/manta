@@ -27,6 +27,8 @@
 //!   AppImage) for the new one, in its folder, atomically; the old one goes
 //!   to the Trash (`gio trash`) or is deleted. No administrator prompt: an
 //!   AppImage in a folder the user can't write to is not updated.
+//! - A copy installed as a package (deb, rpm, Arch) never updates itself:
+//!   that is the package manager's job ([`runs_from_package`]).
 //! - `min_macos` in the feed is ignored.
 
 use std::os::unix::fs::PermissionsExt as _;
@@ -114,6 +116,25 @@ pub fn public_key(settings: &FeedSettings) -> Result<VerifyingKey> {
     keys::parse_public_key(&settings.public_key).map_err(|e| {
         UpdateError::Disabled(format!("the update feed's public key is invalid ({e})"))
     })
+}
+
+/// The file next to the program that says "a package manager installed
+/// this copy" (scripts/linux-packages.sh, packaging/linux/aur).
+pub const PACKAGE_MARKER: &str = "installed-as-package";
+
+/// Whether `exe` (all links resolved) belongs to a package of the system
+/// (deb, rpm, Arch): [`PACKAGE_MARKER`] lies next to it.
+pub fn is_packaged(exe: &Path) -> bool {
+    exe.parent()
+        .is_some_and(|dir| dir.join(PACKAGE_MARKER).is_file())
+}
+
+/// Whether the running copy was installed as a package. The package manager
+/// updates it then, and Manta itself must not.
+pub fn runs_from_package() -> bool {
+    std::env::current_exe()
+        .and_then(|e| e.canonicalize())
+        .is_ok_and(|e| is_packaged(&e))
 }
 
 /// An AppImage by its header: an ELF file with the AppImage magic bytes
@@ -307,6 +328,17 @@ mod tests {
         ];
         bytes.extend_from_slice(body.as_bytes());
         std::fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn a_marker_next_to_the_program_means_a_package() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("manta");
+        std::fs::write(&exe, "x").unwrap();
+        assert!(!is_packaged(&exe));
+        std::fs::write(dir.path().join(PACKAGE_MARKER), "").unwrap();
+        assert!(is_packaged(&exe));
+        assert!(!runs_from_package(), "the test program is no package");
     }
 
     #[test]

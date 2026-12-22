@@ -5418,7 +5418,8 @@ impl MantaApp {
         });
         v.push(PaletteEntry {
             id: PaletteId::CheckForUpdates,
-            label: if self.updates.enabled() {
+            // A package: Settings says where its updates come from.
+            label: if self.updates.enabled() || self.updates.is_package() {
                 t!("menu.check_updates")
             } else {
                 t!("menu.updates_off")

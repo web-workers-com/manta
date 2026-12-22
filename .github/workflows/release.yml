@@ -6,7 +6,9 @@ name: Release
 #   macOS  Manta-<version>.dmg, the signed update ZIP, update.json + .sig, latest.json
 #          (scripts/publish-update.sh --dry-run: build, sign, stage)
 #   Linux  Manta-<version>-x86_64.AppImage + .sha256, update-linux.json + .sig,
-#          latest-linux.json (scripts/linux-appimage.sh, scripts/stage-update.sh)
+#          latest-linux.json (scripts/linux-appimage.sh, scripts/stage-update.sh);
+#          then manta-filemanager as deb and rpm, and the signed package repositories
+#          in manta-linux-repo.tar.gz (scripts/linux-packages.sh)
 #   Windows  Manta-<version>-x64-setup.exe + .sha256, update-windows.json + .sig,
 #          latest-windows.json (scripts/windows-installer.ps1, scripts/stage-update.sh)
 #
@@ -22,6 +24,8 @@ name: Release
 #   MANTA_CODESIGN_P12           base64 of the "Manta Code Signing" identity (.p12)
 #   MANTA_CODESIGN_P12_PASSWORD  its password
 #   MANTA_UPDATE_SIGNING_KEY     the update signing key file (Ed25519 seed, base64)
+#   MANTA_REPO_GPG_KEY           the private key of the Linux package repositories
+#                                (scripts/repo-key.sh)
 
 on:
   push:
@@ -68,7 +72,7 @@ jobs:
             cat "release-notes/$VERSION.en.md"
             printf '\n---\n\n<details><summary>Deutsch</summary>\n\n'
             cat "release-notes/$VERSION.de.md"
-            printf '\n</details>\n\nAuto-updates come from https://manta-filemanager.com (signed with Ed25519).\n\n- **macOS** 11+ on Apple silicon: `Manta-%s.dmg`\n- **Linux** x86_64 (glibc 2.36+): `Manta-%s-x86_64.AppImage`\n- **Windows** 10 or later, x64: `Manta-%s-x64-setup.exe`\n' "$VERSION" "$VERSION" "$VERSION"
+            printf '\n</details>\n\nAuto-updates come from https://manta-filemanager.com (signed with Ed25519).\n\n- **macOS** 11+ on Apple silicon: `Manta-%s.dmg`\n- **Linux** x86_64 (glibc 2.36+): `Manta-%s-x86_64.AppImage`, or as a package (`.deb`, `.rpm`): https://manta-filemanager.com/manual/en/linux.html\n- **Windows** 10 or later, x64: `Manta-%s-x64-setup.exe`\n' "$VERSION" "$VERSION" "$VERSION"
           } > notes.md
           pre=""
           case "$VERSION" in *-*) pre="--prerelease" ;; esac
@@ -208,6 +212,57 @@ jobs:
       - name: Clean up
         if: always()
         run: rm -f "$RUNNER_TEMP/update-signing-key"
+
+  # The Linux packages (deb, rpm) and the signed package repositories, from the
+  # AppImage the job "linux" has put into the release: the same program in every
+  # form. Tested by installing them in fresh containers. A job of its own: when it
+  # fails, the AppImage and its update are published all the same.
+  linux-packages:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Fetch the AppImage
+        run: |
+          set -eu
+          mkdir -p dist
+          cd dist
+          gh release download "$TAG" -p "Manta-${TAG#v}-x86_64.AppImage*"
+          sha256sum -c "Manta-${TAG#v}-x86_64.AppImage.sha256"
+
+      - name: Build the packages and repositories
+        env:
+          REPO_KEY: ${{ secrets.MANTA_REPO_GPG_KEY }}
+        run: |
+          set -eu
+          [ -n "$REPO_KEY" ] || { echo "secret MANTA_REPO_GPG_KEY missing (scripts/repo-key.sh)"; exit 1; }
+          umask 077
+          printf '%s\n' "$REPO_KEY" > "$RUNNER_TEMP/repo-key.asc"
+          umask 022
+          MANTA_REPO_KEY="$RUNNER_TEMP/repo-key.asc" \
+            scripts/linux-packages.sh "dist/Manta-${TAG#v}-x86_64.AppImage"
+          rm -f "$RUNNER_TEMP/repo-key.asc"
+
+      - name: Install test
+        run: scripts/linux-packages-test.sh
+
+      # The archive with the repositories comes last: the website's upload waits for it.
+      - name: Add to the GitHub release
+        run: |
+          set -eu
+          gh release upload "$TAG" dist/linux-packages/*.deb dist/linux-packages/*.rpm --clobber
+          gh release upload "$TAG" dist/linux-packages/manta-linux-repo.tar.gz --clobber
+
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/repo-key.asc"
 
   # The Windows release: Manta-<version>-x64-setup.exe (Inno Setup, installs for the
   # current user) and its sha256, added to the GitHub release,

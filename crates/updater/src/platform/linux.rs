@@ -23,6 +23,11 @@ pub(crate) fn config_for_running_app(
     channel: Channel,
     fallback_version: &str,
 ) -> Result<UpdaterConfig> {
+    if linux::runs_from_package() {
+        return Err(UpdateError::Disabled(
+            "installed as a package, the package manager updates it".into(),
+        ));
+    }
     // A feed and its key belong together; without both updates are
     // off (the Mac feed is not for this system).
     let settings = linux::feed_settings().ok_or_else(|| {

@@ -805,6 +805,7 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `update.settings.disabled` | Updates aren’t set up in this build | Updates sind in diesem Build nicht eingerichtet | 此版本未设置更新 | Las actualizaciones no están configuradas en esta versión | Les mises à jour ne sont pas configurées dans cette version | Gli aggiornamenti non sono configurati in questa build | В этой сборке обновления не настроены |
 | `update.disabled.invalid` | Its update settings are invalid: {error} | Seine Update-Einstellungen sind ungültig: {error} | 其更新设置无效：{error} | Sus ajustes de actualización no son válidos: {error} | Ses réglages de mise à jour ne sont pas valides : {error} | Le sue impostazioni di aggiornamento non sono valide: {error} | Ее настройки обновлений недействительны: {error} |
 | `update.installing.plain` | Installing … | Wird installiert … | 正在安装… | Instalando… | Installation… | Installazione… | Установка… |
+| `update.package.title` | Updates come through the package manager | Updates kommen über die Paketverwaltung | 更新由软件包管理器提供 | Las actualizaciones llegan por el gestor de paquetes | Les mises à jour passent par le gestionnaire de paquets | Gli aggiornamenti arrivano dal gestore dei pacchetti | Обновления приходят через менеджер пакетов |
 | `update.blocker.appimage` | Manta doesn't run as an AppImage | Manta läuft nicht als AppImage | Manta 不是以 AppImage 方式运行 | Manta no se ejecuta como AppImage | Manta ne s’exécute pas en tant qu’AppImage | Manta non è in esecuzione come AppImage | Manta запущена не как AppImage |
 
 ## App: Help

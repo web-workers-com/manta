@@ -4,7 +4,37 @@ Manta también está disponible para Linux: como AppImage para equipos con proce
 
 ## Instalar e iniciar {#installieren-linux}
 
-Manta para Linux es un solo archivo, una **AppImage**. No se instala nada.
+Hay dos maneras: como **paquete** desde la fuente de paquetes de Manta, y entonces las versiones nuevas llegan con las actualizaciones del sistema; o como **AppImage**, un solo archivo que se actualiza por sí mismo.
+
+### Como paquete {#paket-linux}
+
+Debian 12 o posterior, Ubuntu 24.04 o posterior, Linux Mint 22 o posterior:
+
+```sh
+sudo wget -O /etc/apt/sources.list.d/manta-filemanager.sources https://manta-filemanager.com/packages/manta-filemanager.sources
+sudo apt update
+sudo apt install manta-filemanager
+```
+
+Fedora:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/manta-filemanager.repo https://manta-filemanager.com/packages/manta-filemanager.repo
+sudo dnf install manta-filemanager
+```
+
+openSUSE Tumbleweed:
+
+```sh
+sudo zypper addrepo https://manta-filemanager.com/packages/manta-filemanager.repo
+sudo zypper install manta-filemanager
+```
+
+Después, Manta aparece en el menú de aplicaciones. En un terminal, el comando es `manta-filemanager`; acepta carpetas y archivos como argumentos. La fuente de paquetes está firmada y el sistema comprueba la firma en cada instalación y actualización. openSUSE pregunta la primera vez si debe confiar en la clave.
+
+### Como AppImage {#appimage-linux}
+
+La AppImage es un solo archivo. No se instala nada.
 
 1. Coloca `Manta-<versión>-x86_64.AppImage` en una carpeta tuya, por ejemplo `~/Applications`.
 2. Haz el archivo ejecutable: en el gestor de archivos, desde las propiedades del archivo (permisos), o con `chmod +x Manta-*.AppImage` en un terminal.
@@ -82,6 +112,8 @@ Estas funciones dependen de macOS o aún no se han hecho para Linux:
 - una barra de menús
 
 ## Actualizaciones {#updates-linux}
+
+Si instalaste Manta como [paquete](#paket-linux), las versiones nuevas llegan con las actualizaciones del sistema y Manta no las busca por sí mismo. El resto de este apartado se refiere a la AppImage.
 
 También en Linux, Manta recibe sus actualizaciones de manta-filemanager.com, de una lista propia para Linux. Cómo te enteras de una actualización y cómo la instalas se explica en [Actualizaciones](17-updates.md). Al instalar, Manta descarga la nueva AppImage, comprueba su tamaño, su suma de comprobación y su firma, y sustituye el archivo desde el que se inició. El archivo antiguo lo pone en la papelera (o lo elimina si no es posible). Después se reinicia.
 

@@ -54,7 +54,7 @@ log of decisions and tests is [linux-port.md](linux-port.md) (German, to be tran
 | Crash reports | signals, `LC_UUID`, `atos` | signals, build ID, `addr2line` | unhandled exceptions, offsets for the PDB |
 | Report Issue, Suggest Idea | yes | yes | yes |
 | Updates | DMG, own feed | AppImage, feed `updates/linux` | installer, feed `updates/windows` |
-| Package | DMG | AppImage | Inno Setup installer for the current user |
+| Package | DMG | AppImage; deb and rpm from own repositories ([packages.md](packages.md)) | Inno Setup installer for the current user |
 
 ## Texts
 
@@ -99,8 +99,10 @@ Tests run on Linux (WSL, no GPU: the 15 tests in `app::ux_tests` that render nee
 there) and on Windows 11. The real Recycle Bin, Credential Manager, shell, Windows Search index
 and a crashing child process are part of the Windows tests.
 
-Not tested yet: the Windows installer and the update through it, the `linux` and `windows` jobs
-of `release.yml`, the clipboard and drag and drop together with Explorer by hand, a release build
+The update through the Windows installer was done by hand: from 0.5.2 to 0.5.4, started from the
+notice in the app (2026-12-22).
+
+Not tested yet: the clipboard and drag and drop together with Explorer by hand, a release build
 for flashing console windows, the website in a browser. One UI test failed once in a full
 Windows run and passed alone (`live_refresh_ux_tests::no_reload_while_a_name_is_typed`): timing
 under load, cause not looked into.

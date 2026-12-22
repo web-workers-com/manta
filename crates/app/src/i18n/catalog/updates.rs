@@ -77,6 +77,8 @@ pub const ENTRIES: Entries = &[
     ("update.disabled.invalid", "Its update settings are invalid: {error}", "Seine Update-Einstellungen sind ungültig: {error}"),
     ("update.installing.plain", "Installing …", "Wird installiert …"),
     ("update.disabled.no_feed.linux", "This build has no update feed. Download new versions from the website, or name a feed of your own in ~/.config/Manta/update-feed.json.", "Dieser Build hat keinen Update-Feed. Lade neue Versionen von der Website, oder trage einen eigenen Feed in ~/.config/Manta/update-feed.json ein."),
+    ("update.package.title", "Updates come through the package manager", "Updates kommen über die Paketverwaltung"),
+    ("update.package.note", "Manta was installed as a package. New versions arrive with your system's updates, once Manta's package source is set up.", "Manta wurde als Paket installiert. Neue Versionen kommen mit den Updates deines Systems, sofern die Paketquelle von Manta eingerichtet ist."),
     ("update.blocker.appimage", "Manta doesn't run as an AppImage", "Manta läuft nicht als AppImage"),
     ("update.blocker.appimage.fix", "Updates replace the AppImage file. Start Manta from its AppImage; a development build or an unpacked copy can't update itself.", "Updates tauschen die AppImage-Datei aus. Starte Manta aus seinem AppImage; ein Entwickler-Build oder eine entpackte Kopie kann sich nicht selbst aktualisieren."),
     ("update.blocker.folder", "The AppImage's folder can't be written to", "Der Ordner des AppImage ist nicht beschreibbar"),

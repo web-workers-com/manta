@@ -44,6 +44,7 @@ Se qualcosa va storto, la finestra ne mostra il motivo, con **Riprova**. La vers
 | “Manta è in esecuzione da un’immagine disco” | Trascina Manta nella cartella **Applicazioni** e aprilo da lì. |
 | “Manta è in esecuzione da una posizione temporanea” | macOS ha avviato Manta da una copia di sola lettura (app translocation). Sposta Manta nella cartella **Applicazioni** con il Finder e aprilo da lì. |
 | “Gli aggiornamenti non sono configurati in questa build” | La tua build non può verificare gli aggiornamenti. Scarica le nuove versioni dal sito web. |
+| “Gli aggiornamenti arrivano dal gestore dei pacchetti” | Non c’è nulla da fare: su Linux Manta è installato come pacchetto e le nuove versioni arrivano con gli aggiornamenti del sistema ([Manta su Linux](21-linux.md#paket-linux)). |
 
 ## Canali: Stabile e Beta {#kanaele}
 

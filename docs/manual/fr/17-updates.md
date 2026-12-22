@@ -44,6 +44,7 @@ En cas de problème, la fenêtre en indique la raison, avec **Réessayer**. Votr
 | « Manta est exécuté depuis une image disque » | Faites glisser Manta dans le dossier **Applications** et ouvrez-le depuis cet emplacement. |
 | « Manta est exécuté depuis un emplacement temporaire » | macOS a lancé Manta depuis une copie en lecture seule (app translocation). Déplacez Manta dans le dossier **Applications** avec le Finder et ouvrez-le depuis cet emplacement. |
 | « Les mises à jour ne sont pas configurées dans cette version » | Votre version ne peut pas vérifier les mises à jour. Téléchargez les nouvelles versions depuis le site web. |
+| « Les mises à jour passent par le gestionnaire de paquets » | Rien à faire : sous Linux, Manta est installé comme paquet et les nouvelles versions arrivent avec les mises à jour du système ([Manta sous Linux](21-linux.md#paket-linux)). |
 
 ## Canaux : Stable et Bêta {#kanaele}
 

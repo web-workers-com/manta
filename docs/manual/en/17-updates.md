@@ -44,6 +44,7 @@ If something goes wrong, the window shows why, with **Try Again**. Your current 
 | "Manta runs from a disk image" | Drag Manta to the **Applications** folder and open it from there. |
 | "Manta runs from a temporary location" | macOS started Manta from a read-only copy (app translocation). Move Manta to the **Applications** folder with Finder and open it from there. |
 | "Updates aren't set up in this build" | Your build can't verify updates. Download new versions from the website. |
+| "Updates come through the package manager" | Nothing to do: on Linux, Manta is installed as a package, and new versions arrive with the system's updates ([Manta on Linux](21-linux.md#paket-linux)). |
 
 ## Channels: Stable and Beta {#kanaele}
 

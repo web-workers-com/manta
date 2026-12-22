@@ -78,6 +78,8 @@ pub enum Disabled {
     NoKey,
     /// No feed URL configured.
     NoFeed,
+    /// Installed as a package (deb, rpm, Arch): the package manager updates it.
+    Package,
     /// The feed URL or key is invalid (the engine's English message).
     Invalid(String),
 }
@@ -85,7 +87,9 @@ pub enum Disabled {
 impl Disabled {
     /// Classify the engine's "Updates are disabled: …" error.
     pub fn of(err: &UpdateError) -> Disabled {
-        if manta_updater::keys::embedded_public_key().is_err() {
+        if manta_updater::runs_from_package() {
+            Disabled::Package
+        } else if manta_updater::keys::embedded_public_key().is_err() {
             Disabled::NoKey
         } else if manta_updater::configured_feed_url().is_none() {
             Disabled::NoFeed
@@ -94,9 +98,18 @@ impl Disabled {
         }
     }
 
+    /// The headline in Settings.
+    pub fn title(&self) -> &'static str {
+        match self {
+            Disabled::Package => t!("update.package.title"),
+            _ => t!("update.settings.disabled"),
+        }
+    }
+
     /// The reason in plain words (Settings).
     pub fn reason(&self) -> String {
         match self {
+            Disabled::Package => t!("update.package.note").into(),
             Disabled::NoKey => t!("update.disabled.no_key").into(),
             // Linux: a feed of the user's own is possible too.
             Disabled::NoFeed if cfg!(target_os = "linux") => {
@@ -766,6 +779,11 @@ pub enum SettingsAction {
 }
 
 impl Updates {
+    /// Installed as a package: the package manager brings new versions.
+    pub fn is_package(&self) -> bool {
+        self.disabled == Some(Disabled::Package)
+    }
+
     pub fn settings_info(&self) -> SettingsInfo {
         SettingsInfo {
             current: self.current.clone(),

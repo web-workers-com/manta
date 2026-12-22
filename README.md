@@ -145,14 +145,18 @@ Nothing is installed on your machine: the Rust toolchain, the libraries and the 
 (sshd, Apache, vsftpd, Samba, an S3 server, GNOME Keyring) live in the image described by
 `packaging/linux/Dockerfile`; `scripts/linux-docker.sh <command>` runs any command in it.
 
-To use it, make the AppImage executable and start it (`chmod +x Manta-*.AppImage`).
+To use it, install the package `manta-filemanager` from Manta's package source for apt or dnf
+(commands in the [manual](docs/manual/en/21-linux.md#installieren-linux), background in
+[docs/packages.md](docs/packages.md)), or make the AppImage executable and start it
+(`chmod +x Manta-*.AppImage`).
 
 - **Replacements for macOS services:** the freedesktop trash with Put Back, the Secret Service
   as password store, thumbnails through the desktop's thumbnailers, SMB through GVfs, "Open
   With" from the desktop entries, drag and drop to other programs on X11, bubblewrap as plugin
   sandbox, system load from `/proc`, `locate` for the search on this computer, tags in
   extended attributes, crash reports next to the log file.
-- **Updates** come from the Linux feed on manta-filemanager.com and replace the AppImage;
+- **Updates** come from the Linux feed on manta-filemanager.com and replace the AppImage
+  (a package is updated by the package manager);
   a build of your own can name another feed in `~/.config/Manta/update-feed.json`.
 
 The manual has a chapter about it: [Manta on Linux](docs/manual/en/21-linux.md)
