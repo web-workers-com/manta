@@ -17,7 +17,13 @@
 </p>
 
 <p align="center">
-  <a href="#installation">Installation</a> ·
+  <a href="#macos"><strong>macOS</strong></a> ·
+  <a href="#linux"><strong>Linux</strong></a> ·
+  <a href="#windows"><strong>Windows</strong></a>
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> ·
   <a href="https://manta-filemanager.com/">Website</a> ·
   <a href="https://manta-filemanager.com/manual/en/">Manual</a> ·
   <a href="docs/plugins.md">Plugins</a> ·
@@ -28,8 +34,18 @@
 
 Manta brings your computer, servers, containers and cloud folders into one window, with as many
 panes as you need. It runs on **macOS, Linux and Windows** and is free and open source: no ads,
-no tracking, no account. Manta collects no usage data; it only goes online for the connections you open yourself and to check for
-updates.
+no tracking, no account. Manta collects no usage data; it only goes online for the connections
+you open yourself and to check for updates.
+
+## Choose your system
+
+| Your system | Install | Everything about it |
+|---|---|---|
+| **macOS** 11+, Apple silicon | [Download Manta.dmg](https://manta-filemanager.com/download/Manta.dmg) | [→ macOS](#macos) |
+| **Linux** x86-64 | [Debian, Ubuntu, Mint](#debian-ubuntu-linux-mint) · [Fedora](#fedora) · [openSUSE](#opensuse-tumbleweed) · [AppImage](#appimage-every-other-distribution) | [→ Linux](#linux) |
+| **Windows** 10+, x64 | [Download the installer](https://manta-filemanager.com/download/Manta-x64-setup.exe) | [→ Windows](#windows) |
+
+All versions are under [Releases](https://github.com/web-workers-com/manta/releases).
 
 ## Features
 
@@ -91,7 +107,8 @@ and Windows ⌘ is Ctrl, ⌥ is Alt and ⇧ is Shift.
 - A plugin system: write your own plugins in any language ([Plugins](#plugins))
 
 **On your system**
-- Key names and terms that fit the system, or the Mac's symbols if you prefer them
+- Key names (Ctrl+Shift+P) and neutral terms on Linux and Windows, or the Mac's symbols and terms
+  if you prefer them (Settings → Symbol style)
 - On macOS Manta can become the default file manager ("Show in Finder" in other apps opens Manta)
 - Light and dark appearance with accent colours, and a UI in seven languages: English,
   German, Simplified Chinese, Spanish, French, Italian and Russian
@@ -101,22 +118,62 @@ The [user manual](https://manta-filemanager.com/manual/en/) describes every feat
 (source: [docs/manual/en/](docs/manual/en/)); keyboard shortcuts are in
 [its shortcuts chapter](docs/manual/en/18-tastenkuerzel.md).
 
-## Installation
+## macOS
 
-| System | How | Updates |
-|---|---|---|
-| **macOS** 11 or later, Apple silicon (M1 or later) | [Manta.dmg](https://manta-filemanager.com/download/Manta.dmg) | in the app |
-| **Debian** 12+, **Ubuntu** 24.04+, **Linux Mint** 22+ (x86-64) | [`apt`](#debian-ubuntu-linux-mint) | with the system |
-| **Fedora** (x86-64) | [`dnf`](#fedora) | with the system |
-| **openSUSE** Tumbleweed (x86-64) | [`zypper`](#opensuse-tumbleweed) | with the system |
-| **Other Linux** with glibc 2.36 or later (x86-64) | [AppImage](https://manta-filemanager.com/download/Manta-x86_64.AppImage) | in the app |
-| **Windows** 10 or later (x64) | [Installer](https://manta-filemanager.com/download/Manta-x64-setup.exe) | in the app |
+macOS 11 (Big Sur) or later on a Mac with Apple silicon (M1 or later).
 
-Every version, with checksums for Linux and Windows, is also under
-[Releases](https://github.com/web-workers-com/manta/releases). An update in the app is only
-installed when you agree.
+### Install on macOS
+
+1. Download [Manta.dmg](https://manta-filemanager.com/download/Manta.dmg) and open it.
+2. Drag **Manta** onto **Applications** and start it from there (only then can Manta update
+   itself and become your default file manager).
+3. macOS blocks the first launch once; the next section shows how to open Manta anyway.
+
+### First launch on macOS
+
+Manta is not notarized by Apple, so macOS blocks the first launch with a message such as
+"“Manta” Not Opened". To open it anyway:
+
+1. Click **Done** in the message (not "Move to Trash").
+2. Open **System Settings** → **Privacy & Security**.
+3. Scroll down to the **Security** section, where there is a note about Manta.
+4. Click **Open Anyway** and confirm with your password or Touch ID.
+
+On macOS versions before macOS 15, Control-click Manta in Finder and choose **Open** instead.
+You only need to do this once. See
+[Getting Started](docs/manual/en/01-erste-schritte.md#gatekeeper) in the manual.
+
+### Updates on macOS
+
+Manta looks for a new version itself and installs it when you agree.
+
+### Build on macOS
+
+You need Rust via [rustup](https://rustup.rs/) and the Xcode Command Line Tools
+(`xcode-select --install`). `cargo run -p manta` starts Manta from the source
+([more](#building-from-source)). To build `Manta.app` and a drag-to-install disk image:
+
+```sh
+scripts/build-release.sh        # → dist/Manta.app and dist/Manta-<version>.dmg
+```
+
+It builds for Apple silicon by default (`MANTA_ARCHS=arm64`; `universal`, `x86_64` and
+`native` are also accepted). Without a Developer ID the app is self-signed or ad-hoc signed
+and not notarized. Signing, notarization, all build variables, the app icon and releasing
+updates are described in [docs/development.md](docs/development.md) and
+[docs/updates.md](docs/updates.md).
+
+[Back to your system](#choose-your-system)
+
+## Linux
+
+x86-64 with glibc 2.36 or later. Built and checked for Ubuntu 24.04 and Linux Mint 22 with X11.
+Install the package if there is one for your distribution, otherwise take the
+[AppImage](#appimage-every-other-distribution).
 
 ### Debian, Ubuntu, Linux Mint
+
+Debian 12, Ubuntu 24.04, Linux Mint 22 or later:
 
 ```sh
 sudo wget -O /etc/apt/sources.list.d/manta-filemanager.sources https://manta-filemanager.com/packages/manta-filemanager.sources
@@ -138,9 +195,7 @@ sudo zypper addrepo https://manta-filemanager.com/packages/manta-filemanager.rep
 sudo zypper install manta-filemanager
 ```
 
-The package source is signed. The command in a terminal is `manta-filemanager`.
-
-### AppImage
+### AppImage: every other distribution
 
 One file, nothing is installed. Keep it in a folder you can write to, so that Manta can
 update it:
@@ -151,43 +206,25 @@ chmod +x Manta-x86_64.AppImage
 ./Manta-x86_64.AppImage
 ```
 
-### Windows
+### Updates on Linux
 
-Run the [installer](https://manta-filemanager.com/download/Manta-x64-setup.exe). It installs
-Manta for your user account only, no administrator is needed. The installer is not code-signed,
-so SmartScreen may say "Windows protected your PC": click **More info**, then **Run anyway**.
+A package is updated with the rest of the system (`apt`, `dnf`, `zypper`); the package source is
+signed. The AppImage looks for a new version itself and replaces its file when you agree. The
+package's command in a terminal is `manta-filemanager`.
 
-### macOS
+### What is different on Linux
 
-Open [Manta.dmg](https://manta-filemanager.com/download/Manta.dmg), drag **Manta** onto
-**Applications** and start it from there (only then can Manta update itself and become your
-default file manager).
+Manta uses the desktop's own services: the freedesktop trash with Put Back, the Secret Service
+as password store, thumbnails through the desktop's thumbnailers, SMB through GVfs, "Open
+With" from the desktop entries, drag and drop to other programs on X11, bubblewrap as plugin
+sandbox, system load from `/proc`, `locate` for the search on this computer, tags in
+extended attributes, crash reports next to the log file.
 
-#### First launch on a Mac
+Not there yet: paging through PDFs and playing videos in the quick view, sync badges for cloud
+folders, the Image Tools plugin, the GPU load, and Manta as the default file manager. More in the
+manual: [Manta on Linux](docs/manual/en/21-linux.md) ([Deutsch](docs/manual/de/21-linux.md)).
 
-Manta is not notarized by Apple, so macOS blocks the first launch with a message such as
-"“Manta” Not Opened". To open it anyway:
-
-1. Click **Done** in the message (not "Move to Trash").
-2. Open **System Settings** → **Privacy & Security**.
-3. Scroll down to the **Security** section, where there is a note about Manta.
-4. Click **Open Anyway** and confirm with your password or Touch ID.
-
-On macOS versions before macOS 15, Control-click Manta in Finder and choose **Open** instead.
-You only need to do this once. See
-[Getting Started](docs/manual/en/01-erste-schritte.md#gatekeeper) in the manual.
-
-## The Linux and Windows versions
-
-From 0.5.1 on Manta has a Linux and a Windows version, each with its own release next to the
-Mac's. Both are first versions. The Linux version builds on the
-port [dfroeleke](https://github.com/dfroeleke) offered in
-[issue 13](https://github.com/web-workers-com/manta/issues/13). What works, what is still
-missing and what was tested is in [docs/cross-platform.md](docs/cross-platform.md).
-
-### Building and testing on Linux
-
-Built and checked for Linux Mint 22 and Ubuntu 24.04 (X11, x86-64):
+### Build on Linux
 
 ```sh
 scripts/linux-appimage.sh         # → dist/Manta-<version>-x86_64.AppImage (built in Docker)
@@ -201,22 +238,46 @@ Nothing is installed on your machine: the Rust toolchain, the libraries and the 
 (sshd, Apache, vsftpd, Samba, an S3 server, GNOME Keyring) live in the image described by
 `packaging/linux/Dockerfile`; `scripts/linux-docker.sh <command>` runs any command in it.
 
-- **Replacements for macOS services:** the freedesktop trash with Put Back, the Secret Service
-  as password store, thumbnails through the desktop's thumbnailers, SMB through GVfs, "Open
-  With" from the desktop entries, drag and drop to other programs on X11, bubblewrap as plugin
-  sandbox, system load from `/proc`, `locate` for the search on this computer, tags in
-  extended attributes, crash reports next to the log file.
-- **Updates** come from the Linux feed on manta-filemanager.com and replace the AppImage
-  (a package is updated by the package manager);
-  a build of your own can name another feed in `~/.config/Manta/update-feed.json`.
+The Linux version builds on the port [dfroeleke](https://github.com/dfroeleke) offered in
+[issue 13](https://github.com/web-workers-com/manta/issues/13); its decisions and tests are in
+[docs/linux-port.md](docs/linux-port.md) (in German). How the packages are made is in
+[docs/packages.md](docs/packages.md).
 
-The manual has a chapter about it: [Manta on Linux](docs/manual/en/21-linux.md)
-([Deutsch](docs/manual/de/21-linux.md)). The decisions of the original port, what was tested and
-what could not be tested are in [docs/linux-port.md](docs/linux-port.md) (in German).
+[Back to your system](#choose-your-system)
 
-### Building on Windows
+## Windows
 
-Windows 10 and 11 (x86-64), as an installer for the current user (no administrator needed):
+Windows 10 or later, x64.
+
+### Install on Windows
+
+1. Download and run the [installer](https://manta-filemanager.com/download/Manta-x64-setup.exe).
+   It installs Manta for your user account only, no administrator is needed.
+2. The installer is not code-signed, so SmartScreen may say "Windows protected your PC": click
+   **More info**, then **Run anyway**.
+
+### Updates on Windows
+
+Manta looks for a new version itself and runs the new installer when you agree.
+
+### What is different on Windows
+
+Manta uses the services of Windows: the Recycle Bin with Put Back, the Credential Manager as
+password store, thumbnails and icons from the shell, "Open With" from the shell's own list,
+the clipboard and drag and drop shared with Explorer, the Windows Search index for the search
+on this computer, tags in NTFS streams, PowerShell in the terminal and in Quick Actions,
+crash reports next to the log file.
+
+Plugins run at low integrity in a job object. Windows can't keep a plugin from reading files or
+from the network the way macOS and Linux do.
+
+Not there yet: connecting SMB shares in Manta (connect them as a network drive in Explorer),
+paging through PDFs and playing videos in the quick view, sync badges for cloud folders, ejecting
+external hard disks, the Image Tools plugin, the GPU load, and Manta as the default file manager.
+More in the manual: [Manta on Windows](docs/manual/en/22-windows.md)
+([Deutsch](docs/manual/de/22-windows.md)).
+
+### Build on Windows
 
 ```powershell
 pwsh scripts/windows-installer.ps1         # → dist\Manta-<version>-x64-setup.exe
@@ -224,33 +285,14 @@ pwsh scripts/windows-installer.ps1 -Fast   # the same from a quicker build, to t
 ```
 
 This needs the Rust toolchain (`x86_64-pc-windows-msvc`), a Perl for the bundled OpenSSL and
-Inno Setup 6. The installer is not code-signed yet.
+Inno Setup 6.
 
-- **Replacements for macOS services:** the Recycle Bin with Put Back, the Credential Manager as
-  password store, thumbnails and icons from the shell, "Open With" from the shell's own list,
-  the clipboard and drag and drop shared with Explorer, the Windows Search index for the search
-  on this computer, tags in NTFS streams, PowerShell in the terminal and in Quick Actions,
-  crash reports next to the log file.
-- **Plugins** run at low integrity in a job object. Windows can't keep a plugin from reading
-  files or from the network the way macOS and Linux do.
-- **Updates** come from the Windows feed and run the installer.
-
-### On both
-
-- **Symbol style.** Key names (Ctrl+Shift+P) and neutral terms are shown by default
-  ("Standard"). Settings and the command palette switch to "Apple", which shows ⌘ ⇧ ⌥ ⌃ and
-  the Mac's terms. The shortcuts themselves are on Ctrl in both styles.
-- An update for another system is never downloaded: each system has its own feed.
+[Back to your system](#choose-your-system)
 
 ## Building from source
 
-You need Rust via [rustup](https://rustup.rs/) and:
-
-- **macOS:** the Xcode Command Line Tools (`xcode-select --install`)
-- **Linux:** Docker; `scripts/linux-docker.sh cargo build -p manta` builds in an image that has
-  every library ([details](#building-and-testing-on-linux)). Rust itself isn't needed then.
-- **Windows:** the MSVC toolchain (`x86_64-pc-windows-msvc`) and a Perl such as Strawberry Perl
-  ([details](#building-on-windows))
+What you need is in the section of your system: [macOS](#build-on-macos), [Linux](#build-on-linux),
+[Windows](#build-on-windows). On macOS and Windows:
 
 ```sh
 git clone https://github.com/web-workers-com/manta.git
@@ -259,17 +301,9 @@ cargo run -p manta              # debug build
 cargo run -p manta --release    # optimised build
 ```
 
-To build `Manta.app` and a drag-to-install disk image, on a Mac:
-
-```sh
-scripts/build-release.sh        # → dist/Manta.app and dist/Manta-<version>.dmg
-```
-
-It builds for Apple silicon by default (`MANTA_ARCHS=arm64`; `universal`, `x86_64` and
-`native` are also accepted). Without a Developer ID the app is self-signed or ad-hoc signed
-and not notarized. Signing, notarization, all build variables, the app icon and releasing
-updates are described in [docs/development.md](docs/development.md) and
-[docs/updates.md](docs/updates.md).
+On Linux `scripts/linux-docker.sh cargo build -p manta` builds in Docker, with every library in the
+image. What differs in the code between the systems is in
+[docs/cross-platform.md](docs/cross-platform.md).
 
 ## Project structure
 
@@ -307,7 +341,7 @@ More detail: [docs/development.md](docs/development.md).
 Plugins add badges to file names, chips to the path bar, commands to the palette and context
 menu, items to the status bar and panels below a pane or in a right sidebar. External plugins
 are a folder with a `plugin.toml` and a program in any language that speaks JSON lines over
-stdin/stdout. They run in a sandbox (on Windows with weaker limits, see above), start
+stdin/stdout. They run in a sandbox (on Windows with [weaker limits](#what-is-different-on-windows)), start
 switched off and Manta asks before the first start. Settings › Plugins › Discover installs
 community plugins (download checked against the directory's SHA-256); double-clicking a
 `.mantaplugin` file installs it too.
