@@ -34,9 +34,9 @@ Le changement est immédiat et survit à un redémarrage. Il ne modifie que l’
 
 ## Touches {#tasten-windows}
 
-Ce manuel écrit les raccourcis avec les symboles du Mac. Sous Windows :
+Les symboles du Mac correspondent à ces touches sous Windows :
 
-| Dans le manuel | Sous Windows |
+| Sur Mac | Sous Windows |
 |---|---|
 | ⌘ | Ctrl |
 | ⌃ | Ctrl |
@@ -98,7 +98,7 @@ Ces fonctions dépendent de macOS ou ne sont pas encore réalisées pour Windows
 - Coup d’œil d’Apple et, avec lui, le réglage de ce qu’ouvre la touche Espace ; l’aperçu intégré ne feuillette pas les PDF et ne lit pas les vidéos
 - la connexion de partages SMB dans Manta, pas non plus par un chemin UNC tel que `\\serveur\partage`
 - l’état de synchronisation de chaque fichier cloud (les pastilles, « uniquement dans le cloud »), **Télécharger maintenant** et **Supprimer le téléchargement**
-- dans la fenêtre d’informations : les tags, **Verrouillé**, **Masqué** et le commentaire Spotlight
+- dans la fenêtre d’informations : **Verrouillé**, **Masqué** et le commentaire Spotlight
 - le plug-in **Outils d’image** (les actions rapides fournies redimensionnent et convertissent)
 - le réglage **Gestionnaire de fichiers par défaut** et la question correspondante au lancement
 - la charge GPU dans Charge du système

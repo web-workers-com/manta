@@ -147,7 +147,7 @@ Le condivisioni collegate nel Finder (SMB, AFP, NFS, WebDAV) compaiono in **Disp
 
 ## Docker e Kubernetes {#container}
 
-Manta apre i file **all’interno dei container** come una cartella. Usa i comandi `docker` e `kubectl`, che devono essere installati sul tuo Mac.
+Manta apre i file **all’interno dei container** come una cartella. Usa i comandi `docker` e `kubectl`, che devono essere installati sul tuo computer.
 
 ### Dalla barra laterale
 
@@ -208,8 +208,9 @@ Manta trasforma gli errori tecnici in messaggi chiari con un suggerimento. I pi�
 | “Il server non ha accettato queste credenziali” | Controlla nome utente e password, oppure prova un altro metodo di accesso. |
 | “Nessuna chiave utilizzabile in ssh-agent” | Aggiungi una chiave con `ssh-add`. |
 | “Impossibile stabilire una connessione sicura” | Il server non supporta FTPS su questa porta, oppure il suo certificato non è attendibile. |
-| “Docker non è in esecuzione” | Avvia Docker Desktop. |
-| “kubectl non è installato” | `brew install kubectl` |
+| “Docker non è in esecuzione” | Avvia Docker (sul Mac e su Windows: Docker Desktop). |
+| “Accesso a Docker negato” | Il tuo account non è autorizzato a usare Docker. Su Linux, aggiungilo al gruppo “docker” e accedi di nuovo. |
+| “kubectl non è installato” | Sul Mac `brew install kubectl`; su Linux e Windows installa kubectl in modo che sia nel tuo PATH. |
 
 Altro aiuto: [Risoluzione dei problemi](19-fehlerbehebung.md).
 

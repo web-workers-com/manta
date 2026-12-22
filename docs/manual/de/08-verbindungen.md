@@ -147,7 +147,7 @@ Freigaben, die du im Finder verbunden hast (SMB, AFP, NFS, WebDAV), erscheinen u
 
 ## Docker und Kubernetes {#container}
 
-Manta öffnet Dateien **in Containern** wie einen Ordner. Dazu nutzt Manta die Befehle `docker` bzw. `kubectl`, die auf deinem Mac installiert sein müssen.
+Manta öffnet Dateien **in Containern** wie einen Ordner. Dazu nutzt Manta die Befehle `docker` bzw. `kubectl`, die auf deinem Computer installiert sein müssen.
 
 ### Über die Seitenleiste
 
@@ -208,8 +208,9 @@ Manta übersetzt technische Fehler in verständliche Meldungen mit einem Tipp. D
 | „Der Server hat die Anmeldedaten nicht akzeptiert“ | Benutzername und Passwort prüfen oder eine andere Anmeldemethode wählen. |
 | „Kein verwendbarer Schlüssel im ssh-agent“ | Mit `ssh-add` einen Schlüssel hinzufügen. |
 | „Es konnte keine sichere Verbindung hergestellt werden“ | Der Server kann auf diesem Port kein FTPS, oder sein Zertifikat ist nicht vertrauenswürdig. |
-| „Docker läuft nicht“ | Docker Desktop starten. |
-| „kubectl ist nicht installiert“ | `brew install kubectl` |
+| „Docker läuft nicht“ | Docker starten (auf dem Mac und unter Windows: Docker Desktop). |
+| „Kein Zugriff auf Docker“ | Dein Benutzerkonto darf Docker nicht verwenden. Nimm es unter Linux in die Gruppe „docker“ auf und melde dich neu an. |
+| „kubectl ist nicht installiert“ | Auf dem Mac `brew install kubectl`; unter Linux und Windows kubectl installieren, sodass es im PATH ist. |
 
 Weitere Hilfe: [Fehlerbehebung](19-fehlerbehebung.md).
 

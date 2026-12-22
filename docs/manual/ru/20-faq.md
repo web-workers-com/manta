@@ -34,7 +34,7 @@ Manta построена на компонентах с открытым исх�
 
 В macOS 11 или новее (Mac с чипом Apple), в Linux (x86_64, glibc 2.36 или новее; собрано и проверено для Linux Mint 22 и Ubuntu 24.04 с X11) и в Windows 10 или новее (x64). Для Mac есть образ диска, для Linux — AppImage, для Windows — программа установки для вашей учетной записи. У каждой системы своя загрузка и свои обновления. См. главы [Первые шаги](01-erste-schritte.md), [Manta в Linux](21-linux.md) и [Manta в Windows](22-windows.md).
 
-### В руководстве показаны сочетания клавиш Mac — что нажимать в Linux и Windows? {#tasten-systeme}
+### Что означают ⌘, ⌥ и ⇧ в Linux и Windows? {#tasten-systeme}
 
 Там ⌘ — это Ctrl, ⌥ — Alt, ⇧ — Shift: вместо **⇧⌘P** нажимайте **Ctrl+Shift+P**. Сама Manta в Linux и Windows показывает названия клавиш и нейтральные термины; **Настройки** → **Стиль символов** переключает на символы Mac. См. главы [Manta в Linux](21-linux.md#tasten-linux) и [Manta в Windows](22-windows.md#tasten-windows).
 

@@ -30,9 +30,9 @@ Le changement est immédiat et survit à un redémarrage. Il ne modifie que l’
 
 ## Touches {#tasten-linux}
 
-Ce manuel écrit les raccourcis avec les symboles du Mac. Sous Linux :
+Les symboles du Mac correspondent à ces touches sous Linux :
 
-| Dans le manuel | Sous Linux |
+| Sur Mac | Sous Linux |
 |---|---|
 | ⌘ | Ctrl |
 | ⌃ | Ctrl |
@@ -72,7 +72,7 @@ Ces fonctions dépendent de macOS ou ne sont pas encore réalisées pour Linux 
 - iCloud Drive et Box (il n’existe pas de client Box pour Linux)
 - l’état de synchronisation de chaque fichier cloud (les pastilles, « uniquement dans le cloud »), **Télécharger maintenant** et **Supprimer le téléchargement**
 - Coup d’œil d’Apple et, avec lui, le réglage de ce qu’ouvre la touche Espace ; l’aperçu intégré ne feuillette pas les PDF et ne lit pas les vidéos
-- dans la fenêtre d’informations : les tags, **Verrouillé**, **Masqué** et le commentaire Spotlight
+- dans la fenêtre d’informations : **Verrouillé**, **Masqué** et le commentaire Spotlight
 - le plug-in **Outils d’image** (les actions rapides fournies redimensionnent et convertissent avec ImageMagick)
 - les icônes de fichiers du système : les fichiers affichent les symboles propres à Manta
 - le réglage **Gestionnaire de fichiers par défaut** et la question correspondante au lancement

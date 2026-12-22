@@ -30,9 +30,9 @@ Die Umstellung wirkt sofort und bleibt nach einem Neustart erhalten. Sie ändert
 
 ## Tasten {#tasten-linux}
 
-Dieses Handbuch schreibt Kürzel mit den Symbolen des Mac. Unter Linux gilt:
+Die Symbole des Mac stehen unter Linux für diese Tasten:
 
-| Im Handbuch | Unter Linux |
+| Auf dem Mac | Unter Linux |
 |---|---|
 | ⌘ | Strg |
 | ⌃ | Strg |
@@ -72,7 +72,7 @@ Diese Funktionen hängen an macOS oder sind für Linux noch nicht gebaut:
 - iCloud Drive und Box (für Box gibt es kein Linux-Programm)
 - der Sync-Zustand einzelner Cloud-Dateien (die Abzeichen, „nur in der Cloud“), **Jetzt laden** und **Download entfernen**
 - Apples Quick Look und damit die Einstellung, was die Leertaste öffnet; die integrierte Vorschau blättert nicht in PDFs und spielt keine Videos ab
-- im Info-Fenster: die Tags, **Geschützt**, **Unsichtbar** und der Spotlight-Kommentar
+- im Info-Fenster: **Geschützt**, **Unsichtbar** und der Spotlight-Kommentar
 - das Plugin **Bildwerkzeuge** (Verkleinern und Umwandeln leisten die mitgelieferten Schnellaktionen mit ImageMagick)
 - Dateisymbole vom System: Dateien zeigen Mantas eigene Symbole
 - die Einstellung **Standard-Dateimanager** und die Frage danach beim Start

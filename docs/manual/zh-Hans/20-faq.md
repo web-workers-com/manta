@@ -34,7 +34,7 @@ Manta 基于开源组件构建。它们的许可声明位于 **帮助** → **�
 
 可以在 macOS 11 或更高版本（搭载 Apple 芯片的 Mac）、Linux（x86_64，glibc 2.36 或更高版本；针对 Linux Mint 22 和 Ubuntu 24.04、X11 构建并验证）以及 Windows 10 或更高版本（x64）上运行。Mac 版是磁盘映像，Linux 版是 AppImage，Windows 版是为你的用户账户安装的安装程序。每个系统都有自己的下载和自己的更新。见[入门](01-erste-schritte.md)、[在 Linux 上使用 Manta](21-linux.md)和[在 Windows 上使用 Manta](22-windows.md)。
 
-### 手册里写的是 Mac 快捷键，在 Linux 和 Windows 上该按什么？ {#tasten-systeme}
+### ⌘、⌥ 和 ⇧ 在 Linux 和 Windows 上是什么键？ {#tasten-systeme}
 
 在这些系统上，⌘ 是 Ctrl，⌥ 是 Alt，⇧ 是 Shift：**⇧⌘P** 就是 **Ctrl+Shift+P**。在 Linux 和 Windows 上，Manta 自己显示的是按键名称和通用术语；**设置** → **符号样式** 可以切换为 Mac 的符号。见[在 Linux 上使用 Manta](21-linux.md#tasten-linux)和[在 Windows 上使用 Manta](22-windows.md#tasten-windows)。
 

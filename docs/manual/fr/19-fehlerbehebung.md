@@ -138,9 +138,10 @@ Autres conseils pour FTP :
 
 ## Docker ou Kubernetes n’apparaissent pas {#container-fehlen}
 
-- **« Docker n’est pas en cours d’exécution »** : lancez Docker Desktop.
+- **« Docker n’est pas en cours d’exécution »** : lancez Docker (sur Mac et sous Windows : Docker Desktop).
+- **« Accès à Docker refusé »** : votre compte n’est pas autorisé à utiliser Docker. Sous Linux, ajoutez-le au groupe « docker », puis rouvrez votre session.
 - **« Docker n’est pas installé »** : installez Docker Desktop, ou vérifiez que la commande `docker` se trouve dans votre PATH. Manta cherche aussi dans `/opt/homebrew/bin`, `/usr/local/bin` et dans l’app Docker Desktop.
-- **« kubectl n’est pas installé »** : `brew install kubectl`.
+- **« kubectl n’est pas installé »** : sur Mac, `brew install kubectl` ; sous Linux et Windows, installez kubectl de sorte qu’il se trouve dans votre PATH.
 - **« Le cluster Kubernetes est inaccessible »** : vérifiez le contexte et votre VPN, ou démarrez votre cluster local.
 
 ## Connexions aux serveurs {#server}

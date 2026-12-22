@@ -900,6 +900,9 @@ impl ConnectForm {
                 Some(Err(e)) if e.contains("daemon not running") => {
                     t!("connect.containers.docker_down").into()
                 }
+                Some(Err(e)) if e.contains("Docker access denied") => {
+                    t!("connect.err.docker_denied.hint").into()
+                }
                 Some(Err(e)) => e.clone(),
                 Some(Ok(_)) => t!("connect.containers.none").into(),
             };
@@ -2067,10 +2070,20 @@ fn container_error(e: &str) -> Option<(String, &'static str)> {
             t!("connect.err.docker_down"),
             t!("connect.err.docker_down.hint"),
         )
+    } else if e.contains("docker access denied") {
+        r(
+            t!("connect.err.docker_denied"),
+            t!("connect.err.docker_denied.hint"),
+        )
     } else if e.contains("kubectl not found") {
         r(
             t!("connect.err.kubectl_missing"),
-            t!("connect.err.kubectl_missing.hint"),
+            // Homebrew is the usual way on a Mac only.
+            if cfg!(target_os = "macos") {
+                t!("connect.err.kubectl_missing.hint")
+            } else {
+                t!("connect.err.kubectl_missing.hint_path")
+            },
         )
     } else if e.contains("kubectl context unreachable") {
         r(t!("connect.err.cluster"), t!("connect.err.cluster.hint"))
@@ -3364,6 +3377,21 @@ mod tests {
             (browse.host.as_str(), browse.protocol),
             ("nas.local", Protocol::Smb)
         );
+    }
+
+    /// The texts come from `manta_vfs`'s `map_error` and `spawn_error`.
+    #[test]
+    fn container_errors_have_a_hint_for_this_system() {
+        let of = |e: &str| friendly_connect_error(e, "web", 0);
+        let (title, hint) = of(
+            "connection error: Docker access denied — this account may not use the Docker service",
+        );
+        assert_eq!(title, t!("connect.err.docker_denied"));
+        assert_eq!(hint, t!("connect.err.docker_denied.hint"));
+        // Homebrew is recommended on a Mac only.
+        let (title, hint) = of("connection error: kubectl not found — install it to browse pods");
+        assert_eq!(title, t!("connect.err.kubectl_missing"));
+        assert_eq!(hint.contains("brew"), cfg!(target_os = "macos"), "{hint}");
     }
 
     #[test]

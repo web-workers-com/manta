@@ -34,9 +34,9 @@ Die Umstellung wirkt sofort und bleibt nach einem Neustart erhalten. Sie ändert
 
 ## Tasten {#tasten-windows}
 
-Dieses Handbuch schreibt Kürzel mit den Symbolen des Mac. Unter Windows gilt:
+Die Symbole des Mac stehen unter Windows für diese Tasten:
 
-| Im Handbuch | Unter Windows |
+| Auf dem Mac | Unter Windows |
 |---|---|
 | ⌘ | Strg |
 | ⌃ | Strg |
@@ -98,7 +98,7 @@ Diese Funktionen hängen an macOS oder sind für Windows noch nicht gebaut:
 - Apples Quick Look und damit die Einstellung, was die Leertaste öffnet; die integrierte Vorschau blättert nicht in PDFs und spielt keine Videos ab
 - das Verbinden von SMB-Freigaben in Manta, auch nicht über einen UNC-Pfad wie `\\server\freigabe`
 - der Sync-Zustand einzelner Cloud-Dateien (die Abzeichen, „nur in der Cloud“), **Jetzt laden** und **Download entfernen**
-- im Info-Fenster: die Tags, **Geschützt**, **Unsichtbar** und der Spotlight-Kommentar
+- im Info-Fenster: **Geschützt**, **Unsichtbar** und der Spotlight-Kommentar
 - das Plugin **Bildwerkzeuge** (Verkleinern und Umwandeln leisten die mitgelieferten Schnellaktionen)
 - die Einstellung **Standard-Dateimanager** und die Frage danach beim Start
 - die GPU-Last in der Systemauslastung

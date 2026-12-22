@@ -30,9 +30,9 @@ La modifica ha effetto subito e resta dopo il riavvio. Cambia solo ciò che vien
 
 ## Tasti {#tasten-linux}
 
-Questo manuale scrive le abbreviazioni con i simboli del Mac. Su Linux:
+I simboli del Mac corrispondono a questi tasti su Linux:
 
-| Nel manuale | Su Linux |
+| Sul Mac | Su Linux |
 |---|---|
 | ⌘ | Ctrl |
 | ⌃ | Ctrl |
@@ -72,7 +72,7 @@ Queste funzioni dipendono da macOS o non sono ancora state realizzate per Linux:
 - iCloud Drive e Box (non esiste un client Box per Linux)
 - lo stato di sincronizzazione dei singoli file cloud (i contrassegni, «solo nel cloud»), **Scarica ora** e **Rimuovi download**
 - Visualizzazione rapida di Apple e, con essa, l’impostazione di ciò che apre la barra spaziatrice; l’anteprima integrata non sfoglia i PDF e non riproduce i video
-- nella finestra Informazioni: i tag, **Bloccato**, **Nascosto** e il commento di Spotlight
+- nella finestra Informazioni: **Bloccato**, **Nascosto** e il commento di Spotlight
 - il plug-in **Strumenti immagine** (le azioni rapide incluse ridimensionano e convertono con ImageMagick)
 - le icone dei file del sistema: i file mostrano i simboli propri di Manta
 - l’impostazione **Gestore file predefinito** e la relativa domanda all’avvio

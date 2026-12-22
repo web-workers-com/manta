@@ -34,7 +34,7 @@ Autant que votre fenêtre peut en contenir – chacune a besoin d’environ 280 
 
 Sur macOS 11 ou ultérieur (Mac avec puce Apple), sur Linux (x86_64, glibc 2.36 ou ultérieure ; compilé et vérifié pour Linux Mint 22 et Ubuntu 24.04 avec X11) et sur Windows 10 ou ultérieur (x64). Pour le Mac, il existe une image disque ; pour Linux, une AppImage ; pour Windows, un programme d’installation pour votre compte d’utilisateur. Chaque système a son propre téléchargement et ses propres mises à jour. Voir [Premiers pas](01-erste-schritte.md), [Manta sous Linux](21-linux.md) et [Manta sous Windows](22-windows.md).
 
-### Le manuel montre des raccourcis Mac – sur quelles touches appuyer sous Linux et Windows ? {#tasten-systeme}
+### À quoi correspondent ⌘, ⌥ et ⇧ sous Linux et Windows ? {#tasten-systeme}
 
 ⌘ y correspond à Ctrl, ⌥ à Alt et ⇧ à Maj : **⇧⌘P** devient **Ctrl+Maj+P**. Sous Linux et Windows, Manta lui-même affiche des noms de touches et des termes neutres ; **Réglages** → **Style des symboles** permet de passer aux symboles du Mac. Voir [Manta sous Linux](21-linux.md#tasten-linux) et [Manta sous Windows](22-windows.md#tasten-windows).
 

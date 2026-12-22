@@ -290,6 +290,50 @@ fn alive(pid: &str) -> bool {
         .is_ok_and(|s| s.success())
 }
 
+/// A command that ignores the request to stop (SIGTERM) is killed shortly
+/// after: Cancel works on macOS and Linux for every program, as it does on
+/// Windows.
+#[cfg(unix)]
+#[test]
+fn cancel_ends_a_command_that_ignores_sigterm() {
+    let mut s = setup();
+    let pids = s.files.join("pids");
+    let quote = manta_plugin_quickactions::core::shell_quote;
+    let deaf = format!(
+        "trap '' TERM; echo $$ >> {}; while :; do sleep 1; done",
+        quote(&pids.to_string_lossy())
+    );
+    // Once as the command itself, once below a shell that does end.
+    let below = format!("sh -c {}; true", quote(&deaf));
+    let json = serde_json::json!({"actions": [
+        {"id": "deaf", "title": "Deaf", "command": deaf},
+        {"id": "below", "title": "Below", "command": below},
+    ]});
+    until(&mut s.host, "default actions", |h, _| {
+        has_cmd(h, "run.count-lines")
+    });
+    std::fs::write(actions_file(&s), json.to_string()).unwrap();
+    let active = state(PaneId::Left, &s.files, &["a.txt"], true);
+    let host = &mut s.host;
+    until(host, "the action", |h, _| has_cmd(h, "run.deaf"));
+    host.run_command(&format!("{ID}:run.deaf"), &active);
+    host.run_command(&format!("{ID}:run.below"), &active);
+    until(host, "the commands", |_, _| pids_in(&pids).len() == 2);
+    host.panel_action(ID, "actions", "cancel:1", &active);
+    host.panel_action(ID, "actions", "cancel:2", &active);
+    let start = Instant::now();
+    until(host, "cancelled", |h, _| {
+        panel_json(h, "actions").matches("\"cancelled\"").count() == 2
+    });
+    assert!(
+        start.elapsed() < Duration::from_secs(6),
+        "took {:?}",
+        start.elapsed()
+    );
+    assert!(pids_in(&pids).iter().all(|p| !alive(p)));
+    host.shutdown(Duration::from_secs(1));
+}
+
 // The slow command is a Unix shell pipeline with a background child.
 #[cfg(unix)]
 #[test]

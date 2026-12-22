@@ -1331,36 +1331,49 @@ impl Session {
     /// still running and had to be detached (0 normally; a background job
     /// that keeps the PTY open can keep the reader alive).
     pub fn shutdown(&mut self, timeout: Duration) -> usize {
-        self.hangup();
-        let deadline = Instant::now() + timeout;
-        while !self.has_exited() && Instant::now() < deadline {
+        shutdown_all(std::slice::from_mut(self), timeout)
+    }
+}
+
+/// Stop several sessions at once (Manta quits), as [`Session::shutdown`]
+/// does for one. Every wait is shared: many terminals take no longer than
+/// one, also when programs in them ignore the hangup.
+pub fn shutdown_all(sessions: &mut [Session], timeout: Duration) -> usize {
+    fn wait_for_exit(sessions: &[Session], limit: Duration) {
+        let deadline = Instant::now() + limit;
+        while !sessions.iter().all(|s| s.has_exited()) && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(5));
         }
-        if !self.has_exited() {
-            self.force_kill();
-            let hard = Instant::now() + Duration::from_millis(200);
-            while !self.has_exited() && Instant::now() < hard {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-        }
-        // Closing our ends lets the writer exit and the reader see EOF.
-        self.tx = None;
-        self.master = None;
-        let join_deadline = Instant::now() + Duration::from_millis(300);
-        let mut detached = 0;
-        for t in self.threads.drain(..) {
-            while !t.is_finished() && Instant::now() < join_deadline {
-                std::thread::sleep(Duration::from_millis(2));
-            }
-            if t.is_finished() {
-                let _ = t.join();
-            } else {
-                // Detach: it only holds Arcs and exits on EOF.
-                detached += 1;
-            }
-        }
-        detached
     }
+    for s in sessions.iter() {
+        s.hangup();
+    }
+    wait_for_exit(sessions, timeout);
+    if !sessions.iter().all(|s| s.has_exited()) {
+        for s in sessions.iter() {
+            s.force_kill();
+        }
+        wait_for_exit(sessions, Duration::from_millis(200));
+    }
+    // Closing our ends lets the writers exit and the readers see EOF.
+    for s in sessions.iter_mut() {
+        s.tx = None;
+        s.master = None;
+    }
+    let deadline = Instant::now() + Duration::from_millis(300);
+    let mut detached = 0;
+    for t in sessions.iter_mut().flat_map(|s| s.threads.drain(..)) {
+        while !t.is_finished() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        if t.is_finished() {
+            let _ = t.join();
+        } else {
+            // Detach: it only holds Arcs and exits on EOF.
+            detached += 1;
+        }
+    }
+    detached
 }
 
 /// Write `bytes` to `path` so a reader never sees a partial file.

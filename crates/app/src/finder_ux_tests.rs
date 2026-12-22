@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Theme};
+use egui_kittest::kittest::Queryable as _;
 use manta_plugin::host::PluginHost;
 
 use super::{
@@ -341,6 +342,32 @@ fn search_results_are_pruned_after_file_operations() {
     });
     h.run_steps(3);
     assert_eq!(names(&mut h, side), vec!["src/main.rs"]);
+}
+
+/// The Info window shows the tags and changes them on every system.
+#[test]
+fn info_window_shows_and_changes_tags() {
+    let fx = fixture();
+    let file = fx.root.join("notes.txt");
+    if tags::set_tag(&file, &red(), true).is_err() {
+        eprintln!("skipping: this file system keeps no tags");
+        return;
+    }
+    let mut h = harness_finder(&fx, false, Arc::new(FakeSpotlight::default()));
+    let side = Side::Left;
+    select(&mut h, side, &["notes.txt"]);
+    act(&mut h, Action::GetInfo(side));
+    app(&mut h).info.wait(Duration::from_secs(10));
+    h.run_steps(3);
+    let remove = t!("tags.remove_named", name = "Rot");
+    h.get_by_label(&remove).click();
+    h.run_steps(3);
+    assert!(h.query_by_label(&remove).is_none());
+    assert_eq!(tags::read_tags(&file).unwrap(), vec![]);
+    h.get_by_label_contains(t!("info.add_tag")).click();
+    h.run_steps(3);
+    app(&mut h).info.windows[0].apply_tag_for_test(&work(), true);
+    assert_eq!(tags::read_tags(&file).unwrap(), vec![work()]);
 }
 
 #[cfg(target_os = "macos")]

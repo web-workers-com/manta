@@ -147,7 +147,7 @@ FTP 使用两个连接：一个用于登录和命令，另一个（“数据通�
 
 ## Docker 和 Kubernetes {#container}
 
-Manta 可以像打开文件夹一样打开 **容器内** 的文件。它使用 `docker` 和 `kubectl` 命令，这些命令必须已安装在你的 Mac 上。
+Manta 可以像打开文件夹一样打开 **容器内** 的文件。它使用 `docker` 和 `kubectl` 命令，这些命令必须已安装在你的电脑上。
 
 ### 从边栏打开
 
@@ -208,8 +208,9 @@ Manta 会将技术错误转换为通俗易懂的消息，并附上提示。最�
 | 服务器未接受这些凭证 | 检查用户名和密码，或尝试其他登录方式。 |
 | ssh-agent 中没有可用的密钥 | 使用 `ssh-add` 添加密钥。 |
 | 无法建立安全连接 | 服务器不支持此端口上的 FTPS，或其证书不受信任。 |
-| Docker 未运行 | 启动 Docker Desktop。 |
-| 未安装 kubectl | `brew install kubectl` |
+| Docker 未运行 | 请启动 Docker（在 Mac 和 Windows 上为 Docker Desktop）。 |
+| 无权访问 Docker | 你的账户无权使用 Docker。在 Linux 上，请将其加入“docker”用户组，然后重新登录。 |
+| 未安装 kubectl | 在 Mac 上运行 `brew install kubectl`；在 Linux 和 Windows 上请安装 kubectl，并确保它在 PATH 中。 |
 
 更多帮助：[故障排除](19-fehlerbehebung.md)。
 

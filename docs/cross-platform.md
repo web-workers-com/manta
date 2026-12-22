@@ -86,7 +86,6 @@ Both:
 - Texts in the app that name macOS where they now mean any system (the Standard symbol style
   rewrites most of them; some come out oddly). The manual has a chapter for Linux and one for
   Windows in the seven languages, and the website's copy names all three systems.
-- Tags in the Info window (macOS only so far).
 - `scripts/third-party-licenses.py` for the Linux and Windows dependencies.
 - `linux-port.md` in English.
 

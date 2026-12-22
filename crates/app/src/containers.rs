@@ -434,6 +434,8 @@ pub fn section_ui(
             Some(Err(e)) => {
                 let msg = if e.contains("daemon not running") {
                     t!("containers.docker_not_running")
+                } else if e.contains("Docker access denied") {
+                    t!("containers.docker_denied")
                 } else {
                     e.as_str()
                 };

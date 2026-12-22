@@ -6,6 +6,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use manta_core::VfsPath;
+use manta_plugin::i18n::Lang;
+use manta_plugin::symbol_style::{self, SymbolStyle};
 use manta_plugin_markdown::doc::{plain_text, Block, Doc, Inline};
 use serde::Deserialize;
 
@@ -116,22 +118,30 @@ pub struct Manual {
     pub chapters: Vec<Chapter>,
 }
 
-/// The manual for UI language `ui` (parsed once per language).
+/// The manual for UI language `ui` (parsed once per language). On Linux
+/// and Windows its shortcuts are key names, unless the Apple symbol style
+/// is on.
 pub fn get(ui: &str) -> Arc<Manual> {
-    static CACHE: OnceLock<Mutex<HashMap<&'static str, Arc<Manual>>>> = OnceLock::new();
+    let names = cfg!(not(target_os = "macos")) && symbol_style::current() == SymbolStyle::Standard;
+    get_with(ui, names)
+}
+
+fn get_with(ui: &str, key_names: bool) -> Arc<Manual> {
+    type Key = (&'static str, bool);
+    static CACHE: OnceLock<Mutex<HashMap<Key, Arc<Manual>>>> = OnceLock::new();
     let lang = language_for(ui);
     let mut cache = CACHE
         .get_or_init(Default::default)
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     cache
-        .entry(lang)
-        .or_insert_with(|| Arc::new(Manual::load(lang)))
+        .entry((lang, key_names))
+        .or_insert_with(|| Arc::new(Manual::load(lang, key_names)))
         .clone()
 }
 
 impl Manual {
-    fn load(lang: &'static str) -> Manual {
+    fn load(lang: &'static str, key_names: bool) -> Manual {
         let idx = index();
         let fb = idx.fallback_language.as_str();
         let chapters = idx
@@ -141,7 +151,10 @@ impl Manual {
                 let src = source(lang, &c.file)
                     .or_else(|| source(fb, &c.file))
                     .unwrap_or("");
-                let doc = Doc::parse(src, true);
+                let mut doc = Doc::parse(src, true);
+                if key_names {
+                    write_key_names(&mut doc, Lang::from_code(lang));
+                }
                 let sections = sections(&doc);
                 let pick = |m: &HashMap<String, String>| {
                     m.get(lang)
@@ -169,6 +182,89 @@ impl Manual {
 
     pub fn chapter(&self, file: &str) -> Option<&Chapter> {
         self.chapters.iter().find(|c| c.file == file)
+    }
+}
+
+/// Sections that explain the Mac's symbols: they keep them. The same list
+/// is in `scripts/site/manual_assets/manual.js`, for the web manual.
+const ABOUT_SYMBOLS: [&str; 5] = [
+    "tasten-linux",
+    "tasten-windows",
+    "tasten-systeme",
+    "symbolstil",
+    "symbolstil-windows",
+];
+
+/// Write the shortcuts of a chapter as key names (`⇧⌘P`: `Ctrl+Shift+P`),
+/// except in code and where the text explains the symbols.
+fn write_key_names(doc: &mut Doc, l: Lang) {
+    fn text(s: &mut String, l: Lang) {
+        // The one shortcut that is another one here (`Cmd::AddToFavorites`).
+        let own = s.replace("⌃⌘T", "⌥⌘B");
+        *s = symbol_style::keys_as_names(&own, l).into_owned();
+    }
+    fn inlines(v: &mut [Inline], l: Lang) {
+        for i in v {
+            match i {
+                Inline::Text { text: t, style, .. } if !style.code => text(t, l),
+                Inline::Image { alt, title, .. } => {
+                    text(alt, l);
+                    text(title, l);
+                }
+                _ => {}
+            }
+        }
+    }
+    fn block(b: &mut Block, l: Lang, links: &[String]) {
+        match b {
+            Block::Heading { inlines: v, .. } | Block::Paragraph(v) => inlines(v, l),
+            Block::Quote { blocks, .. } => {
+                let explains = blocks.iter().any(|b| match b {
+                    Block::Paragraph(v) => v.iter().any(|i| {
+                        matches!(i, Inline::Text { link: Some(n), .. }
+                            if links.get(*n).is_some_and(|t| t.ends_with("#tasten-linux")))
+                    }),
+                    _ => false,
+                });
+                if !explains {
+                    blocks.iter_mut().for_each(|b| block(b, l, links));
+                }
+            }
+            Block::Footnote { blocks, .. } => blocks.iter_mut().for_each(|b| block(b, l, links)),
+            Block::List { items, .. } => items
+                .iter_mut()
+                .flat_map(|i| &mut i.blocks)
+                .for_each(|b| block(b, l, links)),
+            Block::Table { head, rows, .. } => head
+                .iter_mut()
+                .chain(rows.iter_mut().flatten())
+                .for_each(|c| inlines(c, l)),
+            Block::Code { .. } | Block::Html { .. } | Block::Rule => {}
+        }
+    }
+    let mut keep = false;
+    // The line that names each symbol has nothing left to name.
+    doc.blocks.retain(|b| {
+        if let Block::Heading { slug, .. } = b {
+            keep = ABOUT_SYMBOLS.contains(&slug.as_str());
+        }
+        let legend = matches!(b, Block::Paragraph(v)
+            if ['⌘', '⇧', '⌥', '⌃'].iter().all(|k| plain_text(v).contains(*k)));
+        keep || !legend
+    });
+    keep = false;
+    for b in &mut doc.blocks {
+        if let Block::Heading { slug, .. } = b {
+            keep = ABOUT_SYMBOLS.contains(&slug.as_str());
+        }
+        if !keep {
+            block(b, l, &doc.links);
+        }
+    }
+    for h in &mut doc.headings {
+        if !ABOUT_SYMBOLS.contains(&h.slug.as_str()) {
+            text(&mut h.text, l);
+        }
     }
 }
 
@@ -612,6 +708,48 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// With key names no Mac symbol is left, in any language, but where the
+    /// text explains them (and in code); anchors stay as they are.
+    #[test]
+    fn key_names_replace_the_symbols_in_every_language() {
+        for l in languages() {
+            let (mac, pc) = (get_with(&l, false), get_with(&l, true));
+            for (m, c) in mac.chapters.iter().zip(&pc.chapters) {
+                let slugs = |d: &Doc| -> Vec<String> {
+                    d.headings.iter().map(|h| h.slug.clone()).collect()
+                };
+                assert_eq!(slugs(&m.doc), slugs(&c.doc), "{l}/{}", c.file);
+                for s in &c.sections {
+                    if s.anchor
+                        .as_deref()
+                        .is_some_and(|a| ABOUT_SYMBOLS.contains(&a))
+                    {
+                        assert!(s.text.contains('⌘'), "{l}/{}: {}", c.file, s.title);
+                        continue;
+                    }
+                    let text = s.text.replace("\"⌃⌥Z\"", "");
+                    if text.contains("Linux") && text.contains("⌃") && c.number == 18 {
+                        continue; // the callout about the symbols
+                    }
+                    assert!(
+                        !text.contains(['⌘', '⌃', '⌥', '⇧', '⌫', '⌦', '↩', '⏎', '⎋', '⇥']),
+                        "{l}/{} {}: {text}",
+                        c.file,
+                        s.title
+                    );
+                }
+            }
+        }
+        let de = get_with("de", true);
+        let all: String = de
+            .chapters
+            .iter()
+            .flat_map(|c| &c.sections)
+            .map(|s| s.text.as_str())
+            .collect();
+        assert!(all.contains("Strg+Umschalt+P") && all.contains("Strg+Alt+B"));
     }
 
     /// Every internal link and anchor, in every language, points at an

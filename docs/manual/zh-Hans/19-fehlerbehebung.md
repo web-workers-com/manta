@@ -138,9 +138,10 @@ macOS 15 之前：在 **应用程序** 文件夹中右键点按（或按住 Cont
 
 ## Docker 或 Kubernetes 未显示 {#container-fehlen}
 
-- **“Docker 未运行”**：启动 Docker Desktop。
+- **“Docker 未运行”**：请启动 Docker（在 Mac 和 Windows 上为 Docker Desktop）。
+- **“无权访问 Docker”**：你的账户无权使用 Docker。在 Linux 上，请将其加入“docker”用户组，然后重新登录。
 - **“未安装 Docker”**：安装 Docker Desktop，或确保 `docker` 命令位于你的 PATH 中。Manta 还会在 `/opt/homebrew/bin`、`/usr/local/bin` 以及 Docker Desktop App 内部查找。
-- **“未安装 kubectl”**：`brew install kubectl`。
+- **“未安装 kubectl”**：在 Mac 上运行 `brew install kubectl`；在 Linux 和 Windows 上请安装 kubectl，并确保它在 PATH 中。
 - **“无法访问 Kubernetes 集群”**：检查上下文和 VPN，或启动你的本地集群。
 
 ## 服务器连接 {#server}

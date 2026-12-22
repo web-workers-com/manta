@@ -3,7 +3,7 @@
 Manta 的所有键盘快捷键一览，按主题分组。命令面板（**⇧⌘P**）会在每个命令旁边显示其快捷键，插件命令也不例外。菜单栏同样会列出每个命令及其快捷键（**文件**、**编辑**、**显示**、**前往**、**窗口**），与访达相同，因此能显示当前 App 快捷键的工具可以找到 Manta 的全部快捷键。点按菜单命令即可执行它。
 
 > [!NOTE]
-> 这里的快捷键用 Mac 的符号书写。在 Linux 和 Windows 上，⌘ 和 ⌃ 都是 Ctrl 键，⌥ 是 Alt，⇧ 是 Shift；这些系统上没有菜单栏。见[在 Linux 上使用 Manta](21-linux.md#tasten-linux)和[在 Windows 上使用 Manta](22-windows.md#tasten-windows)。
+> 在 Linux 和 Windows 上，⌘ 和 ⌃ 都是 Ctrl 键，⌥ 是 Alt，⇧ 是 Shift；这些系统上没有菜单栏。见[在 Linux 上使用 Manta](21-linux.md#tasten-linux)和[在 Windows 上使用 Manta](22-windows.md#tasten-windows)。
 
 符号：**⌘** Command · **⇧** Shift · **⌥** Option · **⌃** Control · **↩** Return · **⌫** Delete（退格）· **⌦** 向前删除 · **⇥** Tab
 
@@ -104,7 +104,7 @@ Manta 的所有键盘快捷键一览，按主题分组。命令面板（**⇧⌘
 
 | 快捷键 | 命令 | 插件 |
 |---|---|---|
-| ⌃` | 显示/隐藏终端 | 终端 |
+| ⌃\` | 显示/隐藏终端 | 终端 |
 | ⇧⌘B | 显示/隐藏 Git 面板 | Git |
 | ⌘↩ | 提交（在 Git 面板中） | Git |
 | ⌥⌘U | 显示磁盘使用情况 | 文件夹大小 |

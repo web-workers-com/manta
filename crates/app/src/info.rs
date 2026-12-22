@@ -757,10 +757,7 @@ impl InfoWindow {
             });
         if self.local.is_some() {
             if let Some(d) = &details {
-                // Finder tags: macOS only.
-                if cfg!(target_os = "macos") {
-                    self.tags_ui(ui, &d.tags, out);
-                }
+                self.tags_ui(ui, &d.tags, out);
                 // The locked and hidden flags and the Spotlight comment are
                 // macOS's; there is nothing behind them elsewhere.
                 if cfg!(target_os = "macos") {

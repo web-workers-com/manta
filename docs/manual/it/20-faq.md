@@ -34,7 +34,7 @@ Quanti ne entrano nella finestra: ognuno ha bisogno di circa 280 punti di larghe
 
 Su macOS 11 o versioni successive (Mac con chip Apple), su Linux (x86_64, glibc 2.36 o successiva; compilato e verificato per Linux Mint 22 e Ubuntu 24.04 con X11) e su Windows 10 o versioni successive (x64). Per il Mac c’è un’immagine disco, per Linux una AppImage, per Windows un programma di installazione per il tuo account utente. Ogni sistema ha il proprio download e i propri aggiornamenti. Vedi [Primi passi](01-erste-schritte.md), [Manta su Linux](21-linux.md) e [Manta su Windows](22-windows.md).
 
-### Il manuale mostra le scorciatoie del Mac: che cosa premo su Linux e Windows? {#tasten-systeme}
+### A che cosa corrispondono ⌘, ⌥ e ⇧ su Linux e Windows? {#tasten-systeme}
 
 Lì ⌘ è Ctrl, ⌥ è Alt e ⇧ è Maiusc: **⇧⌘P** diventa **Ctrl+Maiusc+P**. Su Linux e Windows Manta stesso mostra i nomi dei tasti e termini neutri; **Impostazioni** → **Stile dei simboli** passa ai simboli del Mac. Vedi [Manta su Linux](21-linux.md#tasten-linux) e [Manta su Windows](22-windows.md#tasten-windows).
 

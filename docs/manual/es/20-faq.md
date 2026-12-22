@@ -34,7 +34,7 @@ Tantos como quepan en tu ventana: cada uno necesita unos 280 puntos de anchura. 
 
 En macOS 11 o posterior (Mac con chip de Apple), en Linux (x86_64, glibc 2.36 o posterior; compilado y comprobado para Linux Mint 22 y Ubuntu 24.04 con X11) y en Windows 10 o posterior (x64). Para el Mac hay una imagen de disco, para Linux una AppImage y para Windows un instalador para tu cuenta de usuario. Cada sistema tiene su propia descarga y sus propias actualizaciones. Consulta [Primeros pasos](01-erste-schritte.md), [Manta en Linux](21-linux.md) y [Manta en Windows](22-windows.md).
 
-### El manual muestra atajos del Mac: ¿qué pulso en Linux y Windows? {#tasten-systeme}
+### ¿Qué teclas son ⌘, ⌥ y ⇧ en Linux y Windows? {#tasten-systeme}
 
 Allí ⌘ es Ctrl, ⌥ es Alt y ⇧ es Mayús: **⇧⌘P** pasa a ser **Ctrl+Mayús+P**. En Linux y Windows, el propio Manta muestra nombres de teclas y términos neutros; **Ajustes** → **Estilo de símbolos** cambia a los símbolos del Mac. Consulta [Manta en Linux](21-linux.md#tasten-linux) y [Manta en Windows](22-windows.md#tasten-windows).
 

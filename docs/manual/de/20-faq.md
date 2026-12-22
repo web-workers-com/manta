@@ -34,7 +34,7 @@ So viele, wie in dein Fenster passen – jeder braucht etwa 280 Punkte Breite. M
 
 Auf macOS 11 oder neuer (Macs mit Apple-Chip), auf Linux (x86_64, glibc 2.36 oder neuer; gebaut und geprüft für Linux Mint 22 und Ubuntu 24.04 mit X11) und auf Windows 10 oder neuer (x64). Für den Mac gibt es ein Disk-Image, für Linux ein AppImage, für Windows ein Installationsprogramm für dein Benutzerkonto. Jedes System hat seinen eigenen Download und seine eigenen Updates. Siehe [Erste Schritte](01-erste-schritte.md), [Manta unter Linux](21-linux.md) und [Manta unter Windows](22-windows.md).
 
-### Das Handbuch zeigt Mac-Kürzel – was drücke ich unter Linux und Windows? {#tasten-systeme}
+### Wofür stehen ⌘, ⌥ und ⇧ unter Linux und Windows? {#tasten-systeme}
 
 ⌘ ist dort Strg, ⌥ ist Alt, ⇧ ist die Umschalttaste: Aus **⇧⌘P** wird **Strg+Umschalt+P**. Manta selbst zeigt unter Linux und Windows Tastennamen und neutrale Begriffe; **Einstellungen** → **Symbolstil** stellt auf die Symbole des Mac um. Siehe [Manta unter Linux](21-linux.md#tasten-linux) und [Manta unter Windows](22-windows.md#tasten-windows).
 

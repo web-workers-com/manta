@@ -34,9 +34,9 @@ The change takes effect immediately and survives a restart. It only changes what
 
 ## Keys {#tasten-windows}
 
-This manual writes shortcuts with the Mac's symbols. On Windows:
+The Mac's symbols stand for these keys on Windows:
 
-| In the manual | On Windows |
+| On the Mac | On Windows |
 |---|---|
 | ⌘ | Ctrl |
 | ⌃ | Ctrl |
@@ -98,7 +98,7 @@ These features depend on macOS or haven't been built for Windows yet:
 - Apple's Quick Look, and with it the setting for what Space opens; the built-in preview doesn't page through PDFs and doesn't play videos
 - connecting SMB shares in Manta, not by a UNC path such as `\\server\share` either
 - the sync state of single cloud files (the badges, "only in the cloud"), **Download Now** and **Remove Download**
-- in the Info window: the tags, **Locked**, **Hidden** and the Spotlight comment
+- in the Info window: **Locked**, **Hidden** and the Spotlight comment
 - the **Image Tools** plugin (the bundled Quick Actions resize and convert)
 - the **Default file manager** setting and the question about it at launch
 - the GPU load in System Load

@@ -147,7 +147,7 @@ Shares you connected in Finder (SMB, AFP, NFS, WebDAV) appear under **Devices** 
 
 ## Docker and Kubernetes {#container}
 
-Manta opens the files **inside containers** like a folder. It uses the `docker` and `kubectl` commands, which must be installed on your Mac.
+Manta opens the files **inside containers** like a folder. It uses the `docker` and `kubectl` commands, which must be installed on your computer.
 
 ### From the sidebar
 
@@ -208,8 +208,9 @@ Manta turns technical errors into plain messages with a hint. The most common on
 | "The server didn't accept these credentials" | Check the user name and password, or try another sign-in method. |
 | "No usable key in ssh-agent" | Add a key with `ssh-add`. |
 | "A secure connection couldn't be set up" | The server can't do FTPS on this port, or its certificate isn't trusted. |
-| "Docker isn't running" | Start Docker Desktop. |
-| "kubectl isn't installed" | `brew install kubectl` |
+| "Docker isn't running" | Start Docker (on a Mac and on Windows: Docker Desktop). |
+| "Docker access denied" | Your account isn't allowed to use Docker. On Linux, add it to the “docker” group and sign in again. |
+| "kubectl isn't installed" | On a Mac `brew install kubectl`; on Linux and Windows install kubectl so that it is on your PATH. |
 
 More help: [Troubleshooting](19-fehlerbehebung.md).
 

@@ -34,9 +34,9 @@ La modifica ha effetto subito e resta dopo il riavvio. Cambia solo ciò che vien
 
 ## Tasti {#tasten-windows}
 
-Questo manuale scrive le abbreviazioni con i simboli del Mac. Su Windows:
+I simboli del Mac corrispondono a questi tasti su Windows:
 
-| Nel manuale | Su Windows |
+| Sul Mac | Su Windows |
 |---|---|
 | ⌘ | Ctrl |
 | ⌃ | Ctrl |
@@ -98,7 +98,7 @@ Queste funzioni dipendono da macOS o non sono ancora state realizzate per Window
 - Visualizzazione rapida di Apple e, con essa, l’impostazione di ciò che apre la barra spaziatrice; l’anteprima integrata non sfoglia i PDF e non riproduce i video
 - il collegamento di condivisioni SMB in Manta, nemmeno tramite un percorso UNC come `\\server\condivisione`
 - lo stato di sincronizzazione dei singoli file cloud (i contrassegni, «solo nel cloud»), **Scarica ora** e **Rimuovi download**
-- nella finestra Informazioni: i tag, **Bloccato**, **Nascosto** e il commento di Spotlight
+- nella finestra Informazioni: **Bloccato**, **Nascosto** e il commento di Spotlight
 - il plug-in **Strumenti immagine** (le azioni rapide incluse ridimensionano e convertono)
 - l’impostazione **Gestore file predefinito** e la relativa domanda all’avvio
 - il carico della GPU in Carico di sistema

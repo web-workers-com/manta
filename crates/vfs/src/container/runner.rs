@@ -315,9 +315,7 @@ impl Drop for CliProc {
 pub fn spawn_error(program: &str, e: &io::Error) -> VfsError {
     match e.kind() {
         io::ErrorKind::NotFound => VfsError::Connection(match program {
-            "kubectl" => {
-                "kubectl not found — install it (brew install kubectl) to browse pods".into()
-            }
+            "kubectl" => "kubectl not found — install it to browse pods".into(),
             _ => {
                 "docker not found — install Docker Desktop (or the docker CLI) to browse containers"
                     .into()
@@ -344,13 +342,20 @@ pub fn map_error(program: &str, stderr: &str, what: &str) -> VfsError {
         "is the docker daemon running",
         "docker daemon is not running",
         "error during connect",
-        // Docker Desktop on Windows, not started.
+        // Since Docker 29, on every system (socket or named pipe).
         "failed to connect to the docker api",
         "check if the path is correct and if the daemon is running",
         "dockerdesktoplinuxengine",
     ]) {
         return VfsError::Connection(
             "Docker daemon not running — start Docker Desktop and try again".into(),
+        );
+    }
+    // The service runs, but this account may not talk to it: usual on Linux
+    // for an account outside the `docker` group.
+    if e.contains("permission denied while trying to connect to the docker") {
+        return VfsError::Connection(
+            "Docker access denied — this account may not use the Docker service".into(),
         );
     }
     if program == "kubectl"
@@ -523,6 +528,19 @@ mod tests {
         assert!(
             matches!(map_error("docker", daemon, "x"), VfsError::Connection(m) if m.contains("daemon not running"))
         );
+        // Texts of the Linux client 29 and 27.
+        let engine_off = "failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory";
+        assert!(
+            matches!(map_error("docker", engine_off, "x"), VfsError::Connection(m) if m.contains("daemon not running"))
+        );
+        for denied in [
+            "permission denied while trying to connect to the docker API at unix:///var/run/docker.sock",
+            "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: Get \"http://%2Fvar%2Frun%2Fdocker.sock/v1.47/containers/json?all=1\": dial unix /var/run/docker.sock: connect: permission denied",
+        ] {
+            assert!(
+                matches!(map_error("docker", denied, "x"), VfsError::Connection(m) if m.contains("Docker access denied"))
+            );
+        }
         let desktop_off = "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.";
         assert!(
             matches!(map_error("docker", desktop_off, "x"), VfsError::Connection(m) if m.contains("daemon not running"))

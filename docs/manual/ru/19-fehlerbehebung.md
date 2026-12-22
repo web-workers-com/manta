@@ -138,9 +138,10 @@ Manta записывает ошибки и важные события в фай
 
 ## Docker или Kubernetes не появляются {#container-fehlen}
 
-- **«Docker не запущен»**: запустите Docker Desktop.
+- **«Docker не запущен»**: запустите Docker (на Mac и в Windows — Docker Desktop).
+- **«Нет доступа к Docker»**: вашей учетной записи не разрешено использовать Docker. В Linux добавьте ее в группу «docker» и войдите в систему снова.
 - **«Docker не установлен»**: установите Docker Desktop или убедитесь, что команда `docker` есть в PATH. Manta также ищет в `/opt/homebrew/bin`, `/usr/local/bin` и внутри программы Docker Desktop.
-- **«kubectl не установлен»**: `brew install kubectl`.
+- **«kubectl не установлен»**: на Mac `brew install kubectl`; в Linux и Windows установите kubectl так, чтобы он был в PATH.
 - **«Кластер Kubernetes недоступен»**: проверьте контекст и VPN или запустите локальный кластер.
 
 ## Подключения к серверам {#server}

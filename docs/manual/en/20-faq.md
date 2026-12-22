@@ -34,7 +34,7 @@ As many as fit in your window – each needs about 280 points of width. At least
 
 On macOS 11 or later (Macs with Apple silicon), on Linux (x86_64, glibc 2.36 or later; built and checked for Linux Mint 22 and Ubuntu 24.04 with X11) and on Windows 10 or later (x64). The Mac gets a disk image, Linux an AppImage, Windows an installer for your user account. Each system has its own download and its own updates. See [Getting Started](01-erste-schritte.md), [Manta on Linux](21-linux.md) and [Manta on Windows](22-windows.md).
 
-### The manual shows Mac shortcuts – what do I press on Linux and Windows? {#tasten-systeme}
+### What do ⌘, ⌥ and ⇧ stand for on Linux and Windows? {#tasten-systeme}
 
 ⌘ is Ctrl there, ⌥ is Alt, ⇧ is Shift: **⇧⌘P** becomes **Ctrl+Shift+P**. On Linux and Windows, Manta itself shows key names and neutral terms; **Settings** → **Symbol style** switches to the Mac's symbols. See [Manta on Linux](21-linux.md#tasten-linux) and [Manta on Windows](22-windows.md#tasten-windows).
 

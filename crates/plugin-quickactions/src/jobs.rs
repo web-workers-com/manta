@@ -114,7 +114,8 @@ impl Job {
         all[all.len().saturating_sub(lines)..].join("\n")
     }
 
-    /// Stop the job: SIGTERM to the process group of its command.
+    /// Stop the job: SIGTERM to the process group of its command. The job's
+    /// thread ends what is still there after [`CANCEL_GRACE`].
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
         if let Some(pg) = self.pgid {
@@ -187,6 +188,29 @@ fn kill_group(pgid: i32) {
             libc::kill(-pgid, libc::SIGCONT);
         }
     }
+}
+
+/// How long a cancelled command may take to end by itself (Windows ends it
+/// at once).
+#[cfg_attr(windows, allow(dead_code))]
+const CANCEL_GRACE: Duration = Duration::from_secs(2);
+
+/// Stop a cancelled command: ask first, and end it for good once
+/// [`CANCEL_GRACE`] is over. A program may ignore SIGTERM, and the job would
+/// stay "running" for ever.
+fn stop_cancelled(pgid: i32, since: &mut Option<Instant>) {
+    let since = *since.get_or_insert_with(Instant::now);
+    #[cfg(unix)]
+    if pgid > 1 && since.elapsed() >= CANCEL_GRACE {
+        // SAFETY: a plain syscall; a negative pid addresses the process group.
+        unsafe {
+            libc::kill(-pgid, libc::SIGKILL);
+        }
+        return;
+    }
+    #[cfg(not(unix))]
+    let _ = since;
+    kill_group(pgid);
 }
 
 /// Windows has no process groups to signal: the process and everything
@@ -328,18 +352,27 @@ fn run_job(shared: &Arc<crate::SharedState>, id: u64) {
                 .take()
                 .map(|s| Box::new(s) as Box<dyn Read + Send>),
         );
+        let mut cancelled_at = None;
         let status = loop {
             match child.try_wait() {
                 Ok(Some(s)) => break Some(s),
                 Ok(None) => {
                     if cancelled.load(Ordering::SeqCst) {
-                        kill_group(pgid);
+                        stop_cancelled(pgid, &mut cancelled_at);
                     }
                     std::thread::sleep(Duration::from_millis(50));
                 }
                 Err(_) => break None,
             }
         };
+        // The shell can be gone while something it started still holds the
+        // output open: Cancel has to reach that too.
+        while !(out_t.is_finished() && err_t.is_finished()) {
+            if cancelled.load(Ordering::SeqCst) {
+                stop_cancelled(pgid, &mut cancelled_at);
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
         let out = out_t.join().unwrap_or_default();
         let err = err_t.join().unwrap_or_default();
         let code = status.and_then(|s| {

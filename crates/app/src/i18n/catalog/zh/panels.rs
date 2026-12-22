@@ -201,6 +201,7 @@ pub const ENTRIES: Translations = &[
     ("containers.stopping", "正在停止…"),
     ("containers.looking", "正在查找容器…"),
     ("containers.docker_not_running", "Docker 未运行。"),
+    ("containers.docker_denied", "无权访问 Docker。"),
     ("containers.none", "没有 Docker 容器。"),
     ("containers.group.stopped", "已停止"),
     ("containers.group.running", "{n} 个正在运行"),

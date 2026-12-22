@@ -546,6 +546,12 @@ pub fn text_in(s: &str, l: Lang) -> Cow<'_, str> {
     }
 }
 
+/// Only the key symbols of `s` as key names, whatever the active style; the
+/// Mac's terms stay (the manual, which has its own chapters per system).
+pub fn keys_as_names(s: &str, l: Lang) -> Cow<'_, str> {
+    keys_in(s, l)
+}
+
 /// [`text_in`] for the active language.
 pub fn text(s: &str) -> Cow<'_, str> {
     text_in(s, crate::i18n::lang())

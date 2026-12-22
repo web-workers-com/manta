@@ -3,7 +3,7 @@
 Every Manta shortcut at a glance, grouped by topic. The command palette (**⇧⌘P**) shows each command's shortcut next to it – plugin commands too. The menu bar lists every command with its shortcut as well (**File**, **Edit**, **View**, **Go**, **Window**), like Finder – so apps that show the active app's shortcuts find all of Manta's. Clicking a menu command runs it.
 
 > [!NOTE]
-> The shortcuts are written here with the Mac's symbols. On Linux and Windows, ⌘ and ⌃ are the Ctrl key, ⌥ is Alt and ⇧ is Shift; there is no menu bar there. See [Manta on Linux](21-linux.md#tasten-linux) and [Manta on Windows](22-windows.md#tasten-windows).
+> On Linux and Windows, ⌘ and ⌃ are the Ctrl key, ⌥ is Alt and ⇧ is Shift; there is no menu bar there. See [Manta on Linux](21-linux.md#tasten-linux) and [Manta on Windows](22-windows.md#tasten-windows).
 
 Symbols: **⌘** Command · **⇧** Shift · **⌥** Option · **⌃** Control · **↩** Return · **⌫** Delete (backspace) · **⌦** Forward Delete · **⇥** Tab
 
@@ -104,7 +104,7 @@ The shortcuts act on the active pane. See [Views](03-ansichten.md).
 
 | Shortcut | Command | Plugin |
 |---|---|---|
-| ⌃` | Toggle Terminal | Terminal |
+| ⌃\` | Toggle Terminal | Terminal |
 | ⇧⌘B | Toggle Git Panel | Git |
 | ⌘↩ | Commit (in the Git panel) | Git |
 | ⌥⌘U | Show Disk Usage | Folder Sizes |

@@ -30,9 +30,9 @@ The change takes effect immediately and survives a restart. It only changes what
 
 ## Keys {#tasten-linux}
 
-This manual writes shortcuts with the Mac's symbols. On Linux:
+The Mac's symbols stand for these keys on Linux:
 
-| In the manual | On Linux |
+| On the Mac | On Linux |
 |---|---|
 | ⌘ | Ctrl |
 | ⌃ | Ctrl |
@@ -72,7 +72,7 @@ These features depend on macOS or haven't been built for Linux yet:
 - iCloud Drive and Box (there is no Box client for Linux)
 - the sync state of single cloud files (the badges, "only in the cloud"), **Download Now** and **Remove Download**
 - Apple's Quick Look, and with it the setting for what Space opens; the built-in preview doesn't page through PDFs and doesn't play videos
-- in the Info window: the tags, **Locked**, **Hidden** and the Spotlight comment
+- in the Info window: **Locked**, **Hidden** and the Spotlight comment
 - the **Image Tools** plugin (the bundled Quick Actions resize and convert with ImageMagick)
 - file icons from the system: files show Manta's own symbols
 - the **Default file manager** setting and the question about it at launch

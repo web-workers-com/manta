@@ -206,6 +206,7 @@ pub const ENTRIES: Entries = &[
     ("containers.stopping", "Stopping…", "Wird beendet …"),
     ("containers.looking", "Looking for containers…", "Suche nach Containern …"),
     ("containers.docker_not_running", "Docker isn't running.", "Docker läuft nicht."),
+    ("containers.docker_denied", "Docker access denied.", "Kein Zugriff auf Docker."),
     ("containers.none", "No Docker containers.", "Keine Docker-Container."),
     ("containers.group.stopped", "stopped", "gestoppt"),
     ("containers.group.running", "{n} running", "{n} aktiv"),

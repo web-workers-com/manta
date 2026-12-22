@@ -138,9 +138,10 @@ More FTP hints:
 
 ## Docker or Kubernetes don't show up {#container-fehlen}
 
-- **"Docker isn't running"**: start Docker Desktop.
+- **"Docker isn't running"**: start Docker (on a Mac and on Windows: Docker Desktop).
+- **"Docker access denied"**: your account isn't allowed to use Docker. On Linux, add it to the “docker” group and sign in again.
 - **"Docker isn't installed"**: install Docker Desktop, or make sure the `docker` command is on your PATH. Manta also looks in `/opt/homebrew/bin`, `/usr/local/bin` and inside the Docker Desktop app.
-- **"kubectl isn't installed"**: `brew install kubectl`.
+- **"kubectl isn't installed"**: on a Mac `brew install kubectl`; on Linux and Windows install kubectl so that it is on your PATH.
 - **"The Kubernetes cluster isn't reachable"**: check the context and your VPN, or start your local cluster.
 
 ## Server connections {#server}

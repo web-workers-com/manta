@@ -34,9 +34,9 @@ El cambio se aplica al instante y se conserva tras reiniciar. Solo cambia lo que
 
 ## Teclas {#tasten-windows}
 
-Este manual escribe los atajos con los símbolos del Mac. En Windows:
+Los símbolos del Mac corresponden a estas teclas en Windows:
 
-| En el manual | En Windows |
+| En el Mac | En Windows |
 |---|---|
 | ⌘ | Ctrl |
 | ⌃ | Ctrl |
@@ -98,7 +98,7 @@ Estas funciones dependen de macOS o aún no se han hecho para Windows:
 - Vista Rápida de Apple y, con ella, el ajuste de lo que abre la barra espaciadora; la vista previa integrada no hojea los PDF ni reproduce vídeos
 - conectar recursos SMB en Manta, tampoco mediante una ruta UNC como `\\servidor\recurso`
 - el estado de sincronización de cada archivo en la nube (las insignias, «solo en la nube»), **Descargar ahora** y **Eliminar descarga**
-- en la ventana de información: las etiquetas, **Bloqueado**, **Oculto** y el comentario de Spotlight
+- en la ventana de información: **Bloqueado**, **Oculto** y el comentario de Spotlight
 - el plugin **Herramientas de imagen** (las acciones rápidas incluidas redimensionan y convierten)
 - el ajuste **Gestor de archivos predeterminado** y la pregunta correspondiente al iniciar
 - la carga de GPU en Carga del sistema

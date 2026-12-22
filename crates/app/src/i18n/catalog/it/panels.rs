@@ -201,6 +201,7 @@ pub const ENTRIES: Translations = &[
     ("containers.stopping", "Arresto…"),
     ("containers.looking", "Ricerca dei container…"),
     ("containers.docker_not_running", "Docker non è in esecuzione."),
+    ("containers.docker_denied", "Accesso a Docker negato."),
     ("containers.none", "Nessun container Docker."),
     ("containers.group.stopped", "arrestati"),
     ("containers.group.running", "{n} in esecuzione"),

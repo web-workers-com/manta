@@ -54,7 +54,7 @@ The chapters are plain GitHub-flavoured Markdown, rendered in the help window wi
 - **Links to developer docs**: `../../plugins.md`, `../../quick-actions.md`, `../../project-info.md`. They resolve in the repository. Inside the app they point outside the manual: open them in the browser (GitHub) or leave them inactive.
 - **Callouts**: GitHub alerts, `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`.
 - **Images**: `![Alt text](images/NAME.png)`. The help window resolves `images/` to `images/<lang>/` (and `NAME-dark.png` in dark mode, if present), falling back to English (`fallback_language`), then to any other language. The alt text describes the picture for when it is missing.
-- **Shortcuts** are written with glyphs in the order ⌃⌥⇧⌘ + key (`⇧⌘P`), as in the app.
+- **Shortcuts** are written with glyphs in the order ⌃⌥⇧⌘ + key (`⇧⌘P`). On Linux and Windows the help window and the web manual show them as key names (`Ctrl+Shift+P`); passages that explain the symbols keep them: the sections with the anchors `tasten-linux`, `tasten-windows`, `tasten-systeme`, `symbolstil`, `symbolstil-windows`, and callouts that link to `#tasten-linux`.
 - **UI labels** are bold and written exactly as in the app's string catalog (`crates/app/src/i18n/catalog/*.rs`, the plugins' `i18n.rs`).
 - **Review markers**: `<!-- VERIFY: … -->` marks a statement to check against the app (features still being built, or behaviour that wasn't verified in code). HTML comments are not rendered. Remove a marker once checked.
 

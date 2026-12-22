@@ -541,16 +541,11 @@ impl TerminalPlugin {
                     .chain(p.parked.drain(..).map(|(_, s)| s))
             })
             .collect();
-        for s in &sessions {
-            s.hangup();
-        }
-        for s in &mut sessions {
-            let detached = s.shutdown(Duration::from_millis(300));
-            if detached > 0 {
-                log::debug!(
-                    "terminal: {detached} reader thread(s) detached (PTY held by a background job)"
-                );
-            }
+        let detached = session::shutdown_all(&mut sessions, Duration::from_millis(300));
+        if detached > 0 {
+            log::debug!(
+                "terminal: {detached} reader thread(s) detached (PTY held by a background job)"
+            );
         }
     }
 
