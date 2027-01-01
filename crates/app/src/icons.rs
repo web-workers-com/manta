@@ -110,6 +110,7 @@ pub const POWER: &str = "\u{E3DA}";
 pub const PUZZLE_PIECE: &str = "\u{E596}";
 pub const SCISSORS: &str = "\u{EAE0}";
 /// Go to Path (a signpost).
+pub const SHIELD_CHECK: &str = "\u{E40C}";
 pub const SHIELD_WARNING: &str = "\u{E412}";
 pub const SIDEBAR_SIMPLE: &str = "\u{EC24}";
 pub const SIGNPOST: &str = "\u{E89C}";

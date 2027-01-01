@@ -90,6 +90,7 @@ Sous Linux, Manta n’a pas de barre des menus. Les commandes que ce manuel situ
 | Copier et coller des fichiers (⌘C, ⌘V) | Entre Manta et les autres programmes, les fichiers voyagent sous forme de texte : Manta place leurs chemins dans le presse-papiers, et un texte qui désigne des fichiers existants (chemins ou adresses `file://`) est collé comme ces fichiers. |
 | Glisser vers d’autres programmes | Fonctionne sous X11, pour les fichiers et dossiers locaux : copier, ou déplacer en maintenant Maj. Dans une session Wayland, le glissement reste dans la fenêtre de Manta. |
 | Bac à sable macOS des plug-ins | bubblewrap (`bwrap`). S’il manque ou ne fonctionne pas, les plug-ins s’exécutent sans bac à sable, et les réglages le disent. |
+| La fenêtre de mot de passe de macOS pour **Ouvrir en tant qu’administrateur** | polkit : le bureau demande le mot de passe dans sa propre fenêtre (`pkexec`). Si polkit manque, Manta le dit. Voir [Ouvrir en tant qu’administrateur](04-navigation.md#administrator). |
 | iCloud Drive, Google Drive, OneDrive, Dropbox | Sous **Cloud**, Manta affiche les dossiers des programmes de synchronisation configurés sur votre ordinateur : Dropbox (le client officiel), OneDrive (le client libre `onedrive`), Nextcloud et un Google Drive que le bureau a monté via ses comptes en ligne. |
 | Charge du système | Processeur et mémoire ; pas de charge GPU. |
 | Journal et rapports de plantage dans `~/Library/Logs/Manta` | `~/.local/share/Manta/logs` |
@@ -141,6 +142,7 @@ S’il manque l’un de ces programmes, seule la fonction indiquée manque.
 | un Secret Service (p. ex. `gnome-keyring`) | enregistrer les mots de passe |
 | les générateurs de vignettes du bureau, sinon `pdftoppm` (poppler-utils) et `ffmpegthumbnailer` | vignettes et aperçu des PDF et des vidéos |
 | `bwrap` (bubblewrap) | bac à sable des plug-ins |
+| `pkexec` (polkit) et la fenêtre de mot de passe du bureau (un agent polkit) | **Ouvrir en tant qu’administrateur** |
 | `locate` (plocate ou mlocate) | la recherche **Cet ordinateur** |
 | `docker`, `kubectl` | conteneurs et pods dans la barre latérale |
 | ImageMagick, `zip`, `unzip`, `xclip` (`wl-copy` sous Wayland) | les actions rapides fournies |

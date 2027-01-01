@@ -90,6 +90,7 @@ Eine Menüleiste hat Manta unter Linux nicht. Befehle, die dieses Handbuch in ei
 | Dateien kopieren und einsetzen (⌘C, ⌘V) | Zwischen Manta und anderen Programmen reisen Dateien als Text: Manta legt die Pfade in die Zwischenablage, und Text, der vorhandene Dateien nennt (Pfade oder `file://`-Adressen), setzt es als diese Dateien ein. |
 | Ziehen in andere Programme | Geht unter X11, für lokale Dateien und Ordner: Kopieren, mit gehaltener Umschalttaste Verschieben. In einer Wayland-Sitzung bleibt das Ziehen in Mantas Fenster. |
 | Plugin-Sandbox von macOS | bubblewrap (`bwrap`). Fehlt es oder funktioniert es nicht, laufen Plugins ohne Sandbox, und die Einstellungen sagen das. |
+| Passwortdialog von macOS bei **Als Administrator öffnen** | polkit: Der Desktop fragt in seinem eigenen Dialog nach dem Passwort (`pkexec`). Fehlt polkit, sagt Manta das. Siehe [Als Administrator öffnen](04-navigation.md#administrator). |
 | iCloud Drive, Google Drive, OneDrive, Dropbox | Unter **Cloud** zeigt Manta die Ordner der Sync-Programme, die auf deinem Rechner eingerichtet sind: Dropbox (das offizielle Programm), OneDrive (das freie Programm `onedrive`), Nextcloud und ein Google Drive, das der Desktop über seine Online-Konten eingebunden hat. |
 | Systemauslastung | CPU und Arbeitsspeicher; die GPU-Last gibt es nicht. |
 | Protokoll und Absturzberichte in `~/Library/Logs/Manta` | `~/.local/share/Manta/logs` |
@@ -141,6 +142,7 @@ Fehlt eines dieser Programme, fehlt nur die Funktion daneben.
 | ein Secret Service (z. B. `gnome-keyring`) | Passwörter speichern |
 | die Thumbnailer des Desktops, sonst `pdftoppm` (poppler-utils) und `ffmpegthumbnailer` | Vorschaubilder und integrierte Vorschau für PDF und Video |
 | `bwrap` (bubblewrap) | Sandbox für Plugins |
+| `pkexec` (polkit) und der Passwortdialog des Desktops (ein polkit-Agent) | **Als Administrator öffnen** |
 | `locate` (plocate oder mlocate) | Suche **Dieser Computer** |
 | `docker`, `kubectl` | Container und Pods in der Seitenleiste |
 | ImageMagick, `zip`, `unzip`, `xclip` (unter Wayland `wl-copy`) | mitgelieferte Schnellaktionen |

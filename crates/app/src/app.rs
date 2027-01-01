@@ -10,6 +10,7 @@ use manta_core::{ConnectionConfig, EntryKind, SharedVfs, VfsPath};
 use manta_ops::{ConflictPolicy, Job, JobId, JobKind, JobStatus, TransferManager};
 use manta_vfs::container::discover::DockerOp;
 
+pub(crate) mod admin;
 pub(crate) mod archive_ops;
 mod conflicts;
 mod finder_ops;
@@ -315,6 +316,9 @@ pub enum Action {
     StartContainer(Side),
     /// Open a shell inside the pane's container in the terminal.
     OpenContainerShell(Side),
+    /// Show the pane's folder with administrator rights (the system asks
+    /// first, unless a session is open).
+    OpenAsAdmin(Side),
     /// Show the pane as Icons, List, Columns or Gallery (⌘1 – ⌘4).
     SetView(Side, crate::views::ViewMode),
     /// Columns view: make `.1` the active column and select `.2` in it.
@@ -482,6 +486,9 @@ pub struct MantaApp {
     pub(crate) trash_rect: Option<egui::Rect>,
     /// Secrets of favorites: the login Keychain (tests: memory).
     pub(crate) secrets: crate::secrets::SharedSecrets,
+    /// Starts the session of "Open as Administrator" (tests: no question,
+    /// no rights).
+    admin_launcher: admin::Launcher,
     /// Watches the visible local folders and reloads them on changes.
     pub(crate) live: crate::live_refresh::LiveRefresh,
     /// iCloud Drive / File Provider folders: sidebar section, sync badges.
@@ -550,6 +557,9 @@ pub(crate) struct AppInit {
     pub secrets: Option<crate::secrets::SharedSecrets>,
     /// Live folder refresh. Default: on, except in unit tests.
     pub live_refresh: Option<bool>,
+    /// What "Open as Administrator" starts. Default: the system's
+    /// question and the helper; unit tests: nothing is asked and it fails.
+    pub admin: Option<admin::Launcher>,
     /// Cloud folders and their sync states. Default: the user's (unit
     /// tests: none).
     pub cloud: Option<crate::cloud::Cloud>,
@@ -1034,6 +1044,7 @@ impl MantaApp {
             history: Default::default(),
             trash_rect: None,
             secrets,
+            admin_launcher: init.admin.clone().unwrap_or_else(admin::default_launcher),
             live: crate::live_refresh::LiveRefresh::new(
                 &ctx_for_viewer,
                 init.live_refresh.unwrap_or(!cfg!(test)),
@@ -2145,7 +2156,10 @@ impl MantaApp {
             request.action,
             result.as_ref().map(|_| 0).map_err(Clone::clone),
         );
+        let admin = request.config.protocol == manta_core::Protocol::Admin;
         match result {
+            // No server to fill in a form for: the folder stays as it is.
+            Err(e) if admin => self.admin_refused(&e),
             Err(e) => {
                 if dialog_waiting {
                     if let Some(Dialog::Connect(f)) = &mut self.dialog {
@@ -2188,12 +2202,20 @@ impl MantaApp {
                     self.save_favorites();
                 }
                 let id = self.next_id();
-                let label = fs.label();
-                // Never in a crash report.
-                for s in [&label, &request.config.host, &request.config.username] {
-                    crate::crash::note_sensitive(s);
+                let label = if admin {
+                    t!("place.admin").to_string()
+                } else {
+                    fs.label()
+                };
+                if admin {
+                    self.set_success(t!("status.admin.opened"));
+                } else {
+                    // Never in a crash report.
+                    for s in [&label, &request.config.host, &request.config.username] {
+                        crate::crash::note_sensitive(s);
+                    }
+                    self.set_success(t!("status.connected", label = label));
                 }
-                self.set_success(t!("status.connected", label = label));
                 // Transfers waiting for this server continue.
                 self.transfers
                     .provide_connection(&manta_ops::Endpoint::remote(&request.config), fs.clone());
@@ -2205,6 +2227,11 @@ impl MantaApp {
                     notice_shown: false,
                 });
                 self.activate(request.side);
+                // "Open as Administrator" again after the session ended:
+                // its tabs go on where they are.
+                if admin && self.adopt_ended_admin_tabs(&fs, id, request.side) {
+                    return;
+                }
                 self.navigate(
                     request.side,
                     Location {
@@ -2407,8 +2434,11 @@ impl MantaApp {
             a.sources.push(VfsPath::new(p));
         }
         a.src_local = false;
+        let admin = config.protocol == manta_core::Protocol::Admin;
         // S3: the "user" is an access key ID, not worth showing.
-        a.src_label = if config.username.is_empty() || config.protocol == manta_core::Protocol::S3 {
+        a.src_label = if admin {
+            t!("place.admin").to_string()
+        } else if config.username.is_empty() || config.protocol == manta_core::Protocol::S3 {
             format!("{} ({})", config.host, config.protocol)
         } else {
             format!("{}@{} ({})", config.username, config.host, config.protocol)
@@ -2423,7 +2453,13 @@ impl MantaApp {
             keychain,
         };
         let secrets = keychain.then(|| self.secrets.clone());
-        self.set_info(t!("status.connecting", host = config.host));
+        if admin {
+            self.set_info(t!("status.admin.asking"));
+        } else {
+            self.set_info(t!("status.connecting", host = config.host));
+        }
+        // "Open as Administrator": the system asks in its own dialog.
+        let (admin_launcher, admin_prompt) = self.admin_launch();
         // Google Drive (Expert, own OAuth client) without a stored sign-in:
         // sign in with the browser first; the account it gives replaces
         // the one in the request.
@@ -2455,9 +2491,15 @@ impl MantaApp {
                     }
                     *signed_in_tx.lock().unwrap() = Some(config.clone());
                 }
-                let fs = match Checked::from_result(manta_vfs::connect(&config))? {
-                    Checked::Done(fs) => fs,
-                    Checked::Ask { info, changed } => return Ok(Checked::Ask { info, changed }),
+                let fs = if config.protocol == manta_core::Protocol::Admin {
+                    admin_launcher(&admin_prompt).map_err(|e| e.to_string())?
+                } else {
+                    match Checked::from_result(manta_vfs::connect(&config))? {
+                        Checked::Done(fs) => fs,
+                        Checked::Ask { info, changed } => {
+                            return Ok(Checked::Ask { info, changed })
+                        }
+                    }
                 };
                 let home = match config.initial_path.as_deref() {
                     Some(p) if !p.trim().is_empty() => VfsPath::new(p),
@@ -2993,6 +3035,9 @@ impl MantaApp {
                     .loc
                     .conn
                     .and_then(|id| self.connections.iter().find(|c| c.id == id))
+                    // A folder opened as administrator is a folder of
+                    // this computer: the favorite asks for nothing.
+                    .filter(|c| c.config.protocol != manta_core::Protocol::Admin)
                 {
                     None => Favorite::Local {
                         name: tab.title(),
@@ -3082,6 +3127,7 @@ impl MantaApp {
             Action::DockerControl { id, name, op } => self.docker_control(id, name, op),
             Action::StartContainer(side) => self.start_pane_container(side),
             Action::OpenContainerShell(side) => self.open_container_shell(side),
+            Action::OpenAsAdmin(side) => self.open_as_admin(side),
             Action::CloudDownload(side) => self.cloud_op(side, crate::cloud::CloudOp::Download),
             Action::CloudEvict(side) => self.cloud_op(side, crate::cloud::CloudOp::Evict),
             Action::OpenWebLink(url) => self.open_web_link(url),
@@ -3264,6 +3310,13 @@ impl MantaApp {
         let mut at = at;
         let mut added: Vec<String> = Vec::new();
         let mut existing: Option<Favorite> = None;
+        // A folder opened as administrator is a folder of this computer.
+        let conn = conn.filter(|id| {
+            !self
+                .connections
+                .iter()
+                .any(|c| c.id == *id && c.config.protocol == manta_core::Protocol::Admin)
+        });
         for path in folders {
             let folder = path.file_name().to_string();
             let fav = match conn {
@@ -3645,6 +3698,7 @@ impl MantaApp {
             Cmd::ExtractHere => Action::ExtractHere(side),
             Cmd::OpenWithApp => Action::OpenWithApp(side),
             Cmd::OpenShellInContainer => Action::OpenContainerShell(side),
+            Cmd::OpenAsAdmin => Action::OpenAsAdmin(side),
             Cmd::ViewIcons => Action::SetView(side, crate::views::ViewMode::Icons),
             Cmd::ViewList => Action::SetView(side, crate::views::ViewMode::List),
             Cmd::ViewColumns => Action::SetView(side, crate::views::ViewMode::Columns),
@@ -3745,6 +3799,7 @@ impl MantaApp {
             Cmd::CloseTab => pane.tabs.len() > 1,
             Cmd::SelectAll => !tab.view.is_empty(),
             Cmd::OpenShellInContainer => self.container_shell_command(self.active).is_some(),
+            Cmd::OpenAsAdmin => self.can_open_as_admin(self.active),
             Cmd::FocusPaneLeft => {
                 crate::pane_set::neighbour(&self.pane_order(), self.active, -1).is_some()
             }
@@ -3815,6 +3870,7 @@ impl MantaApp {
         }
         match loc.conn {
             None => t!("app.local").into(),
+            Some(_) if loc.fs.protocol() == manta_core::Protocol::Admin => t!("place.admin").into(),
             Some(_) => format!("{} ({})", self.conn_label(loc.conn), loc.fs.protocol()),
         }
     }
@@ -4006,23 +4062,37 @@ impl MantaApp {
             .map(|h| local_vfs_path(&h))
             .unwrap_or_else(VfsPath::root);
         let local = self.local.clone();
+        // A folder opened as administrator is a folder of this computer:
+        // the tab stays in it, with the user's own rights again.
+        let stay = conn.config.protocol == manta_core::Protocol::Admin;
         let worker = &self.worker;
         for pane in &mut self.panes {
             for tab in &mut pane.tabs {
                 tab.back.retain(|l| l.conn != Some(id));
                 tab.forward.retain(|l| l.conn != Some(id));
                 if tab.loc.conn == Some(id) {
+                    let path = if stay && tab.loc.archive.is_none() {
+                        tab.loc.path.clone()
+                    } else {
+                        home.clone()
+                    };
                     let loc = Location {
                         fs: local.clone(),
                         conn: None,
-                        path: home.clone(),
+                        path,
                         archive: None,
                     };
                     navigate_tab(worker, tab, loc, false, false);
                 }
             }
         }
-        self.set_info(t!("status.disconnected_from", label = conn.label));
+        if let Some(session) = admin::session(&conn.fs) {
+            // The helper ends now, whoever still holds the backend.
+            session.close();
+            self.set_info(t!("status.admin.closed"));
+        } else {
+            self.set_info(t!("status.disconnected_from", label = conn.label));
+        }
         // An SMB share Manta mounted is ejected now (the transfer manager
         // keeps the backend for later retries, so it isn't dropped).
         if smb_mount(&conn.fs).is_some() {
@@ -7887,8 +7957,7 @@ impl MantaApp {
         }
 
         let connections: Vec<ConnectionInfo> = self
-            .connections
-            .iter()
+            .live_connections()
             .map(|c| ConnectionInfo {
                 id: c.id,
                 label: c.label.clone(),

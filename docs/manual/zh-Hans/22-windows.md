@@ -74,6 +74,7 @@ Mac 的符号在 Windows 上对应以下按键：
 | 使用登录 Shell 的终端 | PowerShell：如果安装了 PowerShell 7（`pwsh`）就使用它，否则使用每个 Windows 都自带的 Windows PowerShell。 |
 | 使用 `/bin/sh` 的快速操作 | 快速操作通过 Windows PowerShell 运行。自带的操作使用 Windows 自带的功能；你在 `actions.json` 中自己写的命令要按 PowerShell 的写法来写。见[快速操作](14-plugins.md#schnellaktionen)。 |
 | macOS 的插件沙盒 | 利用 Windows 的机制实现的另一套保护；见 [Windows 上的插件沙盒](#sandbox-windows)。 |
+| macOS 中**以管理员身份打开**的密码对话框 | Windows 的用户帐户控制会询问是否允许 Manta 对设备进行更改。使用没有管理员权限的帐户时，它会要求输入管理员的凭据。见[以管理员身份打开](04-navigation.md#administrator)。 |
 | 系统负载 | CPU 和内存；没有 GPU 负载。 |
 | `~/Library/Logs/Manta` 中的日志和崩溃报告 | `%LOCALAPPDATA%\Manta\logs` |
 | `~/Library/Application Support/Manta` 中的设置 | `%APPDATA%\Manta` |
@@ -124,6 +125,7 @@ Mac 的符号在 Windows 上对应以下按键：
 | Windows PowerShell（Windows 自带） | 终端、快速操作、**此电脑**搜索、安装更新 |
 | Windows 搜索（索引服务） | **此电脑**搜索 |
 | 凭据管理器 | 保存密码 |
+| 用户帐户控制 | **以管理员身份打开** |
 | 回收站 | **移到废纸篓**、**放回原处**、**清倒废纸篓…** |
 | Windows 外壳（与文件资源管理器相同） | 缩略图、文件图标、**打开方式**、拖到其他程序 |
 | `docker`、`kubectl` | 边栏中的容器和 Pod |

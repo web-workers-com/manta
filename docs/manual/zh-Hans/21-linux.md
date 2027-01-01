@@ -90,6 +90,7 @@ Mac 的符号在 Linux 上对应以下按键：
 | 拷贝和粘贴文件（⌘C、⌘V） | 在 Manta 和其他程序之间，文件以文本形式传递：Manta 把文件路径放到剪贴板上；指向现有文件的文本（路径或 `file://` 地址）会作为这些文件粘贴。 |
 | 拖到其他程序 | 在 X11 下可用，适用于本地文件和文件夹：拷贝，按住 Shift 则移动。在 Wayland 会话中，拖移只能在 Manta 的窗口内进行。 |
 | macOS 的插件沙盒 | bubblewrap（`bwrap`）。没有它或它无法工作时，插件不在沙盒中运行，设置里会说明。 |
+| macOS 中**以管理员身份打开**的密码对话框 | polkit：桌面会在它自己的对话框中询问密码（`pkexec`）。没有安装 polkit 时，Manta 会说明。见[以管理员身份打开](04-navigation.md#administrator)。 |
 | iCloud Drive、Google Drive、OneDrive、Dropbox | 在**云端**下，Manta 显示电脑上已配置的同步程序的文件夹：Dropbox（官方客户端）、OneDrive（开源客户端 `onedrive`）、Nextcloud，以及桌面环境通过在线账户挂载的 Google Drive。 |
 | 系统负载 | CPU 和内存；没有 GPU 负载。 |
 | `~/Library/Logs/Manta` 中的日志和崩溃报告 | `~/.local/share/Manta/logs` |
@@ -141,6 +142,7 @@ Mac 的符号在 Linux 上对应以下按键：
 | Secret Service（如 `gnome-keyring`） | 保存密码 |
 | 桌面环境的缩略图生成器，否则使用 `pdftoppm`（poppler-utils）和 `ffmpegthumbnailer` | PDF 和视频的缩略图与内建预览 |
 | `bwrap`（bubblewrap） | 插件沙盒 |
+| `pkexec`（polkit）和桌面的密码对话框（polkit 代理） | **以管理员身份打开** |
 | `locate`（plocate 或 mlocate） | **此电脑**搜索 |
 | `docker`、`kubectl` | 边栏中的容器和 Pod |
 | ImageMagick、`zip`、`unzip`、`xclip`（Wayland 下为 `wl-copy`） | 自带的快速操作 |

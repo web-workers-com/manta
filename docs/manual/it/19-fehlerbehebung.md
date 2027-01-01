@@ -93,7 +93,7 @@ Su Windows l’equivalente è l’avviso di SmartScreen al primo avvio del progr
 
 Se Manta non compare nell’elenco, macOS non ha ancora fatto la domanda. Apri una volta la cartella in Manta e la domanda comparirà.
 
-“Non hai il permesso di aprire questa cartella” è un’altra cosa: mancano i normali permessi Unix. Chiedi al proprietario della cartella oppure modifica i permessi nel Finder (**Ottieni informazioni**).
+“Non hai il permesso di aprire questa cartella” con il pulsante **Apri come amministratore** è un’altra cosa: mancano i normali permessi Unix. Apri la cartella come amministratore (vedi [Aprire come amministratore](04-navigation.md#administrator)), chiedi al proprietario della cartella oppure modifica i permessi nel Finder (**Ottieni informazioni**).
 
 ## Funzioni che controllano il Finder o il Terminale {#automation}
 

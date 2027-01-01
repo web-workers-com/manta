@@ -74,6 +74,7 @@ In den Bereichen schreibt Manta Pfade auf jedem System mit Schrägstrichen: `C:\
 | Terminal mit deiner Login-Shell | PowerShell: PowerShell 7 (`pwsh`), wenn es installiert ist, sonst die Windows PowerShell, die jedes Windows mitbringt. |
 | Schnellaktionen mit `/bin/sh` | Schnellaktionen laufen mit der Windows PowerShell. Die mitgelieferten Aktionen nutzen, was Windows mitbringt; eigene Befehle in `actions.json` schreibst du für die PowerShell. Siehe [Schnellaktionen](14-plugins.md#schnellaktionen). |
 | Plugin-Sandbox von macOS | Ein eigener Schutz mit den Mitteln von Windows; siehe [Die Plugin-Sandbox unter Windows](#sandbox-windows). |
+| Passwortdialog von macOS bei **Als Administrator öffnen** | Die Benutzerkontensteuerung von Windows fragt, ob Manta Änderungen am Gerät vornehmen darf. Bei einem Konto ohne Administratorrechte fragt sie nach den Anmeldedaten eines Administrators. Siehe [Als Administrator öffnen](04-navigation.md#administrator). |
 | Systemauslastung | CPU und Arbeitsspeicher; die GPU-Last gibt es nicht. |
 | Protokoll und Absturzberichte in `~/Library/Logs/Manta` | `%LOCALAPPDATA%\Manta\logs` |
 | Einstellungen in `~/Library/Application Support/Manta` | `%APPDATA%\Manta` |
@@ -124,6 +125,7 @@ Das geht nur mit einem Manta, das mit dem Installationsprogramm installiert wurd
 | Windows PowerShell (Teil von Windows) | Terminal, Schnellaktionen, die Suche **Dieser Computer**, Updates installieren |
 | Windows-Suche (der Indexdienst) | Suche **Dieser Computer** |
 | Anmeldeinformationsverwaltung | Passwörter speichern |
+| Benutzerkontensteuerung | **Als Administrator öffnen** |
 | Papierkorb | **In den Papierkorb legen**, **Zurücklegen**, **Papierkorb entleeren …** |
 | die Shell von Windows (wie im Explorer) | Vorschaubilder, Dateisymbole, **Öffnen mit**, Ziehen in andere Programme |
 | `docker`, `kubectl` | Container und Pods in der Seitenleiste |

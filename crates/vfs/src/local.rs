@@ -58,6 +58,31 @@ pub(crate) fn map_io(err: io::Error, path: &VfsPath) -> VfsError {
     }
 }
 
+/// What a "permission denied" error says in addition when the system
+/// itself closed the folder (see [`is_blocked_by_system`]).
+const BLOCKED_BY_SYSTEM: &str = "(Operation not permitted)";
+
+/// `err` (an error's text) is about a folder that macOS keeps closed
+/// whatever the rights of the one who asks: its privacy protection (Files
+/// and Folders, Full Disk Access) or System Integrity Protection. Asking
+/// an administrator doesn't open it; allowing Manta in System Settings
+/// does.
+pub fn is_blocked_by_system(err: &str) -> bool {
+    err.contains(BLOCKED_BY_SYSTEM)
+}
+
+/// [`map_io`] for a folder that couldn't be listed. macOS answers
+/// "Operation not permitted" where the system closed the folder and
+/// "Permission denied" where the folder's own rights did: the two stay
+/// apart ([`is_blocked_by_system`]).
+fn map_list_io(err: io::Error, dir: &VfsPath) -> VfsError {
+    #[cfg(target_os = "macos")]
+    if err.raw_os_error() == Some(libc::EPERM) {
+        return VfsError::PermissionDenied(format!("{dir} {BLOCKED_BY_SYSTEM}"));
+    }
+    map_io(err, dir)
+}
+
 fn kind_of(meta: &Metadata) -> EntryKind {
     let ft = meta.file_type();
     if ft.is_dir() {
@@ -460,10 +485,10 @@ fn list_dir(dir: &VfsPath, part: &mut dyn FnMut(Vec<Entry>)) -> VfsResult<()> {
             Err(e) if !delivered => {
                 log::debug!("getattrlistbulk failed in {dir}: {e}; using readdir")
             }
-            Err(e) => return Err(map_io(e, dir)),
+            Err(e) => return Err(map_list_io(e, dir)),
         }
     }
-    let rd = fs::read_dir(&os).map_err(|e| map_io(e, dir))?;
+    let rd = fs::read_dir(&os).map_err(|e| map_list_io(e, dir))?;
     let mut out = Vec::new();
     for item in rd {
         let item = match item {

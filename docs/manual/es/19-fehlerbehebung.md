@@ -93,7 +93,7 @@ En Windows, lo equivalente es el aviso de SmartScreen la primera vez que se inic
 
 Si Manta no aparece en la lista, macOS todavía no ha preguntado. Abre la carpeta una vez en Manta y aparecerá la pregunta.
 
-“No tienes permiso para abrir esta carpeta” es otra cosa: faltan los permisos Unix normales. Pide acceso al propietario de la carpeta o cambia los permisos en Finder (**Obtener información**).
+“No tienes permiso para abrir esta carpeta” con el botón **Abrir como administrador** es otra cosa: faltan los permisos Unix normales. Abre la carpeta como administrador (consulta [Abrir como administrador](04-navigation.md#administrator)), pide acceso al propietario de la carpeta o cambia los permisos en Finder (**Obtener información**).
 
 ## Funciones que controlan Finder o Terminal {#automation}
 

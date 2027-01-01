@@ -79,9 +79,9 @@ impl MantaApp {
     fn open_backend(&self, ep: &Endpoint) -> Option<SharedVfs> {
         match ep {
             Endpoint::Local => Some(self.local.clone()),
+            // Not an administrator session that has ended.
             Endpoint::Remote { .. } => self
-                .connections
-                .iter()
+                .live_connections()
                 .find(|c| ep.matches(&c.config))
                 .map(|c| c.fs.clone()),
             Endpoint::Unknown { .. } => None,
@@ -136,8 +136,17 @@ impl MantaApp {
 
         while let Ok((ep, user, result)) = self.resume.rx.try_recv() {
             self.resume.connecting.retain(|e| !e.same_connection(&ep));
+            let admin = ep
+                .config()
+                .is_some_and(|c| c.protocol == manta_core::Protocol::Admin);
             match result {
-                Ok(Checked::Done(fs)) => self.transfers.provide_connection(&ep, fs),
+                Ok(Checked::Done(fs)) => {
+                    // Administrator rights for a transfer are a session
+                    // like any other: in the sidebar, ended by Disconnect.
+                    self.admin_session_started(&fs);
+                    self.transfers.provide_connection(&ep, fs)
+                }
+                Err(e) if admin && user => self.admin_refused(&e),
                 // The Reconnect button: ask like the Connect dialog does.
                 Ok(Checked::Ask { info, changed }) if user => {
                     self.on_host_key(*info, changed, HostKeyRetry::Reconnect(ep));
@@ -199,6 +208,27 @@ impl MantaApp {
         let Some(cfg) = ep.config().cloned() else {
             return;
         };
+        if cfg.protocol == manta_core::Protocol::Admin {
+            // Nothing saved could give these rights and there is no form
+            // to fill in: the system asks, and only when the user said so.
+            if user && !self.resume.connecting.iter().any(|e| e.same_connection(ep)) {
+                self.resume.connecting.push(ep.clone());
+                self.set_info(t!("status.admin.asking"));
+                let (tx, ep, ctx) = (self.resume.tx.clone(), ep.clone(), ctx.clone());
+                let (launch, prompt) = self.admin_launch();
+                std::thread::Builder::new()
+                    .name("manta-transfer-admin".into())
+                    .spawn(move || {
+                        let r = launch(&prompt)
+                            .map(Checked::Done)
+                            .map_err(|e| e.to_string());
+                        let _ = tx.send((ep, true, r));
+                        ctx.request_repaint();
+                    })
+                    .ok();
+            }
+            return;
+        }
         match self.favorite_for(ep) {
             Some((fav, keychain)) if keychain || !favorites::needs_secret(&fav) => {
                 if self.resume.connecting.iter().any(|e| e.same_connection(ep)) {

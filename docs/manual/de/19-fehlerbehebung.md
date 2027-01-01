@@ -93,7 +93,7 @@ Unter Windows entspricht dem die Meldung von SmartScreen beim ersten Start des I
 
 Taucht Manta nicht in der Liste auf, hat macOS noch nicht gefragt. Öffne den Ordner einmal in Manta, dann erscheint die Frage.
 
-„Du hast keine Berechtigung, diesen Ordner zu öffnen“ ist etwas anderes: Hier fehlen die normalen Unix-Zugriffsrechte. Frag den Eigentümer des Ordners oder ändere die Rechte im Finder (**Informationen**).
+„Du hast keine Berechtigung, diesen Ordner zu öffnen“ mit dem Knopf **Als Administrator öffnen** ist etwas anderes: Hier fehlen die normalen Unix-Zugriffsrechte. Öffne den Ordner als Administrator (siehe [Als Administrator öffnen](04-navigation.md#administrator)), frag den Eigentümer des Ordners oder ändere die Rechte im Finder (**Informationen**).
 
 ## Funktionen, die Finder oder Terminal steuern {#automation}
 

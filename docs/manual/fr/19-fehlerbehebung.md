@@ -93,7 +93,7 @@ Sous Windows, l’équivalent est le message de SmartScreen au premier lancement
 
 Si Manta ne figure pas dans la liste, macOS n’a pas encore posé la question. Ouvrez une fois le dossier dans Manta et la question apparaît.
 
-« Vous n’avez pas l’autorisation d’ouvrir ce dossier » est un autre problème : les autorisations Unix habituelles manquent. Demandez au propriétaire du dossier ou modifiez les autorisations dans le Finder (**Lire les informations**).
+« Vous n’avez pas l’autorisation d’ouvrir ce dossier » avec le bouton **Ouvrir en tant qu’administrateur** est un autre problème : les autorisations Unix habituelles manquent. Ouvrez le dossier en tant qu’administrateur (voir [Ouvrir en tant qu’administrateur](04-navigation.md#administrator)), demandez au propriétaire du dossier ou modifiez les autorisations dans le Finder (**Lire les informations**).
 
 ## Fonctions qui pilotent le Finder ou Terminal {#automation}
 

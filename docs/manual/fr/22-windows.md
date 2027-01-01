@@ -74,6 +74,7 @@ Dans les sous-fenêtres, Manta écrit les chemins avec des barres obliques sur t
 | Terminal avec votre shell de connexion | PowerShell : PowerShell 7 (`pwsh`) s’il est installé, sinon le Windows PowerShell présent dans tout Windows. |
 | Actions rapides avec `/bin/sh` | Les actions rapides s’exécutent avec Windows PowerShell. Les actions fournies utilisent ce que Windows apporte ; vos propres commandes dans `actions.json` s’écrivent pour PowerShell. Voir [Actions rapides](14-plugins.md#schnellaktionen). |
 | Bac à sable macOS des plug-ins | Une protection propre, avec les moyens de Windows ; voir [Le bac à sable des plug-ins sous Windows](#sandbox-windows). |
+| La fenêtre de mot de passe de macOS pour **Ouvrir en tant qu’administrateur** | Le Contrôle de compte d’utilisateur de Windows demande si Manta peut apporter des modifications à l’appareil. Avec un compte sans droits d’administrateur, il demande les identifiants d’un administrateur. Voir [Ouvrir en tant qu’administrateur](04-navigation.md#administrator). |
 | Charge du système | Processeur et mémoire ; pas de charge GPU. |
 | Journal et rapports de plantage dans `~/Library/Logs/Manta` | `%LOCALAPPDATA%\Manta\logs` |
 | Réglages dans `~/Library/Application Support/Manta` | `%APPDATA%\Manta` |
@@ -124,6 +125,7 @@ Cela ne fonctionne qu’avec un Manta installé avec le programme d’installati
 | Windows PowerShell (fourni avec Windows) | le terminal, les actions rapides, la recherche **Cet ordinateur**, l’installation des mises à jour |
 | Recherche Windows (le service d’indexation) | la recherche **Cet ordinateur** |
 | Gestionnaire d’informations d’identification | enregistrer les mots de passe |
+| Contrôle de compte d’utilisateur | **Ouvrir en tant qu’administrateur** |
 | Corbeille | **Placer dans la corbeille**, **Remettre**, **Vider la corbeille…** |
 | le shell de Windows (comme dans l’Explorateur) | vignettes, icônes de fichiers, **Ouvrir avec**, glisser vers d’autres programmes |
 | `docker`, `kubectl` | conteneurs et pods dans la barre latérale |

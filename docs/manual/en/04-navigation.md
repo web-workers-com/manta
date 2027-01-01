@@ -118,6 +118,29 @@ Files whose name starts with a dot (such as `.git`, `.env`) and files marked as 
 
 If a folder looks empty but has hidden items, Manta says so: "3 hidden items — press ⇧⌘. to show."
 
+## Open as Administrator {#administrator}
+
+Your user account may not open some folders, for example `/var/root` on the Mac, `/root` on Linux or `C:\Windows\Temp` on Windows. Manta then shows "You don't have permission to open this folder" and offers **Open as Administrator**.
+
+1. Click **Open as Administrator**.
+2. The system asks in its own dialog: macOS for an administrator's name and password, Linux through polkit, Windows through User Account Control. Manta never sees your password.
+3. The folder appears in the same pane; the location chip shows **Administrator**.
+
+The command **Open Folder as Administrator** is also in the Command Palette and in the **Go** menu. It works for every folder of your computer, also for one you may read but not change.
+
+The administrator rights go not to Manta but to a helper program without a window, which only does what you do in these tabs. While it runs, **Administrator** is listed in the sidebar under **Servers**, and more folders open as administrator without the system asking again. The eject button next to it ends the session; the tabs then show their folder with your own rights again. The session also ends when you quit Manta.
+
+In a folder opened this way, the same applies as on a server:
+
+- **Delete** is permanent; there is no Trash there. See [Delete](05-dateien.md#loeschen).
+- A file you open is downloaded to a temporary folder, and Manta opens that copy. To change it, copy it to a folder of your own, edit it there and copy it back.
+- The folder isn't watched: **⌘R** (**Refresh**) reads it again.
+
+> [!WARNING]
+> With administrator rights you can change and delete files the system needs to start. End the session when you are done.
+
+Folders that macOS itself keeps closed (see ["macOS blocked access"](19-fehlerbehebung.md#berechtigungen)) don't open for an administrator either; Manta doesn't offer the button there.
+
 ## Refresh {#aktualisieren}
 
 Local folders stay up to date by themselves – like in Finder: when another app creates, deletes, renames or changes a file, the change shows up in the pane after a moment. The selection, cursor, scroll position and type-to-select stay as they are. Manta watches the folders of all open tabs (in the Columns view also the columns to the left). A tab in the background is read again as soon as you switch to it – right away, without ⌘R. Many changes at once – copying thousands of files, say – are combined; the folder is read again about once a second at most. While you type a name (Rename, New Folder), the refresh waits until you're done.

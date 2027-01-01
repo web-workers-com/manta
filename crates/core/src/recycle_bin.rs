@@ -50,7 +50,7 @@ pub struct RecycleBin {
 }
 
 /// The signed-in user's SID as text.
-fn user_sid() -> Option<String> {
+pub fn user_sid() -> Option<String> {
     let mut token: HANDLE = std::ptr::null_mut();
     // SAFETY: the pseudo handle of this process; `token` receives a handle
     // that is closed below.

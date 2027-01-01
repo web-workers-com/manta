@@ -399,6 +399,32 @@ fn render_update_settings() {
     }
 }
 
+/// The text of the notice stands on the middle of its button.
+#[test]
+fn the_toast_text_is_level_with_its_button() {
+    let fx = fixture();
+    let (mut h, _fake) = app_with_update(&fx, Theme::Light, false);
+    i18n::set_locale(Locale::En);
+    h.run_steps(30);
+    use egui_kittest::kittest::NodeT;
+    let button = h.get_by_label("Show").rect();
+    let text = h
+        .get_all_by_role(egui::accesskit::Role::Label)
+        .map(|n| {
+            (
+                n.accesskit_node().value().or(n.accesskit_node().label()),
+                n.rect(),
+            )
+        })
+        .find(|(t, _)| t.as_deref() == Some("Update available: 0.2.0"))
+        .expect("the text of the toast")
+        .1;
+    assert!(
+        (text.center().y - button.center().y).abs() <= 1.0,
+        "text {text:?}, button {button:?}"
+    );
+}
+
 #[test]
 fn render_update_toast() {
     require_gpu!();

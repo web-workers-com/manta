@@ -74,6 +74,7 @@ Nei pannelli Manta scrive i percorsi con le barre oblique su tutti i sistemi: `C
 | Terminale con la tua shell di login | PowerShell: PowerShell 7 (`pwsh`) se è installato, altrimenti Windows PowerShell, presente in ogni Windows. |
 | Azioni rapide con `/bin/sh` | Le azioni rapide vengono eseguite con Windows PowerShell. Le azioni incluse usano ciò che Windows offre; i tuoi comandi in `actions.json` vanno scritti per PowerShell. Vedi [Azioni rapide](14-plugins.md#schnellaktionen). |
 | Sandbox di macOS per i plug-in | Una protezione propria, con i mezzi di Windows; vedi [La sandbox dei plug-in su Windows](#sandbox-windows). |
+| La finestra della password di macOS per **Apri come amministratore** | Il Controllo dell’account utente di Windows chiede se Manta può apportare modifiche al dispositivo. Con un account senza diritti di amministratore chiede le credenziali di un amministratore. Vedi [Aprire come amministratore](04-navigation.md#administrator). |
 | Carico di sistema | CPU e memoria; non c’è il carico della GPU. |
 | Log e rapporti di crash in `~/Library/Logs/Manta` | `%LOCALAPPDATA%\Manta\logs` |
 | Impostazioni in `~/Library/Application Support/Manta` | `%APPDATA%\Manta` |
@@ -124,6 +125,7 @@ Funziona solo con un Manta installato con il programma di installazione. Una car
 | Windows PowerShell (parte di Windows) | il terminale, le azioni rapide, la ricerca **Questo computer**, l’installazione degli aggiornamenti |
 | Ricerca di Windows (il servizio di indicizzazione) | la ricerca **Questo computer** |
 | Gestione credenziali | salvare le password |
+| Controllo dell’account utente | **Apri come amministratore** |
 | Cestino | **Sposta nel Cestino**, **Rimetti**, **Svuota il Cestino…** |
 | la shell di Windows (come in Esplora file) | miniature, icone dei file, **Apri con**, trascinare in altri programmi |
 | `docker`, `kubectl` | container e pod nella barra laterale |

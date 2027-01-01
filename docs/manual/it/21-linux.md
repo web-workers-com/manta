@@ -90,6 +90,7 @@ Su Linux Manta non ha una barra dei menu. I comandi che questo manuale indica in
 | Copiare e incollare file (⌘C, ⌘V) | Tra Manta e gli altri programmi i file viaggiano come testo: Manta mette i loro percorsi negli appunti, e un testo che indica file esistenti (percorsi o indirizzi `file://`) viene incollato come quei file. |
 | Trascinare in altri programmi | Funziona su X11, per file e cartelle locali: copia, oppure sposta tenendo premuto Maiusc. In una sessione Wayland il trascinamento resta nella finestra di Manta. |
 | Sandbox di macOS per i plug-in | bubblewrap (`bwrap`). Se manca o non funziona, i plug-in girano senza sandbox, e le impostazioni lo dicono. |
+| La finestra della password di macOS per **Apri come amministratore** | polkit: il desktop chiede la password nella propria finestra (`pkexec`). Se polkit manca, Manta lo dice. Vedi [Aprire come amministratore](04-navigation.md#administrator). |
 | iCloud Drive, Google Drive, OneDrive, Dropbox | In **Cloud** Manta mostra le cartelle dei programmi di sincronizzazione configurati sul tuo computer: Dropbox (il client ufficiale), OneDrive (il client libero `onedrive`), Nextcloud e un Google Drive che il desktop ha montato tramite i suoi account online. |
 | Carico di sistema | CPU e memoria; non c’è il carico della GPU. |
 | Log e rapporti di crash in `~/Library/Logs/Manta` | `~/.local/share/Manta/logs` |
@@ -141,6 +142,7 @@ Se manca uno di questi programmi, manca solo la funzione indicata.
 | un Secret Service (es. `gnome-keyring`) | salvare le password |
 | i generatori di miniature del desktop, altrimenti `pdftoppm` (poppler-utils) e `ffmpegthumbnailer` | miniature e anteprima di PDF e video |
 | `bwrap` (bubblewrap) | sandbox per i plug-in |
+| `pkexec` (polkit) e la finestra della password del desktop (un agente polkit) | **Apri come amministratore** |
 | `locate` (plocate o mlocate) | la ricerca **Questo computer** |
 | `docker`, `kubectl` | container e pod nella barra laterale |
 | ImageMagick, `zip`, `unzip`, `xclip` (su Wayland `wl-copy`) | le azioni rapide incluse |

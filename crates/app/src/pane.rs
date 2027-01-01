@@ -2726,23 +2726,61 @@ pub(crate) fn blocking_state(
         // can't be started; it keeps Try Again).
         let docker_down = tab.loc.fs.protocol() == manta_core::Protocol::Docker
             && err.to_lowercase().contains("container is not running");
+        // A folder the user may not open: administrator rights may help.
+        use crate::app::admin::Offer;
+        let admin = crate::app::admin::offer(&tab.loc, &err);
         let (title, body) = if docker_down {
             (
                 t!("connect.err.container_down"),
                 t!("pane.err.container_down.body"),
             )
         } else {
-            friendly_listing_error(&err)
+            match admin {
+                Some(Offer::Open) => (
+                    t!("pane.err.permission"),
+                    t!("pane.err.permission.admin_offer"),
+                ),
+                Some(Offer::NotEnough) => (
+                    t!("pane.err.permission"),
+                    t!("pane.err.permission.admin_body"),
+                ),
+                Some(Offer::Reopen) => {
+                    (t!("pane.err.admin_ended"), t!("pane.err.admin_ended.body"))
+                }
+                None => friendly_listing_error(&err),
+            }
         };
         let primary = match (docker_down, tab.container_starting) {
             (true, true) => t!("pane.starting_container"),
             (true, false) => t!("pane.start_container"),
             _ => t!("pane.try_again"),
         };
-        let mut buttons = vec![(primary, ButtonKind::Primary)];
-        let back = !tab.back.is_empty();
-        if back {
+        #[derive(Clone, Copy)]
+        enum Press {
+            AsAdmin,
+            Primary,
+            Back,
+        }
+        let mut buttons = Vec::new();
+        let mut presses = Vec::new();
+        let asks = matches!(admin, Some(Offer::Open | Offer::Reopen));
+        if asks {
+            buttons.push((t!("pane.open_as_admin"), ButtonKind::Primary));
+            presses.push(Press::AsAdmin);
+        }
+        // Trying again can't bring back a session that is over.
+        if admin != Some(Offer::Reopen) {
+            let kind = if asks {
+                ButtonKind::Secondary
+            } else {
+                ButtonKind::Primary
+            };
+            buttons.push((primary, kind));
+            presses.push(Press::Primary);
+        }
+        if !tab.back.is_empty() {
             buttons.push((t!("pane.go_back"), ButtonKind::Secondary));
+            presses.push(Press::Back);
         }
         // The plain explanation is enough when there is one (the path is in
         // the breadcrumb); otherwise the backend's message is all we have.
@@ -2751,7 +2789,7 @@ pub(crate) fn blocking_state(
         } else {
             body.to_string()
         };
-        match widgets::empty_state(
+        let pressed = widgets::empty_state(
             ui,
             rect,
             icons::WARNING_CIRCLE,
@@ -2759,15 +2797,18 @@ pub(crate) fn blocking_state(
             title,
             &detail,
             &buttons,
-        ) {
-            Some(0) if docker_down => {
+        )
+        .and_then(|i| presses.get(i).copied());
+        match pressed {
+            Some(Press::AsAdmin) => actions.push(Action::OpenAsAdmin(side)),
+            Some(Press::Primary) if docker_down => {
                 if !tab.container_starting {
                     actions.push(Action::StartContainer(side));
                 }
             }
-            Some(0) => actions.push(Action::Refresh(side)),
-            Some(1) => actions.push(Action::Back(side)),
-            _ => {}
+            Some(Press::Primary) => actions.push(Action::Refresh(side)),
+            Some(Press::Back) => actions.push(Action::Back(side)),
+            None => {}
         }
         return true;
     }

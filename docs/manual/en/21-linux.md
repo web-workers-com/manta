@@ -90,6 +90,7 @@ Manta has no menu bar on Linux. Commands this manual names in a menu (for exampl
 | Copying and pasting files (⌘C, ⌘V) | Between Manta and other programs, files travel as text: Manta puts their paths on the clipboard, and text that names existing files (paths or `file://` URLs) is pasted as those files. |
 | Dragging into other programs | Works on X11, for local files and folders: copy, or move while holding Shift. In a Wayland session the drag stays inside Manta's window. |
 | The macOS plugin sandbox | bubblewrap (`bwrap`). If it is missing or doesn't work, plugins run without a sandbox, and Settings says so. |
+| The macOS password dialog for **Open as Administrator** | polkit: the desktop asks for the password in its own dialog (`pkexec`). If polkit is missing, Manta says so. See [Open as Administrator](04-navigation.md#administrator). |
 | iCloud Drive, Google Drive, OneDrive, Dropbox | Under **Cloud**, Manta shows the folders of the sync programs set up on your computer: Dropbox (the official client), OneDrive (the open-source `onedrive` client), Nextcloud, and a Google Drive the desktop has mounted through its online accounts. |
 | System Load | CPU and memory; there is no GPU load. |
 | Log and crash reports in `~/Library/Logs/Manta` | `~/.local/share/Manta/logs` |
@@ -141,6 +142,7 @@ If one of these programs is missing, only the feature next to it is missing.
 | a Secret Service (e.g. `gnome-keyring`) | storing passwords |
 | the desktop's thumbnailers, else `pdftoppm` (poppler-utils) and `ffmpegthumbnailer` | thumbnails and the built-in preview for PDFs and videos |
 | `bwrap` (bubblewrap) | sandbox for plugins |
+| `pkexec` (polkit) and the desktop's password dialog (a polkit agent) | **Open as Administrator** |
 | `locate` (plocate or mlocate) | the **This Computer** search |
 | `docker`, `kubectl` | containers and pods in the sidebar |
 | ImageMagick, `zip`, `unzip`, `xclip` (`wl-copy` on Wayland) | the bundled Quick Actions |

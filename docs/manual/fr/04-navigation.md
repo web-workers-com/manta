@@ -118,6 +118,29 @@ Les fichiers dont le nom commence par un point (comme `.git`, `.env`) et les fic
 
 Si un dossier semble vide mais contient des éléments masqués, Manta vous le signale : « 3 éléments masqués — appuyez sur ⇧⌘. pour les afficher. »
 
+## Ouvrir en tant qu’administrateur {#administrator}
+
+Votre compte d’utilisateur ne peut pas ouvrir certains dossiers, par exemple `/var/root` sur le Mac, `/root` sous Linux ou `C:\Windows\Temp` sous Windows. Manta affiche alors « Vous n’avez pas l’autorisation d’ouvrir ce dossier » et propose **Ouvrir en tant qu’administrateur**.
+
+1. Cliquez sur **Ouvrir en tant qu’administrateur**.
+2. Le système pose la question dans sa propre fenêtre : macOS demande le nom et le mot de passe d’un administrateur, Linux passe par polkit, Windows par le Contrôle de compte d’utilisateur. Manta ne voit jamais votre mot de passe.
+3. Le dossier apparaît dans la même sous-fenêtre ; la pastille d’emplacement affiche **Administrateur**.
+
+La commande **Ouvrir le dossier en tant qu’administrateur** se trouve aussi dans la palette de commandes et dans le menu **Aller**. Elle vaut pour tout dossier de votre ordinateur, y compris un dossier que vous pouvez lire mais pas modifier.
+
+Les droits d’administrateur ne vont pas à Manta, mais à un programme auxiliaire sans fenêtre, qui ne fait que ce que vous faites dans ces onglets. Tant qu’il tourne, **Administrateur** figure dans la barre latérale, sous **Serveurs**, et d’autres dossiers s’ouvrent en tant qu’administrateur sans que le système repose la question. Le bouton d’éjection à côté met fin à la session ; les onglets affichent alors de nouveau leur dossier avec vos propres droits. La session se termine aussi lorsque vous quittez Manta.
+
+Dans un dossier ouvert ainsi, tout se passe comme sur un serveur :
+
+- **Supprimer** est définitif ; il n’y a pas de corbeille à cet endroit. Voir [Supprimer](05-dateien.md#loeschen).
+- Un fichier que vous ouvrez est téléchargé dans un dossier temporaire, et Manta ouvre cette copie. Pour le modifier, copiez-le dans un dossier à vous, modifiez-le à cet endroit, puis recopiez-le.
+- Le dossier n’est pas surveillé : **⌘R** (**Actualiser**) le relit.
+
+> [!WARNING]
+> Avec les droits d’administrateur, vous pouvez modifier et supprimer des fichiers dont le système a besoin pour démarrer. Mettez fin à la session dès que vous avez terminé.
+
+Les dossiers que macOS garde lui-même fermés (voir [« macOS a bloqué l’accès »](19-fehlerbehebung.md#berechtigungen)) ne s’ouvrent pas non plus pour un administrateur ; Manta n’y propose pas le bouton.
+
 ## Actualiser {#aktualisieren}
 
 Les dossiers locaux restent à jour d’eux-mêmes – comme dans le Finder : lorsqu’une autre app crée, supprime, renomme ou modifie un fichier, le changement apparaît dans la sous-fenêtre au bout d’un instant. La sélection, le curseur, la position de défilement et la saisie pour sélectionner restent inchangés. Manta surveille les dossiers de tous les onglets ouverts (dans la présentation Colonnes, également les colonnes de gauche). Un onglet en arrière-plan est relu dès que vous y revenez, immédiatement et sans ⌘R. De nombreux changements simultanés – la copie de milliers de fichiers, par exemple – sont regroupés ; le dossier est relu au maximum une fois par seconde environ. Pendant que vous tapez un nom (Renommer, Nouveau dossier), l’actualisation attend que vous ayez terminé.

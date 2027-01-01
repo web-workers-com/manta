@@ -227,6 +227,7 @@ pub fn protocol_icon(p: manta_core::Protocol) -> &'static str {
         manta_core::Protocol::Docker => icons::SHIPPING_CONTAINER,
         manta_core::Protocol::Kubernetes => icons::STEERING_WHEEL,
         manta_core::Protocol::Smb => icons::NETWORK,
+        manta_core::Protocol::Admin => icons::SHIELD_CHECK,
         _ => icons::GLOBE,
     }
 }
@@ -772,12 +773,15 @@ pub fn sidebar_ui(
                         ..Row::default()
                     },
                 );
+                // A session with administrator rights is no server.
+                let hover = if c.key.3 == manta_core::Protocol::Admin {
+                    t!("place.admin.tip").to_string()
+                } else {
+                    t!("sidebar.connected", name = c.label)
+                };
                 if eject {
                     actions.push(Action::Disconnect(c.id));
-                } else if resp
-                    .on_hover_text(t!("sidebar.connected", name = c.label))
-                    .clicked()
-                {
+                } else if resp.on_hover_text(hover).clicked() {
                     actions.push(Action::OpenConnection(c.id));
                 }
             }

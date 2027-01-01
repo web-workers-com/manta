@@ -74,6 +74,7 @@ En los paneles, Manta escribe las rutas con barras inclinadas en todos los siste
 | Terminal con tu shell de inicio de sesión | PowerShell: PowerShell 7 (`pwsh`) si está instalado; si no, el Windows PowerShell que trae todo Windows. |
 | Acciones rápidas con `/bin/sh` | Las acciones rápidas se ejecutan con Windows PowerShell. Las acciones incluidas usan lo que trae Windows; tus propios comandos en `actions.json` se escriben para PowerShell. Consulta [Acciones rápidas](14-plugins.md#schnellaktionen). |
 | Zona protegida de macOS para plugins | Una protección propia con los medios de Windows; consulta [La zona protegida de los plugins en Windows](#sandbox-windows). |
+| El diálogo de contraseña de macOS de **Abrir como administrador** | El Control de cuentas de usuario de Windows pregunta si Manta puede hacer cambios en el dispositivo. Con una cuenta sin derechos de administrador pide las credenciales de un administrador. Consulta [Abrir como administrador](04-navigation.md#administrator). |
 | Carga del sistema | CPU y memoria; no hay carga de GPU. |
 | Registro e informes de fallo en `~/Library/Logs/Manta` | `%LOCALAPPDATA%\Manta\logs` |
 | Ajustes en `~/Library/Application Support/Manta` | `%APPDATA%\Manta` |
@@ -124,6 +125,7 @@ Solo funciona con un Manta instalado con el instalador. Una carpeta del programa
 | Windows PowerShell (parte de Windows) | el terminal, las acciones rápidas, la búsqueda **Este ordenador**, instalar actualizaciones |
 | Windows Search (el servicio de indexación) | la búsqueda **Este ordenador** |
 | Administrador de credenciales | guardar contraseñas |
+| Control de cuentas de usuario | **Abrir como administrador** |
 | Papelera de reciclaje | **Trasladar a la papelera**, **Sacar de la papelera**, **Vaciar papelera…** |
 | el shell de Windows (como en el Explorador) | miniaturas, iconos de archivo, **Abrir con**, arrastrar a otros programas |
 | `docker`, `kubectl` | contenedores y pods en la barra lateral |

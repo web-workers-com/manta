@@ -72,6 +72,13 @@ mod worker;
 use eframe::egui;
 
 fn main() -> eframe::Result {
+    // "Open as Administrator" starts this program a second time, with
+    // administrator rights, as a helper that only reads and writes files
+    // (`manta_vfs::admin`). Before anything else: no log file, no crash
+    // reports and no window as administrator.
+    if let Some(code) = manta_vfs::admin::run_if_helper(std::env::args_os()) {
+        std::process::exit(code);
+    }
     logging::init();
     // Panics and fatal signals leave a report in ~/Library/Logs/Manta
     // (nothing is sent; the next launch offers to report it).

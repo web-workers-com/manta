@@ -116,6 +116,11 @@ pub const ENTRIES: Entries = &[
         "Shell im Container öffnen",
     ),
     (
+        "cmd.open_as_admin",
+        "Open Folder as Administrator",
+        "Ordner als Administrator öffnen",
+    ),
+    (
         "cmd.appearance_light",
         "Appearance: Light",
         "Erscheinungsbild: Hell",
@@ -330,6 +335,11 @@ pub const ENTRIES: Entries = &[
         "cmd.kw.open_shell_in_container",
         "docker kubectl kubernetes pod exec terminal sh bash",
         "docker kubectl kubernetes pod exec terminal sh bash",
+    ),
+    (
+        "cmd.kw.open_as_admin",
+        "admin root sudo uac elevated rights permission denied",
+        "admin root sudo uac rechte berechtigung zugriff verweigert erhöht",
     ),
     (
         "cmd.kw.put_back",

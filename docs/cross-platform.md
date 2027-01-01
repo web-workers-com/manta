@@ -49,6 +49,7 @@ log of decisions and tests is [linux-port.md](linux-port.md) (German, to be tran
 | Volumes, eject | the system's volumes | the mounted file systems | drive letters (`crates/vfs/src/volumes/windows.rs`) |
 | Cloud folders | iCloud and the clients' folders | sync folders of the clients | sync folders of the clients (`crates/vfs/src/cloud_local.rs`) |
 | Plugin sandbox | `sandbox-exec` | bubblewrap | low integrity + job object (`crates/plugin/src/sandbox/win.rs`) |
+| Open as Administrator (`crates/vfs/src/admin/`) | `osascript` "with administrator privileges", a Unix socket only root may answer on | polkit (`pkexec`), standard input and output | User Account Control (`ShellExecuteExW` with `runas`), a named pipe for this user and administrators |
 | System Load plugin | Mach | `/proc` | `NtQuerySystemInformation` (`plugin-sysstats/src/windows.rs`) |
 | Terminal | login shell | login shell | PowerShell |
 | Crash reports | signals, `LC_UUID`, `atos` | signals, build ID, `addr2line` | unhandled exceptions, offsets for the PDB |
@@ -106,6 +107,12 @@ and a crashing child process are part of the Windows tests.
 
 The update through the Windows installer was done by hand: from 0.5.2 to 0.5.4, started from the
 notice in the app (2026-12-22).
+
+"Open as Administrator" (0.5.8): the helper runs as a process of its own in the tests of Linux
+and Windows, over each system's channel but with the rights of the test. The real question of
+User Account Control was answered by hand on Windows (2026-12-31, a debug build). On Linux only
+the refusal of `pkexec` without a polkit agent was seen (WSL). On macOS nothing ran: the code
+compiles and passes clippy there, the password dialog and the socket were never tried.
 
 Not tested yet: the clipboard and drag and drop together with Explorer by hand, a release build
 for flashing console windows, the website in a browser. One UI test failed once in a full

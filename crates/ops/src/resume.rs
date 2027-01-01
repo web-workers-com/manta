@@ -109,6 +109,10 @@ impl Endpoint {
         match self {
             Endpoint::Local => "Local".into(),
             Endpoint::Unknown { label } => label.clone(),
+            // This computer with administrator rights: no server to name.
+            Endpoint::Remote { config: c } if c.protocol == Protocol::Admin => {
+                c.protocol.to_string()
+            }
             Endpoint::Remote { config: c } => {
                 if !c.name.trim().is_empty() {
                     format!("{} ({})", c.name.trim(), c.protocol)
@@ -350,6 +354,11 @@ mod tests {
         other.username = "you".into();
         assert!(!ep.matches(&other));
         assert_eq!(ep.label(), "Web (SFTP)");
+        // This computer with administrator rights has no server name.
+        let admin = Endpoint::remote(&ConnectionConfig::admin(Some("/etc")));
+        assert_eq!(admin.label(), "Administrator");
+        assert!(admin.matches(&ConnectionConfig::admin(None)));
+        assert!(!admin.same_connection(&Endpoint::Local));
         assert!(Endpoint::Local.same_connection(&Endpoint::Local));
         assert!(!Endpoint::Local.same_connection(&ep));
     }

@@ -119,6 +119,29 @@ I file il cui nome inizia con un punto (come `.git`, `.env`) e i file contrasseg
 
 Se una cartella sembra vuota ma contiene elementi nascosti, Manta te lo dice: “3 elementi nascosti — premi ⇧⌘. per mostrarli.”
 
+## Aprire come amministratore {#administrator}
+
+Il tuo account utente non può aprire alcune cartelle, per esempio `/var/root` sul Mac, `/root` su Linux o `C:\Windows\Temp` su Windows. Manta mostra allora “Non hai il permesso di aprire questa cartella” e offre **Apri come amministratore**.
+
+1. Fai clic su **Apri come amministratore**.
+2. Il sistema chiede conferma nella propria finestra: macOS chiede nome e password di un amministratore, Linux passa da polkit, Windows dal Controllo dell’account utente. Manta non vede mai la tua password.
+3. La cartella compare nello stesso pannello; l’indicatore della posizione mostra **Amministratore**.
+
+Il comando **Apri cartella come amministratore** si trova anche nella palette dei comandi e nel menu **Vai**. Vale per ogni cartella del tuo computer, anche per una che puoi leggere ma non modificare.
+
+I diritti di amministratore non vanno a Manta, ma a un programma ausiliario senza finestra, che fa solo ciò che fai tu in queste schede. Finché è in esecuzione, **Amministratore** compare nella barra laterale, sotto **Server**, e altre cartelle si aprono come amministratore senza che il sistema chieda di nuovo. Il pulsante di espulsione accanto termina la sessione; le schede mostrano allora di nuovo la loro cartella con i tuoi diritti. La sessione termina anche quando esci da Manta.
+
+In una cartella aperta così vale lo stesso che su un server:
+
+- L’eliminazione è definitiva; lì non c’è un cestino. Vedi [Eliminare](05-dateien.md#loeschen).
+- Un file che apri viene scaricato in una cartella temporanea, e Manta apre quella copia. Per modificarlo, copialo in una tua cartella, modificalo lì e ricopialo.
+- La cartella non viene sorvegliata: **⌘R** (**Aggiorna**) la rilegge.
+
+> [!WARNING]
+> Con i diritti di amministratore puoi modificare ed eliminare file che servono al sistema per avviarsi. Termina la sessione quando hai finito.
+
+Le cartelle che macOS tiene chiuse da sé (vedi [“macOS ha bloccato l’accesso”](19-fehlerbehebung.md#berechtigungen)) non si aprono nemmeno per un amministratore; lì Manta non offre il pulsante.
+
 ## Aggiornare {#aktualisieren}
 
 Le cartelle locali restano aggiornate da sole, come nel Finder: quando un’altra app crea, elimina, rinomina o modifica un file, la modifica compare nel pannello dopo un istante. Selezione, cursore, posizione di scorrimento e selezione digitando restano invariati. Manta tiene d’occhio le cartelle di tutte le schede aperte (nella vista Colonne anche le colonne a sinistra). Una scheda in secondo piano viene riletta appena ci passi, subito e senza ⌘R. Molte modifiche contemporanee, come la copia di migliaia di file, vengono raggruppate: la cartella viene riletta al massimo circa una volta al secondo. Mentre digiti un nome (Rinomina, Nuova cartella), l’aggiornamento aspetta che tu abbia finito.

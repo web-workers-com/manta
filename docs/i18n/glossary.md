@@ -79,6 +79,7 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `cmd.extract_here` | Extract Here | Hier entpacken | 在此处解压缩 | Extraer aquí | Extraire ici | Estrai qui | Извлечь сюда |
 | `cmd.open_with_app` | Open With Default App | Mit Standard-App öffnen | 使用默认 App 打开 | Abrir con la app predeterminada | Ouvrir avec l’app par défaut | Apri con l’app predefinita | Открыть в программе по умолчанию |
 | `cmd.open_shell_in_container` | Open Shell in Container | Shell im Container öffnen | 在容器中打开 Shell | Abrir shell en el contenedor | Ouvrir un shell dans le conteneur | Apri shell nel container | Открыть оболочку в контейнере |
+| `cmd.open_as_admin` | Open Folder as Administrator | Ordner als Administrator öffnen | 以管理员身份打开文件夹 | Abrir carpeta como administrador | Ouvrir le dossier en tant qu’administrateur | Apri cartella come amministratore | Открыть папку от имени администратора |
 | `cmd.appearance_light` | Appearance: Light | Erscheinungsbild: Hell | 外观：浅色 | Apariencia: Claro | Apparence : Clair | Aspetto: Chiaro | Оформление: светлое |
 | `cmd.appearance_dark` | Appearance: Dark | Erscheinungsbild: Dunkel | 外观：深色 | Apariencia: Oscuro | Apparence : Sombre | Aspetto: Scuro | Оформление: темное |
 | `cmd.appearance_system` | Appearance: Auto (System) | Erscheinungsbild: Automatisch (System) | 外观：自动（系统） | Apariencia: Automático (sistema) | Apparence : Automatique (Système) | Aspetto: Automatico (Sistema) | Оформление: авто (системное) |
@@ -168,6 +169,7 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `pane.local` | Local | Lokal | 本地 | Local | Local | Locale | Локально |
 | `pane.back_local` | Back to Local | Zurück zu Lokal | 返回本地 | Volver a Local | Revenir au local | Torna a Locale | Назад к локальным |
 | `place.archive` | Archive | Archiv | 归档 | Archivo comprimido | Archive | Archivio | Архив |
+| `place.admin` | Administrator | Administrator | 管理员 | Administrador | Administrateur | Amministratore | Администратор |
 | `pane.enclosing_folders` | Show enclosing folders | Übergeordnete Ordner anzeigen | 显示上层文件夹 | Mostrar carpetas contenedoras | Afficher les dossiers parents | Mostra le cartelle superiori | Показать вышестоящие папки |
 | `pane.try_again` | Try Again | Erneut versuchen | 重试 | Reintentar | Réessayer | Riprova | Повторить |
 | `pane.menu.new_folder_in` | New Folder in “{name}” | Neuer Ordner in „{name}“ | 在“{name}”中新建文件夹 | Nueva carpeta en “{name}” | Nouveau dossier dans « {name} » | Nuova cartella in “{name}” | Новая папка в «{name}» |
@@ -196,6 +198,7 @@ Short UI terms only (menus, commands, buttons, settings labels, dialog titles, s
 | `pane.size.counting` | Still counting… | Wird noch gezählt … | 仍在计算… | Calculando… | Calcul en cours… | Conteggio in corso… | Подсчет… |
 | `pane.size.unreadable.one` | {count} folder couldn't be read | {count} Ordner konnte nicht gelesen werden | {count} 个文件夹无法读取 | No se ha podido leer {count} carpeta | Impossible de lire {count} dossier | Impossibile leggere {count} cartella | Не удалось прочитать {count} папку |
 | `pane.size.unreadable.other` | {count} folders couldn't be read | {count} Ordner konnten nicht gelesen werden | {count} 个文件夹无法读取 | No se han podido leer {count} carpetas | Impossible de lire {count} dossiers | Impossibile leggere {count} cartelle | Не удалось прочитать {count} папки |
+| `pane.open_as_admin` | Open as Administrator | Als Administrator öffnen | 以管理员身份打开 | Abrir como administrador | Ouvrir en tant qu’administrateur | Apri come amministratore | Открыть от имени администратора |
 | `pane.menu.browse_archive` | Browse Archive | Archiv durchsuchen | 浏览归档 | Explorar archivo comprimido | Parcourir l’archive | Sfoglia archivio | Просмотреть архив |
 | `pane.menu.open_with_other` | Other… | Andere … | 其他… | Otra… | Autre… | Altro… | Другая… |
 | `pane.open_with.choose` | Choose an App | App auswählen | 选择 App | Elegir una app | Choisir une app | Scegli un’app | Выберите программу |

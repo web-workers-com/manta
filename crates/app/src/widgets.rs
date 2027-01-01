@@ -652,33 +652,90 @@ pub fn empty_state(
             }
             if !buttons.is_empty() {
                 ui.add_space(space::LG);
-                ui.horizontal(|ui| {
-                    let font = theme::medium(text::BODY);
-                    let total: f32 = buttons
-                        .iter()
-                        .map(|(l, _)| {
-                            (ui.painter()
-                                .layout_no_wrap(l.to_string(), font.clone(), p.text)
-                                .size()
-                                .x
-                                + 2.0 * space::LG
-                                + 4.0)
-                                .max(76.0)
-                        })
-                        .sum::<f32>()
-                        + space::MD * (buttons.len() as f32 - 1.0);
-                    ui.add_space(((ui.available_width() - total) / 2.0).max(0.0));
-                    ui.spacing_mut().item_spacing.x = space::MD;
-                    for (i, (label, kind)) in buttons.iter().enumerate() {
-                        if button(ui, label, *kind, true).clicked() {
+                let font = theme::medium(text::BODY);
+                let widths: Vec<f32> = buttons
+                    .iter()
+                    .map(|(l, _)| {
+                        (ui.painter()
+                            .layout_no_wrap(l.to_string(), font.clone(), p.text)
+                            .size()
+                            .x
+                            + 2.0 * space::LG
+                            + 4.0)
+                            .max(76.0)
+                    })
+                    .collect();
+                // The text keeps its narrow column; a row of buttons may be
+                // as wide as the place it stands in, and wraps beyond that.
+                let room = (rect.width() - 2.0 * space::XL).max(ui.available_width());
+                let rows = button_rows(&widths, space::MD, room);
+                for (n, row) in rows.iter().enumerate() {
+                    if n > 0 {
+                        ui.add_space(space::SM);
+                    }
+                    let total = widths[row.clone()].iter().sum::<f32>()
+                        + space::MD * (row.len() as f32 - 1.0);
+                    if total <= ui.available_width() {
+                        ui.horizontal(|ui| {
+                            ui.add_space(((ui.available_width() - total) / 2.0).max(0.0));
+                            ui.spacing_mut().item_spacing.x = space::MD;
+                            for i in row.clone() {
+                                let (label, kind) = buttons[i];
+                                if button(ui, label, kind, true).clicked() {
+                                    clicked = Some(i);
+                                }
+                            }
+                        });
+                        continue;
+                    }
+                    // Wider than the text column: centred in `rect`.
+                    let at = egui::pos2(rect.center().x - total / 2.0, ui.cursor().top());
+                    let mut line = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(egui::Rect::from_min_size(at, egui::vec2(total, 26.0)))
+                            .layout(egui::Layout::left_to_right(egui::Align::Min)),
+                    );
+                    line.spacing_mut().item_spacing.x = space::MD;
+                    for i in row.clone() {
+                        let (label, kind) = buttons[i];
+                        if button(&mut line, label, kind, true).clicked() {
                             clicked = Some(i);
                         }
                     }
-                });
+                    let used = line.min_rect();
+                    let column = ui.max_rect();
+                    ui.advance_cursor_after_rect(egui::Rect::from_min_max(
+                        egui::pos2(column.left(), used.top()),
+                        egui::pos2(column.right(), used.bottom()),
+                    ));
+                }
             }
         },
     );
     clicked
+}
+
+/// Buttons of the given `widths` (with `gap` between two) in as few rows
+/// as fit `room`: for each row the range of buttons in it. A button wider
+/// than `room` gets a row of its own.
+pub(crate) fn button_rows(widths: &[f32], gap: f32, room: f32) -> Vec<std::ops::Range<usize>> {
+    let mut rows = Vec::new();
+    let (mut start, mut used) = (0, 0.0);
+    for (i, w) in widths.iter().enumerate() {
+        if i == start {
+            used = *w;
+        } else if used + gap + w > room {
+            rows.push(start..i);
+            start = i;
+            used = *w;
+        } else {
+            used += gap + w;
+        }
+    }
+    if start < widths.len() {
+        rows.push(start..widths.len());
+    }
+    rows
 }
 
 /// `text` laid out in `font`, cut from the start ("…/b/c") to fit `width`:
@@ -786,6 +843,26 @@ pub fn section_title(ui: &mut Ui, title: &str) -> Response {
 #[cfg(test)]
 mod tests {
     use egui_kittest::{kittest::Queryable, Harness};
+
+    /// The buttons of an empty page stay on one row while they fit and
+    /// wrap in order when they don't (three buttons in a narrow pane).
+    #[test]
+    fn button_rows_wrap_in_order() {
+        use super::button_rows;
+        let w = [180.0, 130.0, 76.0];
+        assert_eq!(button_rows(&w, 12.0, 500.0), vec![0..3]);
+        // Exactly as wide as the room: still one row.
+        assert_eq!(button_rows(&w, 12.0, 410.0), vec![0..3]);
+        assert_eq!(button_rows(&w, 12.0, 409.0), vec![0..2, 2..3]);
+        assert_eq!(button_rows(&w, 12.0, 300.0), vec![0..1, 1..3]);
+        // Narrower than a single button: one each, none dropped.
+        assert_eq!(button_rows(&w, 12.0, 100.0), vec![0..1, 1..2, 2..3]);
+        assert_eq!(
+            button_rows(&[], 12.0, 100.0),
+            Vec::<std::ops::Range<usize>>::new()
+        );
+        assert_eq!(button_rows(&[90.0], 12.0, 10.0), vec![0..1]);
+    }
 
     /// Two segmented controls on one row must not share segment ids: a
     /// click in the second one changes only the second value.

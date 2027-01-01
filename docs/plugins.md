@@ -385,11 +385,13 @@ can be left out.
   forget a pane's state when it closes.
 - `path` is the folder inside the pane's backend.
 - `local_path` is the real OS path, or `null` for SFTP/FTP/WebDAV/S3 and
-  containers (SMB shares are mounted, so they have one). Check it before
-  touching files.
+  containers (SMB shares are mounted, so they have one). It is also `null`
+  in a folder opened as administrator: a plugin runs with the user's own
+  rights and couldn't reach those files. Check it before touching files.
 - `protocol` is `"Local"`, `"Sftp"`, `"Ftp"`, `"Ftps"`, `"S3"`, `"Docker"`,
-  `"Kubernetes"`, `"GoogleDrive"`, `"WebDav"`, `"WebDavs"` or `"Smb"` (new
-  values may be added; treat unknown ones as remote).
+  `"Kubernetes"`, `"GoogleDrive"`, `"WebDav"`, `"WebDavs"`, `"Smb"` or
+  `"Admin"` (a folder of this computer opened with administrator rights).
+  New values may be added; treat unknown ones as remote.
 - `selection` holds absolute paths in display order. With nothing selected
   it holds the entry under the keyboard cursor.
 - `remote` (optional, may be missing or `null`) is the server, container or

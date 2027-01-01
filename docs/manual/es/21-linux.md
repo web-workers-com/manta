@@ -90,6 +90,7 @@ En Linux, Manta no tiene barra de menús. Los comandos que este manual nombra en
 | Copiar y pegar archivos (⌘C, ⌘V) | Entre Manta y otros programas, los archivos viajan como texto: Manta pone sus rutas en el portapapeles, y el texto que nombra archivos existentes (rutas o direcciones `file://`) se pega como esos archivos. |
 | Arrastrar a otros programas | Funciona en X11, con archivos y carpetas locales: copiar, o mover manteniendo Mayús. En una sesión de Wayland, el arrastre se queda dentro de la ventana de Manta. |
 | Zona protegida de macOS para plugins | bubblewrap (`bwrap`). Si falta o no funciona, los plugins se ejecutan sin zona protegida, y los ajustes lo indican. |
+| El diálogo de contraseña de macOS de **Abrir como administrador** | polkit: el escritorio pide la contraseña en su propio diálogo (`pkexec`). Si falta polkit, Manta lo indica. Consulta [Abrir como administrador](04-navigation.md#administrator). |
 | iCloud Drive, Google Drive, OneDrive, Dropbox | En **Nube**, Manta muestra las carpetas de los programas de sincronización configurados en tu equipo: Dropbox (el cliente oficial), OneDrive (el cliente libre `onedrive`), Nextcloud y un Google Drive que el escritorio haya montado mediante sus cuentas en línea. |
 | Carga del sistema | CPU y memoria; no hay carga de GPU. |
 | Registro e informes de fallo en `~/Library/Logs/Manta` | `~/.local/share/Manta/logs` |
@@ -141,6 +142,7 @@ Si falta uno de estos programas, solo falta la función indicada.
 | un Secret Service (p. ej. `gnome-keyring`) | guardar contraseñas |
 | los miniaturizadores del escritorio; si no, `pdftoppm` (poppler-utils) y `ffmpegthumbnailer` | miniaturas y vista previa integrada de PDF y vídeo |
 | `bwrap` (bubblewrap) | zona protegida para plugins |
+| `pkexec` (polkit) y el diálogo de contraseña del escritorio (un agente de polkit) | **Abrir como administrador** |
 | `locate` (plocate o mlocate) | la búsqueda **Este ordenador** |
 | `docker`, `kubectl` | contenedores y pods en la barra lateral |
 | ImageMagick, `zip`, `unzip`, `xclip` (en Wayland, `wl-copy`) | las acciones rápidas incluidas |

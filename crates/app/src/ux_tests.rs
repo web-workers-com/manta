@@ -3646,6 +3646,9 @@ mod open_with_ux_tests;
 #[path = "place_ux_tests.rs"]
 mod place_ux_tests;
 
+#[path = "admin_ux_tests.rs"]
+mod admin_ux_tests;
+
 #[path = "progress_ux_tests.rs"]
 mod progress_ux_tests;
 

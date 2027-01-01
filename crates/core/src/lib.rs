@@ -325,6 +325,12 @@ pub enum Protocol {
     /// local volume. Settings live in [`ConnectionConfig::smb`]; `host` is
     /// the server, `username` the login.
     Smb,
+    /// This computer with administrator rights: a helper the system starts
+    /// elevated (after its own prompt: UAC, the password dialog, polkit)
+    /// reads and writes the files. `host`, `username` and `auth` are empty;
+    /// `initial_path` is the folder to open. See
+    /// [`ConnectionConfig::admin`].
+    Admin,
 }
 
 impl Protocol {
@@ -358,6 +364,7 @@ impl fmt::Display for Protocol {
             Protocol::WebDav => "WebDAV",
             Protocol::WebDavs => "WebDAVS",
             Protocol::Smb => "SMB",
+            Protocol::Admin => "Administrator",
         })
     }
 }
@@ -532,6 +539,26 @@ impl ConnectionConfig {
             Protocol::WebDav => 80,
             Protocol::WebDavs => 443,
             Protocol::Smb => 445,
+            Protocol::Admin => 0,
+        }
+    }
+
+    /// This computer with administrator rights, opened at `folder` (a
+    /// Manta path such as `/C:/Windows/Temp` or `/etc`).
+    pub fn admin(folder: Option<&str>) -> ConnectionConfig {
+        ConnectionConfig {
+            name: String::new(),
+            protocol: Protocol::Admin,
+            host: String::new(),
+            port: 0,
+            username: String::new(),
+            auth: Auth::None,
+            initial_path: folder.map(str::to_string).filter(|s| !s.trim().is_empty()),
+            s3: None,
+            container: None,
+            ftp: None,
+            webdav: None,
+            smb: None,
         }
     }
 

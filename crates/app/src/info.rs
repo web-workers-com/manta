@@ -513,10 +513,14 @@ impl InfoWindow {
         }
     }
 
-    /// Permissions can be changed here (this Mac, SFTP).
+    /// Permissions can be changed here (this Mac, also as administrator,
+    /// and SFTP).
     fn chmod_ok(&self) -> bool {
         !self.target.fs.is_read_only()
-            && matches!(self.target.fs.protocol(), Protocol::Local | Protocol::Sftp)
+            && matches!(
+                self.target.fs.protocol(),
+                Protocol::Local | Protocol::Sftp | Protocol::Admin
+            )
             && self.single().is_some_and(|e| e.permissions.is_some())
     }
 

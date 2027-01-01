@@ -93,7 +93,7 @@ On Windows, the counterpart is the SmartScreen message at the first start of the
 
 If Manta isn't in the list, macOS hasn't asked yet. Open the folder once in Manta and the question appears.
 
-"You don't have permission to open this folder" is something else: the normal Unix permissions are missing. Ask the folder's owner or change the permissions in Finder (**Get Info**).
+"You don't have permission to open this folder" with the **Open as Administrator** button is something else: the normal Unix permissions are missing. Open the folder as administrator (see [Open as Administrator](04-navigation.md#administrator)), ask the folder's owner or change the permissions in Finder (**Get Info**).
 
 ## Features that control Finder or Terminal {#automation}
 

@@ -43,6 +43,10 @@ pub struct Toasts {
 
 const MAX_VISIBLE: usize = 4;
 const INFO_TTL: Duration = Duration::from_secs(4);
+/// Heights of the icon and the close button, and of the action button
+/// (`widgets::icon`, `widgets::mini_icon_button`, `widgets::button`).
+const ICON: f32 = 20.0;
+const BUTTON: f32 = 26.0;
 const ERROR_TTL: Duration = Duration::from_secs(30);
 
 impl Toasts {
@@ -109,6 +113,15 @@ impl Toasts {
         self.items.iter().map(|t| t.title.clone()).collect()
     }
 
+    /// Test seam: the second line of the toast titled `title`.
+    #[cfg(test)]
+    pub fn detail_of(&self, title: &str) -> Option<String> {
+        self.items
+            .iter()
+            .find(|t| t.title == title)
+            .and_then(|t| t.detail.clone())
+    }
+
     #[cfg(test)]
     pub fn actions(&self) -> Vec<(String, String)> {
         self.items.iter().filter_map(|t| t.action.clone()).collect()
@@ -159,28 +172,56 @@ impl Toasts {
                         .show(ui, |ui| {
                             ui.set_width(width - 2.0 * space::LG);
                             ui.horizontal_top(|ui| {
-                                widgets::icon(ui, glyph, 18.0, color);
+                                // Room for the action button (as wide as its label,
+                                // see `widgets::button`) so longer labels such as
+                                // "Widerrufen" don't push the toast wider.
+                                let extra = match &t.action {
+                                    Some((label, _)) => {
+                                        let w = ui
+                                            .painter()
+                                            .layout_no_wrap(
+                                                label.clone(),
+                                                theme::regular(text::BODY),
+                                                p.text,
+                                            )
+                                            .size()
+                                            .x;
+                                        (w + 2.0 * space::LG + 4.0).max(76.0)
+                                            + ui.spacing().item_spacing.x
+                                    }
+                                    None => 0.0,
+                                };
+                                let text_width = ui.available_width()
+                                    - ICON
+                                    - ui.spacing().item_spacing.x
+                                    - 26.0
+                                    - extra;
+                                // One line of text: everything on the middle of the
+                                // row, which is as high as the button. More text
+                                // starts at the top, next to the icon.
+                                let row = if t.action.is_some() { BUTTON } else { ICON };
+                                let title_height = ui
+                                    .painter()
+                                    .layout(
+                                        t.title.clone(),
+                                        theme::medium(text::BODY),
+                                        p.text,
+                                        text_width,
+                                    )
+                                    .size()
+                                    .y;
+                                let one_line = t.detail.is_none() && title_height <= row;
+                                let down = |height: f32| match one_line {
+                                    true => ((row - height) / 2.0).max(0.0),
+                                    false => 0.0,
+                                };
                                 ui.vertical(|ui| {
-                                    // Room for the action button (as wide as its label,
-                                    // see `widgets::button`) so longer labels such as
-                                    // "Widerrufen" don't push the toast wider.
-                                    let extra = match &t.action {
-                                        Some((label, _)) => {
-                                            let w = ui
-                                                .painter()
-                                                .layout_no_wrap(
-                                                    label.clone(),
-                                                    theme::regular(text::BODY),
-                                                    p.text,
-                                                )
-                                                .size()
-                                                .x;
-                                            (w + 2.0 * space::LG + 4.0).max(76.0)
-                                                + ui.spacing().item_spacing.x
-                                        }
-                                        None => 0.0,
-                                    };
-                                    ui.set_width(ui.available_width() - 26.0 - extra);
+                                    ui.add_space(down(ICON));
+                                    widgets::icon(ui, glyph, ICON - 2.0, color);
+                                });
+                                ui.vertical(|ui| {
+                                    ui.set_width(text_width);
+                                    ui.add_space(down(title_height));
                                     ui.spacing_mut().item_spacing.y = space::XXS;
                                     ui.add(
                                         egui::Label::new(
@@ -210,8 +251,12 @@ impl Toasts {
                                         run = Some((t.id, cmd.clone()));
                                     }
                                 }
-                                let close =
-                                    widgets::mini_icon_button(ui, icons::X, p.text_tertiary);
+                                let close = ui
+                                    .vertical(|ui| {
+                                        ui.add_space(down(ICON));
+                                        widgets::mini_icon_button(ui, icons::X, p.text_tertiary)
+                                    })
+                                    .inner;
                                 if widgets::tooltip(close, t!("toast.dismiss"), "").clicked() {
                                     dismiss = Some(t.id);
                                 }

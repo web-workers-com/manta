@@ -74,6 +74,7 @@ In the panes, Manta writes paths with forward slashes on every system: `C:\Users
 | Terminal with your login shell | PowerShell: PowerShell 7 (`pwsh`) if it is installed, otherwise the Windows PowerShell every Windows has. |
 | Quick Actions with `/bin/sh` | Quick Actions run with Windows PowerShell. The bundled actions use what Windows brings along; write your own commands in `actions.json` for PowerShell. See [Quick Actions](14-plugins.md#schnellaktionen). |
 | The macOS plugin sandbox | A protection of its own with the means Windows has; see [The plugin sandbox on Windows](#sandbox-windows). |
+| The macOS password dialog for **Open as Administrator** | Windows User Account Control asks whether Manta may make changes to the device. With an account without administrator rights it asks for an administrator's sign-in. See [Open as Administrator](04-navigation.md#administrator). |
 | System Load | CPU and memory; there is no GPU load. |
 | Log and crash reports in `~/Library/Logs/Manta` | `%LOCALAPPDATA%\Manta\logs` |
 | Settings in `~/Library/Application Support/Manta` | `%APPDATA%\Manta` |
@@ -124,6 +125,7 @@ This only works with a Manta that was installed with the installer. A copied pro
 | Windows PowerShell (part of Windows) | the terminal, Quick Actions, the **This Computer** search, installing updates |
 | Windows Search (the indexing service) | the **This Computer** search |
 | Credential Manager | storing passwords |
+| User Account Control | **Open as Administrator** |
 | Recycle Bin | **Move to Trash**, **Put Back**, **Empty Trash…** |
 | the Windows shell (as in Explorer) | thumbnails, file icons, **Open With**, dragging into other programs |
 | `docker`, `kubectl` | containers and pods in the sidebar |

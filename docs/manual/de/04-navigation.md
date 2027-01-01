@@ -118,6 +118,29 @@ Dateien, deren Name mit einem Punkt beginnt (z. B. `.git`, `.env`), und als unsi
 
 Ist ein Ordner scheinbar leer, enthält aber unsichtbare Objekte, sagt Manta das: „3 unsichtbare Objekte – drücke ⇧⌘. zum Einblenden.“
 
+## Als Administrator öffnen {#administrator}
+
+Manche Ordner darf dein Benutzerkonto nicht öffnen, zum Beispiel `/var/root` auf dem Mac, `/root` unter Linux oder `C:\Windows\Temp` unter Windows. Manta zeigt dann „Du hast keine Berechtigung, diesen Ordner zu öffnen“ und bietet **Als Administrator öffnen** an.
+
+1. Klicke auf **Als Administrator öffnen**.
+2. Das System fragt in seinem eigenen Dialog: macOS nach Name und Passwort eines Administrators, Linux über polkit, Windows über die Benutzerkontensteuerung. Manta bekommt dein Passwort dabei nicht zu sehen.
+3. Der Ordner erscheint im selben Bereich; der Ort-Chip zeigt **Administrator**.
+
+Den Befehl **Ordner als Administrator öffnen** findest du auch in der Befehlspalette und im Menü **Gehe zu**. Er gilt für jeden Ordner deines Rechners – auch für einen, den du lesen, aber nicht ändern darfst.
+
+Die Administratorrechte bekommt nicht Manta, sondern ein Hilfsprogramm ohne Fenster, das nur ausführt, was du in diesen Tabs tust. Solange es läuft, steht **Administrator** in der Seitenleiste unter **Server**, und weitere Ordner öffnen sich als Administrator, ohne dass das System noch einmal fragt. Der Auswurfknopf daneben beendet die Sitzung; die Tabs zeigen ihren Ordner dann wieder mit deinen eigenen Rechten. Die Sitzung endet auch, wenn du Manta beendest.
+
+In einem so geöffneten Ordner gilt dasselbe wie auf einem Server:
+
+- **Löschen** ist endgültig; einen Papierkorb gibt es dort nicht. Siehe [Löschen](05-dateien.md#loeschen).
+- Eine Datei, die du öffnest, lädt Manta in einen temporären Ordner und öffnet diese Kopie. Um sie zu ändern, kopiere sie in einen eigenen Ordner, bearbeite sie dort und kopiere sie zurück.
+- Der Ordner wird nicht beobachtet: **⌘R** (**Aktualisieren**) liest ihn neu ein.
+
+> [!WARNING]
+> Mit Administratorrechten lassen sich Dateien ändern und löschen, die das System zum Starten braucht. Beende die Sitzung, wenn du fertig bist.
+
+Ordner, die macOS selbst sperrt (siehe [„macOS hat den Zugriff blockiert“](19-fehlerbehebung.md#berechtigungen)), öffnet auch ein Administrator nicht; dort bietet Manta den Knopf nicht an.
+
 ## Aktualisieren {#aktualisieren}
 
 Lokale Ordner bleiben von selbst aktuell – wie im Finder: Legt eine andere App eine Datei an, löscht, benennt oder ändert sie, erscheint die Änderung nach einem kurzen Moment im Bereich. Auswahl, Cursor, Scrollposition und die Tipp-Auswahl bleiben dabei erhalten. Manta beobachtet die Ordner aller offenen Tabs (in der Spaltenansicht auch die Spalten links davon). Ein Tab im Hintergrund wird neu eingelesen, sobald du zu ihm wechselst – sofort, ohne ⌘R. Viele Änderungen auf einmal – etwa beim Kopieren Tausender Dateien – fasst Manta zusammen und liest den Ordner höchstens etwa einmal pro Sekunde neu ein. Während du einen Namen eingibst (Umbenennen, Neuer Ordner), wartet die Aktualisierung, bis du fertig bist.

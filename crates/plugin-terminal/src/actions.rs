@@ -156,7 +156,11 @@ fn is_default_port(ep: &RemoteEndpoint) -> bool {
         Protocol::S3 | Protocol::WebDavs => ep.port == 443 || ep.port == 0,
         Protocol::WebDav => ep.port == 80 || ep.port == 0,
         Protocol::Smb => ep.port == 445 || ep.port == 0,
-        Protocol::Local | Protocol::Docker | Protocol::Kubernetes | Protocol::GoogleDrive => true,
+        Protocol::Local
+        | Protocol::Docker
+        | Protocol::Kubernetes
+        | Protocol::GoogleDrive
+        | Protocol::Admin => true,
     }
 }
 
@@ -281,6 +285,9 @@ pub fn command(a: &FileAction, ctx: ShellCtx) -> String {
             a.dst_remote.as_ref()
         },
     };
+    if let Some(cmd) = admin_command(a, ctx) {
+        return cmd;
+    }
     if let Some(cmd) = s3_command(a, &src, &dst, ctx) {
         return cmd;
     }
@@ -453,6 +460,52 @@ pub fn command(a: &FileAction, ctx: ShellCtx) -> String {
         FileActionKind::Compress => compress_cmd(a, &src, ctx),
         FileActionKind::Extract => extract_cmd(a, &dst, ctx),
     }
+}
+
+// ------------------------------------------------------- administrator
+
+/// `ep` is this computer with administrator rights (a folder opened with
+/// "Open as Administrator").
+fn is_admin(ep: Option<&RemoteEndpoint>) -> bool {
+    ep.is_some_and(|ep| ep.protocol == Protocol::Admin)
+}
+
+/// What was done in a folder opened as administrator: the command for
+/// this computer's files, run with `sudo`. PowerShell has no such word, so
+/// there the line says who ran it. `None` when no side is such a folder.
+fn admin_command(a: &FileAction, ctx: ShellCtx) -> Option<String> {
+    let src = !a.src_local && is_admin(a.src_remote.as_ref());
+    let dst = !a.dst_local && is_admin(a.dst_remote.as_ref());
+    if !src && !dst {
+        return None;
+    }
+    let posix = ctx.kind != ShellKind::PowerShell;
+    match a.kind {
+        // Asking for the rights, and giving them back.
+        FileActionKind::Connect if posix => return Some("sudo -v".into()),
+        FileActionKind::Disconnect if posix => return Some("sudo -k".into()),
+        FileActionKind::Connect => return Some("# administrator rights".into()),
+        FileActionKind::Disconnect => return Some("# administrator rights given back".into()),
+        _ => {}
+    }
+    // The same action with that side as plain files of this computer.
+    let mut plain = a.clone();
+    if src {
+        plain.src_local = true;
+        plain.src_remote = None;
+    }
+    if dst || a.destination.is_none() {
+        plain.dst_local = plain.src_local;
+        plain.dst_remote = None;
+    }
+    let cmd = command(&plain, ctx);
+    Some(if cmd.starts_with('#') {
+        cmd
+    } else if posix {
+        format!("sudo {}", cmd.replace(" && ", " && sudo "))
+    } else {
+        format!("{cmd}  # as administrator")
+    })
 }
 
 // ------------------------------------------------------------------ S3
@@ -1010,6 +1063,8 @@ fn connect_cmd(ep: &RemoteEndpoint) -> String {
             format!("open {scheme}://{host}{port}/")
         }
         Protocol::Smb => format!("open smb://{}", user_host(ep)),
+        // Shown by `admin_command` before anything gets here.
+        Protocol::Admin => "sudo -v".to_string(),
         Protocol::Sftp | Protocol::Local => {
             let port = if is_default_port(ep) {
                 String::new()
@@ -1454,6 +1509,60 @@ mod tests {
         a.src_remote = Some(web);
         a.dst_remote = Some(sftp("u", "h", 22));
         assert!(cmd_in(&a, &cwd).starts_with("# docker cp web:/srv/x"));
+    }
+
+    /// A folder opened with "Open as Administrator": the local command,
+    /// run with `sudo`.
+    #[test]
+    fn administrator_commands() {
+        let admin = RemoteEndpoint {
+            context: String::new(),
+            protocol: Protocol::Admin,
+            user: String::new(),
+            host: String::new(),
+            port: 0,
+        };
+        let cwd = "/home/me";
+        let in_admin = |kind, sources: &[&str], dest| {
+            let mut a = act(kind, sources, dest);
+            a.src_local = false;
+            a.dst_local = false;
+            a.src_remote = Some(admin.clone());
+            a
+        };
+        let a = in_admin(FileActionKind::Delete, &["/etc/old.conf"], None);
+        assert_eq!(cmd_in(&a, cwd), "sudo rm -r '/etc/old.conf'");
+        let a = in_admin(FileActionKind::NewFolder, &["/etc/my app"], None);
+        assert_eq!(cmd_in(&a, cwd), "sudo mkdir '/etc/my app'");
+        let a = in_admin(FileActionKind::Rename, &["/etc/a"], Some("/etc/b"));
+        assert_eq!(cmd_in(&a, cwd), "sudo mv '/etc/a' '/etc/b'");
+        // From the user's folder into it, and out of it.
+        let mut a = act(FileActionKind::Copy, &["/home/me/new.conf"], Some("/etc"));
+        a.dst_local = false;
+        a.dst_remote = Some(admin.clone());
+        assert_eq!(cmd_in(&a, cwd), "sudo cp -R 'new.conf' '/etc/'");
+        let mut a = in_admin(FileActionKind::Move, &["/root/notes"], Some("/home/me"));
+        a.dst_local = true;
+        assert_eq!(cmd_in(&a, cwd), "sudo mv '/root/notes' .");
+        // Asking for the rights and giving them back.
+        let a = in_admin(FileActionKind::Connect, &["/root"], None);
+        assert_eq!(cmd_in(&a, cwd), "sudo -v");
+        let a = in_admin(FileActionKind::Disconnect, &[], None);
+        assert_eq!(cmd_in(&a, cwd), "sudo -k");
+        // A server on the other side: both halves need the rights.
+        let mut a = in_admin(FileActionKind::Move, &["/root/x"], Some("/srv"));
+        a.dst_remote = Some(sftp("u", "h", 22));
+        assert_eq!(
+            cmd_in(&a, cwd),
+            "sudo scp -r '/root/x' u@h:'/srv/' && sudo rm -r '/root/x'"
+        );
+        // PowerShell has no `sudo`: the line says who did it.
+        let d = Dir::same(cwd);
+        let ps = ShellCtx::new(Some(&d), ShellKind::PowerShell);
+        let a = in_admin(FileActionKind::Delete, &["/etc/old.conf"], None);
+        assert_eq!(command(&a, ps), "rm -r '/etc/old.conf'  # as administrator");
+        let a = in_admin(FileActionKind::Connect, &[], None);
+        assert_eq!(command(&a, ps), "# administrator rights");
     }
 
     fn cmd_in(a: &FileAction, cwd: &str) -> String {

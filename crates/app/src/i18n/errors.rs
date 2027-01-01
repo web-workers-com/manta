@@ -65,6 +65,9 @@ fn translate(msg: &str) -> String {
     if msg == manta_vfs::ftp::DATA_TLS_BLOCKED {
         return tr("error.ftps.data_tls_blocked").to_string();
     }
+    if msg == manta_vfs::admin::SESSION_ENDED {
+        return tr("pane.err.admin_ended").to_string();
+    }
     for &(prefix, key) in PREFIXES {
         if let Some(rest) = msg.strip_prefix(prefix) {
             return fill(tr(key), &[("detail", &translate(rest))]);
@@ -202,6 +205,10 @@ mod tests {
                 "E/A-Fehler: Datei oder Ordner nicht gefunden (OS-Fehler 2)"
             );
             assert_eq!(localize_error("cancelled"), "Abgebrochen");
+            assert_eq!(
+                localize_error(manta_vfs::admin::SESSION_ENDED),
+                "Die Administratorsitzung wurde beendet"
+            );
             assert_eq!(
                 localize_error("Strange (os error 99)"),
                 "Strange (OS-Fehler 99)"

@@ -118,6 +118,29 @@ Los archivos cuyo nombre empieza por un punto (como `.git` o `.env`) y los archi
 
 Si una carpeta parece vacía pero contiene ítems ocultos, Manta te lo indica: “3 ítems ocultos — pulsa ⇧⌘. para mostrarlos.”
 
+## Abrir como administrador {#administrator}
+
+Tu cuenta de usuario no puede abrir algunas carpetas, por ejemplo `/var/root` en el Mac, `/root` en Linux o `C:\Windows\Temp` en Windows. Manta muestra entonces “No tienes permiso para abrir esta carpeta” y ofrece **Abrir como administrador**.
+
+1. Haz clic en **Abrir como administrador**.
+2. El sistema pregunta en su propio diálogo: macOS pide el nombre y la contraseña de un administrador, Linux pregunta mediante polkit y Windows mediante el Control de cuentas de usuario. Manta nunca ve tu contraseña.
+3. La carpeta aparece en el mismo panel; la etiqueta de ubicación muestra **Administrador**.
+
+El comando **Abrir carpeta como administrador** también está en la paleta de comandos y en el menú **Ir**. Sirve para cualquier carpeta de tu ordenador, también para una que puedes leer pero no modificar.
+
+Los derechos de administrador no los recibe Manta, sino un programa auxiliar sin ventana que solo hace lo que tú haces en esas pestañas. Mientras está en marcha, **Administrador** aparece en la barra lateral, en **Servidores**, y las demás carpetas se abren como administrador sin que el sistema vuelva a preguntar. El botón de expulsar que tiene al lado termina la sesión; las pestañas muestran entonces su carpeta de nuevo con tus propios derechos. La sesión también termina al salir de Manta.
+
+En una carpeta abierta así ocurre lo mismo que en un servidor:
+
+- **Eliminar** es definitivo; ahí no hay papelera. Consulta [Eliminar](05-dateien.md#loeschen).
+- Un archivo que abres se descarga en una carpeta temporal y Manta abre esa copia. Para modificarlo, cópialo a una carpeta tuya, edítalo ahí y vuelve a copiarlo.
+- La carpeta no se vigila: **⌘R** (**Actualizar**) vuelve a leerla.
+
+> [!WARNING]
+> Con derechos de administrador puedes modificar y eliminar archivos que el sistema necesita para arrancar. Termina la sesión cuando acabes.
+
+Las carpetas que macOS mantiene cerradas por sí mismo (consulta [“macOS ha bloqueado el acceso”](19-fehlerbehebung.md#berechtigungen)) tampoco se abren para un administrador; ahí Manta no ofrece el botón.
+
 ## Actualizar {#aktualisieren}
 
 Las carpetas locales se mantienen actualizadas solas, como en Finder: cuando otra app crea, elimina, renombra o modifica un archivo, el cambio aparece en el panel al cabo de un momento. La selección, el cursor, la posición de desplazamiento y la selección escribiendo se mantienen. Manta vigila las carpetas de todas las pestañas abiertas (en la visualización Columnas, también las columnas de la izquierda). Una pestaña en segundo plano se vuelve a leer en cuanto cambias a ella, al instante y sin ⌘R. Muchos cambios a la vez (al copiar miles de archivos, por ejemplo) se agrupan; la carpeta se vuelve a leer como mucho una vez por segundo. Mientras escribes un nombre (Renombrar, Nueva carpeta), la actualización espera a que termines.

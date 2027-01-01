@@ -1,8 +1,9 @@
 //! VFS backends: local file system, SFTP, FTP/FTPS, S3 (and S3-compatible
 //! object stores, see [`s3`]), Docker containers and Kubernetes pods (see
 //! [`container`]), Google Drive (see [`gdrive`]), WebDAV (see [`webdav`]),
-//! SMB shares mounted through macOS (see [`smb`]), and read-only archives
-//! ([`ArchiveFs`]: zip, tar, compressed tar, single compressed files).
+//! SMB shares mounted through macOS (see [`smb`]), read-only archives
+//! ([`ArchiveFs`]: zip, tar, compressed tar, single compressed files), and
+//! this computer with administrator rights (see [`admin`]).
 //!
 //! PUBLIC API CONTRACT (used by `manta-ops` and `manta-app`; do not change signatures):
 //! - `LocalFs::new() -> LocalFs`  (implements `Vfs`)
@@ -25,6 +26,7 @@ use std::sync::Arc;
 
 use manta_core::{ConnectionConfig, Protocol, SharedVfs, VfsResult};
 
+pub mod admin;
 pub mod archive;
 pub mod cloud_local;
 pub mod container;
@@ -43,6 +45,7 @@ pub mod webdav;
 
 pub mod healing;
 
+pub use admin::AdminFs;
 pub use archive::{ArchiveFormat, ArchiveFs};
 pub use cloud_local::{discover_cloud_locations, CloudLocation, CloudProvider, SyncState};
 pub use container::{ContainerFs, DockerFs, K8sFs};
@@ -76,6 +79,12 @@ pub fn connect(cfg: &ConnectionConfig) -> VfsResult<SharedVfs> {
         Protocol::GoogleDrive => Arc::new(gdrive::connect(cfg)?),
         Protocol::WebDav | Protocol::WebDavs => healing::heal(Arc::new(WebDavFs::connect(cfg)?)),
         Protocol::Smb => Arc::new(SmbFs::connect(cfg)?),
+        // Asks the user through the system's own dialog. The app passes
+        // its translated sentence for the macOS dialog instead
+        // (`AdminFs::connect`).
+        Protocol::Admin => Arc::new(AdminFs::connect(
+            "Manta wants to open a folder with administrator rights.",
+        )?),
     })
 }
 

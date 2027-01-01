@@ -262,11 +262,14 @@ fn fill(s: &str, args: &[(&str, &dyn Display)]) -> String {
     manta_plugin::i18n::fill(s, args)
 }
 
-/// A backend label for display: the local file system's "Local" is
+/// A backend label for display: the local file system's "Local" and
+/// "Administrator" (this computer with administrator rights) are
 /// translated, connection labels ("user@host (SFTP)") stay.
 pub fn fs_label(label: &str) -> String {
     if label == "Local" {
         tr("app.local").to_string()
+    } else if label == "Administrator" {
+        tr("place.admin").to_string()
     } else {
         label.to_string()
     }

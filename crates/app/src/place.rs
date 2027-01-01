@@ -178,6 +178,11 @@ fn remote_chip(loc: &Location, cfg: &ConnectionConfig, backend_label: &str) -> P
             tip.push_str(&format!("\n{scheme}://{}{root}/", cfg.host));
             (l, tip)
         }
+        // This computer, with administrator rights: no server to name.
+        Protocol::Admin => {
+            let l = t!("place.admin").to_string();
+            (l, t!("place.admin.tip").to_string())
+        }
         Protocol::Sftp | Protocol::Ftp | Protocol::Ftps | Protocol::Local => {
             let who = if cfg.host.is_empty() {
                 backend_label.to_string()

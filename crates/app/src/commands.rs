@@ -80,6 +80,9 @@ pub enum Cmd {
     OpenWithApp,
     /// Interactive shell inside the container shown in the pane.
     OpenShellInContainer,
+    /// The pane's folder again, read and written with administrator
+    /// rights (the system asks first).
+    OpenAsAdmin,
     AppearanceLight,
     AppearanceDark,
     AppearanceSystem,
@@ -145,6 +148,7 @@ pub const ALL: &[Cmd] = &[
     Cmd::ExtractHere,
     Cmd::OpenWithApp,
     Cmd::OpenShellInContainer,
+    Cmd::OpenAsAdmin,
     Cmd::AppearanceLight,
     Cmd::AppearanceDark,
     Cmd::AppearanceSystem,
@@ -224,6 +228,7 @@ impl Cmd {
             Cmd::ExtractHere => t!("cmd.extract_here"),
             Cmd::OpenWithApp => t!("cmd.open_with_app"),
             Cmd::OpenShellInContainer => t!("cmd.open_shell_in_container"),
+            Cmd::OpenAsAdmin => t!("cmd.open_as_admin"),
             Cmd::AppearanceLight => t!("cmd.appearance_light"),
             Cmd::AppearanceDark => t!("cmd.appearance_dark"),
             Cmd::AppearanceSystem => t!("cmd.appearance_system"),
@@ -295,6 +300,7 @@ impl Cmd {
             Cmd::ExtractHere => "⌥⌘E",
             Cmd::OpenWithApp => "⌥↩",
             Cmd::OpenShellInContainer
+            | Cmd::OpenAsAdmin
             | Cmd::Support
             | Cmd::SourceCode
             | Cmd::ReportIssue
@@ -371,6 +377,7 @@ impl Cmd {
             Cmd::ExtractHere => i::ARCHIVE,
             Cmd::OpenWithApp => i::ARROW_SQUARE_OUT,
             Cmd::OpenShellInContainer => i::TERMINAL_WINDOW,
+            Cmd::OpenAsAdmin => i::SHIELD_CHECK,
             Cmd::AppearanceLight => i::SUN,
             Cmd::AppearanceDark => i::MOON,
             Cmd::AppearanceSystem => i::CIRCLE_HALF,
@@ -431,7 +438,7 @@ impl Cmd {
             | Cmd::ViewList
             | Cmd::ViewColumns
             | Cmd::ViewGallery => t!("cmd.cat.view"),
-            Cmd::AddToFavorites | Cmd::Connect => t!("cmd.cat.go"),
+            Cmd::AddToFavorites | Cmd::Connect | Cmd::OpenAsAdmin => t!("cmd.cat.go"),
             Cmd::CompareSync
             | Cmd::Settings
             | Cmd::OpenShellInContainer
@@ -499,6 +506,7 @@ impl Cmd {
             Cmd::ExtractHere => t!("cmd.kw.extract_here"),
             Cmd::OpenWithApp => t!("cmd.kw.open_with_app"),
             Cmd::OpenShellInContainer => t!("cmd.kw.open_shell_in_container"),
+            Cmd::OpenAsAdmin => t!("cmd.kw.open_as_admin"),
             Cmd::AppearanceLight | Cmd::AppearanceDark | Cmd::AppearanceSystem => {
                 t!("cmd.kw.appearance")
             }

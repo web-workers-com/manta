@@ -267,6 +267,7 @@ pub fn command_menus() -> Vec<MenuDef> {
                 c(EnclosingFolder),
                 None,
                 c(GoToPath),
+                c(OpenAsAdmin),
                 None,
                 c(Connect),
                 c(OpenShellInContainer),
